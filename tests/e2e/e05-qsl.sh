@@ -57,7 +57,7 @@ check "caption gap 8px, Inter 12px/16px" "got $got" eq "$got" "8,12px,16px,true"
 
 # Prägnanz / INV-2: stock, ink, pen and cream are the only colours; same in both themes.
 colours_js="(()=>{const s=$END;const q=(n,a)=>getComputedStyle(s.querySelector('[data-qsl=\"'+n+'\"]'))[a];return [q('stock','fill'),q('die-cut','fill'),q('call-sign','fill'),q('pen','stroke'),q('rule','stroke')].join('|')})()"
-want="rgb(255, 122, 26)|rgb(243, 230, 196)|rgb(43, 43, 43)|rgb(29, 42, 58)|rgb(43, 43, 43)"
+want="rgb(255, 122, 26)|rgb(243, 230, 196)|rgb(43, 43, 43)|rgb(0, 0, 143)|rgb(43, 43, 43)"
 got="$(ev "$colours_js")"
 check "colours are stock orange, cream, ink, pen (dark)" "got $got" eq "$got" "$want"
 ab screenshot "$SHOTS_DIR/i35-qsl-dark-1280.png" >/dev/null 2>&1

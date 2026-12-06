@@ -93,7 +93,7 @@
 
   /* Object tier (INV-2): stickers, covers, dither art and QSL cards only. */
   --color-object-ink: #2b2b2b;
-  --color-object-pen: #1d2a3a;
+  --color-object-pen: #00008f; /* ballpoint blue: the card's second ink, 5.5:1 or more on every stock (#170) */
   --color-object-cream: #f3e6c4;
   --color-object-orange: #ff7a1a;
   --color-object-lime: #b4d353;
