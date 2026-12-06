@@ -63,8 +63,10 @@ ab screenshot "$SHOTS_DIR/index-1440.png" >/dev/null 2>&1
 
 # AC-5: Tab to row 1, Arrow Down twice, Arrow Up once; focus ring visible.
 open_page
-ab press Tab >/dev/null 2>&1   # skip link
-ab press Tab >/dev/null 2>&1   # row 1
+for _ in $(seq 1 20); do   # skip link, the rail's controls, then row 1
+  ab press Tab >/dev/null 2>&1
+  [ "$(ev "document.activeElement.hasAttribute('data-index-row')")" = true ] && break
+done
 got="$(ev "document.activeElement.dataset.indexRow")"
 check "AC-5 Tab reaches row 1" "got $got" eq "$got" attention-revisited
 got="$(ev "(()=>{const s=getComputedStyle(document.activeElement);return s.outlineStyle+'/'+s.outlineWidth})()")"

@@ -105,11 +105,13 @@ got="$(ev "return window.__cls")"
 check "AC-5 CLS contribution is 0 after hover" "got $got" eq "$got" 0
 ab screenshot "$SHOTS_DIR/plate-1440-hover.png" >/dev/null 2>&1
 
-# AC-1 / INV-5: keyboard focus moves the same node, and the preview follows. Tab skip link, Tab row 1, Down twice.
+# AC-1 / INV-5: keyboard focus moves the same node, and the preview follows. Tab to row 1, Down twice.
 open_page
 ev "$PROBES" >/dev/null
-ab press Tab >/dev/null 2>&1
-ab press Tab >/dev/null 2>&1
+for _ in $(seq 1 20); do # the skip link, the rail's controls, then row 1
+  ab press Tab >/dev/null 2>&1
+  [ "$(ev "return document.activeElement.hasAttribute('data-index-row')")" = true ] && break
+done
 want="$(ev "return $(ROW_TOP "$R1")")"
 got="$(ev "return ${PLATE_Y}")"
 check "AC-1 Tab to row 1: plate sits on row 1" "got $got want $want" eq "$got" "$want"
@@ -149,7 +151,7 @@ check "AC-5 CLS contribution is 0" "got $got" eq "$got" 0
 
 # AC-3: 1199px has no pane at all (not just hidden); 1200px has it.
 at_width 1199 900
-got="$(ev "return document.querySelectorAll('[data-preview], [data-preview-cover]').length + '|' + document.querySelectorAll('a[href^=\"/series/\"]').length")"
+got="$(ev "return document.querySelectorAll('[data-preview], [data-preview-cover]').length + '|' + document.querySelectorAll('main a[href^=\"/series/\"]').length")"
 check "AC-3 1199px: no preview pane in the DOM" "got $got" eq "$got" "0|0"
 got="$(ev "return [...document.querySelectorAll('[data-index-row]')].every((a) => a.tagName === 'A' && a.getAttribute('href').startsWith('/writing/'))")"
 check "AC-3 1199px: rows are plain links" "got $got" eq "$got" true
