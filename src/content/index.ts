@@ -38,6 +38,8 @@ export class ContentError extends Error {
 // has no timestamp type, so dates stay strings and the schema judges them as written.
 const matterOptions = { engines: { yaml: (text: string) => yaml.load(text, { schema: yaml.CORE_SCHEMA }) as object } };
 
+const REQUIRED_FOLDERS = ['writing', 'series'];
+
 export const contentRoot = (): string => path.resolve(process.env.CONTENT_DIR ?? 'content');
 
 function displayPath(abs: string): string {
@@ -97,9 +99,18 @@ const cache = new Map<string, Loaded>();
 
 export const clearContentCache = (): void => cache.clear();
 
+/** A site needs `writing/` or `series/`: a root with neither is the wrong folder (CONTENT_DIR='' means the working
+ *  directory, `src/`, the repo root), and it must not ship an empty site. An empty `writing/` is still a valid site. */
+function assertSiteRoot(root: string): void {
+  if (!existsSync(root)) return; // readCollection names a missing root
+  if (REQUIRED_FOLDERS.some((dir) => existsSync(path.join(root, dir)))) return;
+  throw new ContentError(root, 'content root', `holds neither writing/ nor series/: point CONTENT_DIR at the folder that holds them`);
+}
+
 function load(root: string): Loaded {
   const hit = cache.get(root);
   if (hit) return hit;
+  assertSiteRoot(root);
 
   const series: Series[] = readCollection('series', root).map((e) => ({ ...validate(seriesSchema, e), slug: e.slug, file: e.file }));
   const bySlug = new Map(series.map((s) => [s.slug, s]));

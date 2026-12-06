@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createElement } from 'react';
@@ -41,6 +41,8 @@ describe('buildIndexRows (E01-REQ-09, 27, 36)', () => {
 
   it('is empty for an empty content root; a missing root throws instead (#128)', () => {
     const none = mkdtempSync(path.join(tmpdir(), 'blogsite-index-empty-'));
+    mkdirSync(path.join(none, 'writing'));
+    mkdirSync(path.join(none, 'series'));
     try {
       expect(buildIndexRows(getArticles(none), getSeries(none))).toEqual([]);
     } finally {
