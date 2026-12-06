@@ -20,7 +20,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={`${inter.variable} ${pirataOne.variable} ${jetbrainsMono.variable}`}>
-      <body>
+      <body className={inter.className}>
         <a href="#main">Skip to content</a>
         {children}
       </body>
