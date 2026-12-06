@@ -145,6 +145,26 @@ describe('rise on enter', () => {
     expect(rt.log.to[0][0]).toEqual([b]);
   });
 
+  it('the focus listener leaves once a row rose, so a later press is never cleared', () => {
+    const rt = runtime();
+    const [a, b] = [row(900), row(950)];
+    riseRows({ ...rt, reduced: false }, asEls([a, b]));
+    (vars(rt.log.batch[0]).onEnter as (els: Row[]) => void)([a, b]);
+    expect(a.listeners.has('focusin')).toBe(false);
+    expect(b.listeners.has('focusin')).toBe(false);
+  });
+
+  it('rows that already rose are skipped by a later setup (live motion switch, re-registered row)', () => {
+    const rt = runtime();
+    const [a, b] = [row(900), row(950)];
+    riseRows({ ...rt, reduced: false }, asEls([a, b]));
+    (vars(rt.log.batch[0]).onEnter as (els: Row[]) => void)([a]);
+    const again = runtime();
+    riseRows({ ...again, reduced: false }, asEls([a, b]));
+    expect(again.log.set[0][0]).toEqual([b]);
+    expect(again.log.batch[0][0]).toEqual([b]);
+  });
+
   it('cleanup removes the focus listeners', () => {
     const rt = runtime();
     const hidden = row(900);

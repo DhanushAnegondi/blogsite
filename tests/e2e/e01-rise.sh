@@ -43,7 +43,6 @@ open_lab() { # open_lab <w> <h> [media flags...]: about:blank first, then the pa
 # the row lists, and a cubic-bezier solver for the site curve.
 HELPERS="
 const rows = () => [...document.querySelectorAll('[data-index-row]')];
-const wrap = (a) => a;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const ty = (el) => new DOMMatrix(getComputedStyle(el).transform).m42;
 const bezier = (p) => { const [x1, y1, x2, y2] = [0.23, 1, 0.32, 1]; let lo = 0, hi = 1, t = p;
@@ -51,7 +50,7 @@ const bezier = (p) => { const [x1, y1, x2, y2] = [0.23, 1, 0.32, 1]; let lo = 0,
   for (let i = 0; i < 40; i++) { t = (lo + hi) / 2; if (bx(t) < p) lo = t; else hi = t; }
   return 3 * y1 * t * (1 - t) ** 2 + 3 * y2 * t * t * (1 - t) + t ** 3; };
 const unbezier = (v) => { let lo = 0, hi = 1; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (bezier(m) < v) lo = m; else hi = m; } return lo; };
-const ready = async () => { for (let i = 0; i < 60; i++) { if (wrap(rows().at(-1)).style.opacity === '0') return true; await sleep(100); } return false; };
+const ready = async () => { for (let i = 0; i < 60; i++) { if ((rows().at(-1)).style.opacity === '0') return true; await sleep(100); } return false; };
 "
 
 # ---- Wide: first paint, rise timings, once, plate -----------------------------------------------------------------
@@ -61,10 +60,10 @@ return await ready()")"
 check "motion runtime hid the rows below the fold" "got $got" eq "$got" true
 got="$(ev "$HELPERS
 const vh = innerHeight;
-return rows().map((a) => [a.getBoundingClientRect().top < vh, wrap(a).style.opacity === '0']).every(([seen, hidden]) => seen !== hidden)")"
+return rows().map((a) => [a.getBoundingClientRect().top < vh, (a).style.opacity === '0']).every(([seen, hidden]) => seen !== hidden)")"
 check "AC-2 rows visible at first paint have no from state, rows entirely below have one" "got $got" eq "$got" true
 got="$(ev "$HELPERS
-const out = []; for (let i = 0; i < 30; i++) { out.push(rows().filter((a) => a.getBoundingClientRect().top < innerHeight).some((a) => wrap(a).style.opacity !== '' || wrap(a).style.transform !== '')); await new Promise(requestAnimationFrame); }
+const out = []; for (let i = 0; i < 30; i++) { out.push(rows().filter((a) => a.getBoundingClientRect().top < innerHeight).some((a) => (a).style.opacity !== '' || (a).style.transform !== '')); await new Promise(requestAnimationFrame); }
 return out.some(Boolean)")"
 check "AC-2 rows in view stay untouched for 30 frames" "got $got" eq "$got" false
 got="$(ev "const html = await (await fetch(location.href)).text(); return /opacity:\s*0/.test(html.slice(html.indexOf('<main')))")"
@@ -77,10 +76,10 @@ check "AC-2 LCP element is at opacity 1 and not under a hidden row" "got $got" e
 
 # Sample the first rows that rise: scroll so several enter in one go, sample every frame for 1.2s.
 got="$(ev "$HELPERS
-const hidden = rows().filter((a) => wrap(a).style.opacity === '0').slice(0, 4);
+const hidden = rows().filter((a) => (a).style.opacity === '0').slice(0, 4);
 const log = hidden.map(() => []);
 let stop = false; const t0 = performance.now();
-const loop = () => { const t = performance.now() - t0; hidden.forEach((a, i) => log[i].push([t, +getComputedStyle(wrap(a)).opacity, ty(wrap(a))])); if (!stop) requestAnimationFrame(loop); };
+const loop = () => { const t = performance.now() - t0; hidden.forEach((a, i) => log[i].push([t, +getComputedStyle(a).opacity, ty(a)])); if (!stop) requestAnimationFrame(loop); };
 requestAnimationFrame(loop);
 scrollTo(0, 400);
 await sleep(1400); stop = true;
@@ -102,22 +101,30 @@ check "AC-1 rows start 40ms apart in DOM order (25..60ms)" "$got" ev_stagger
 ev_ease() { ev "return window.__res.every((r) => r.samples >= 4 && r.spread < 40)" | grep -q true; }
 check "AC-1 opacity follows the site curve: one start time fits every in-flight sample (spread < 40ms)" "$got" ev_ease
 got="$(ev "$HELPERS
-return rows().filter((a) => a.getBoundingClientRect().top < innerHeight - 100).every((a) => getComputedStyle(wrap(a)).opacity === '1')")"
+return rows().filter((a) => a.getBoundingClientRect().top < innerHeight - 100).every((a) => getComputedStyle(a).opacity === '1')")"
 check "AC-1 every row well inside the viewport has risen" "got $got" eq "$got" true
 got="$(ev "$HELPERS
-const w = wrap(rows().filter((a) => a.getBoundingClientRect().top < 0).at(-1)); return w.getAttribute('style') === null || w.getAttribute('style') === ''")"
+const w = (rows().filter((a) => a.getBoundingClientRect().top < 0).at(-1)); return w.getAttribute('style') === null || w.getAttribute('style') === ''")"
 check "AC-1 finished row keeps no inline styles (clearProps)" "got $got" eq "$got" true
 # Once: scroll back to the top and down again; a risen row must not hide again.
 got="$(ev "$HELPERS
 scrollTo(0, 0); await sleep(500); scrollTo(0, 400); await sleep(100);
 const up = rows().filter((a) => a.getBoundingClientRect().top < innerHeight - 60 && a.getBoundingClientRect().top > 0).slice(-4);
-return up.every((a) => getComputedStyle(wrap(a)).opacity === '1')")"
+return up.every((a) => getComputedStyle(a).opacity === '1')")"
 check "AC-1 once: rows that rose do not hide or rise again" "got $got" eq "$got" true
+
+# Re-render (a hover updates the list state) and scroll back and forth: rows that rose stay risen, none re-hides.
+got="$(ev "$HELPERS
+const risen = rows().filter((a) => !a.getAttribute('style'));
+rows()[0].dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' })); await sleep(200);
+scrollTo(0, 0); await sleep(400); scrollTo(0, 400); await sleep(200);
+return risen.length + '|' + risen.filter((a) => a.getAttribute('style')).length")"
+check "AC-1 once: after a re-render and a scroll back up no risen row is hidden again" "got $got" eq "$(echo "$got" | awk -F'|' '{print ($1 > 20) ? $2 : "too-few-rows"}')" 0
 
 # Plate: hover a row after the rise; the plate sits on its offsetTop, and a hover during a rise still moves it.
 got="$(ev "$HELPERS
 scrollTo(0, 0); await sleep(300);
-const row = rows()[30]; const w = wrap(row);
+const row = rows()[30]; const w = (row);
 scrollTo(0, 1000); await sleep(1200);
 const plate = document.querySelector('[data-plate]');
 row.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
@@ -133,7 +140,7 @@ ev "$HELPERS
 return await ready()" >/dev/null
 got="$(ev "$HELPERS
 scrollTo(0, 99999); await sleep(1000);
-return rows().filter((a) => a.getBoundingClientRect().bottom > 0).every((a) => getComputedStyle(wrap(a)).opacity === '1' && ty(wrap(a)) === 0)")"
+return rows().filter((a) => a.getBoundingClientRect().bottom > 0).every((a) => getComputedStyle(a).opacity === '1' && ty(a) === 0)")"
 check "AC-1 a jump to the bottom: every row in view has risen within 1s" "got $got" eq "$got" true
 
 # Plate during a rise: a hover that lands mid-rise still moves the plate, and it ends on the row's offsetTop.
@@ -142,8 +149,8 @@ ev "$HELPERS
 return await ready()" >/dev/null
 got="$(ev "$HELPERS
 document.documentElement.style.pointerEvents = 'none'; // the real cursor must not hover another row while the page scrolls
-const row = rows().find((a) => wrap(a).style.opacity === '0'); scrollTo(0, 400); await sleep(130);
-const mid = getComputedStyle(wrap(row)).opacity;
+const row = rows().find((a) => (a).style.opacity === '0'); scrollTo(0, 400); await sleep(130);
+const mid = getComputedStyle((row)).opacity;
 row.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
 await sleep(450);
 const plate = document.querySelector('[data-plate]');
@@ -157,23 +164,23 @@ return await ready()" >/dev/null
 ab press Tab >/dev/null 2>&1 # skip link
 got="$(ev "$HELPERS
 window.__f = null;
-document.addEventListener('focusin', (e) => { const a = e.target.closest('[data-index-row]'); if (a) window.__f = [a.dataset.indexRow, getComputedStyle(wrap(a)).opacity, ty(wrap(a))].join('|'); });
-const hidden = rows().find((a) => wrap(a).style.opacity === '0'); hidden.focus({ preventScroll: true });
-return window.__f")"
-check "AC-4 focus on a hidden row: opacity 1 and no offset in the focus event itself" "got $got" eq "$got" "row-18|1|0"
+document.addEventListener('focusin', (e) => { const a = e.target.closest('[data-index-row]'); if (a) window.__f = [a.dataset.indexRow, getComputedStyle(a).opacity, ty(a)].join('|'); });
+const hidden = rows().find((a) => (a).style.opacity === '0'); hidden.focus({ preventScroll: true });
+return window.__f + '|' + hidden.dataset.indexRow")"
+check "AC-4 focus on a hidden row: opacity 1 and no offset in the focus event itself" "got $got" eq "$(echo "$got" | awk -F'|' '{print ($1 != "" && $1 == $4) ? $2"|"$3 : "wrong-row"}')" "1|0"
 got="$(ev "$HELPERS
-const a = rows().find((x) => document.activeElement === x); const frames = []; for (let i = 0; i < 6; i++) { frames.push(getComputedStyle(wrap(a)).opacity); await new Promise(requestAnimationFrame); } return frames.every((o) => o === '1')")"
+const a = rows().find((x) => document.activeElement === x); const frames = []; for (let i = 0; i < 6; i++) { frames.push(getComputedStyle(a).opacity); await new Promise(requestAnimationFrame); } return frames.every((o) => o === '1')")"
 check "AC-4 the focused row stays at opacity 1 in later frames (no re-hide, no re-rise)" "got $got" eq "$got" true
 # A real Tab walk: from the last visible row, Tab to the next hidden one.
 open_lab 1280 800
 ev "$HELPERS
 return await ready()" >/dev/null
 got="$(ev "$HELPERS
-const hidden = rows().filter((a) => wrap(a).style.opacity === '0'); const prev = rows()[rows().indexOf(hidden[0]) - 1]; prev.focus({ preventScroll: true }); return hidden[0].dataset.indexRow")"
+const hidden = rows().filter((a) => (a).style.opacity === '0'); const prev = rows()[rows().indexOf(hidden[0]) - 1]; prev.focus({ preventScroll: true }); return hidden[0].dataset.indexRow")"
 ab press Tab >/dev/null 2>&1
 want="$got"
 got="$(ev "$HELPERS
-const a = document.activeElement; return (a.dataset.indexRow || 'none') + '|' + getComputedStyle(wrap(a)).opacity")"
+const a = document.activeElement; return (a.dataset.indexRow || 'none') + '|' + getComputedStyle(a).opacity")"
 check "AC-4 Tab onto the first hidden row: it is focused and at opacity 1" "got $got want $want|1" eq "$got" "$want|1"
 ab screenshot "$SHOTS_DIR/rise-1280-tab.png" >/dev/null 2>&1
 
@@ -181,7 +188,7 @@ ab screenshot "$SHOTS_DIR/rise-1280-tab.png" >/dev/null 2>&1
 open_lab 1280 800 reduced-motion
 got="$(ev "$HELPERS
 await sleep(2500); scrollTo(0, 400); await sleep(300);
-return rows().every((a) => wrap(a).getAttribute('style') === null || wrap(a).getAttribute('style') === '') + '|' + rows().every((a) => getComputedStyle(wrap(a)).opacity === '1')")"
+return rows().every((a) => (a).getAttribute('style') === null || (a).getAttribute('style') === '') + '|' + rows().every((a) => getComputedStyle(a).opacity === '1')")"
 check "AC-3 reduced motion: no from state on any row, all at opacity 1 while scrolling" "got $got" eq "$got" "true|true"
 
 # ---- Phone ---------------------------------------------------------------------------------------------------------

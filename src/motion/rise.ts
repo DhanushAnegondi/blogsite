@@ -1,5 +1,3 @@
-'use client';
-
 // Rows that enter after first paint rise into place (E01-REQ-15, AD-19). Timings: docs/components/in-view.md "our spec".
 // ScrollTrigger only, through whenScrollMotion (#115), so gsap stays off the first paint and every tween reverts on
 // unmount. Server HTML is the end state: only rows entirely below the fold when the runtime starts get a from state,
@@ -15,11 +13,14 @@ export const RISE = {
   stagger: 0.04,
   /** A jump that brings a screenful in at once (End key, anchor) staggers the first ten rows; the rest follow together. */
   staggered: 10,
-  /** The row's box is 48px inside the bottom edge: it is fully in view and the rise has runway. */
-  start: 'top bottom-=48',
+  /** The row's box, still 24px low, is 48px inside the bottom edge. clamp() keeps a row near the page end reachable. */
+  start: 'clamp(top bottom-=48)',
 } as const;
 
 const END_STATE = 'opacity,transform';
+
+/** Rows that rose, were scrolled past or took focus. A later setup (live motion switch, re-registered row) skips them. */
+const risen = new WeakSet<HTMLElement>();
 
 const partition = <T>(items: T[], test: (item: T) => boolean): [T[], T[]] => [
   items.filter(test),
@@ -36,15 +37,19 @@ export function riseRows(
     gsap.set(rows, { clearProps: END_STATE });
     return;
   }
-  const below = rows.filter((el) => el.getBoundingClientRect().top >= globalThis.innerHeight);
+  const below = rows.filter((el) => !risen.has(el) && el.getBoundingClientRect().top >= globalThis.innerHeight);
   if (below.length === 0) return;
-  const shown = new Set<HTMLElement>();
-  // Keyboard focus on a row still hidden shows it in the same frame, before the scroll that follows brings it in.
+  // Keyboard focus on a row still hidden shows it in the same frame, before the scroll that follows brings it in. The
+  // listener goes once the row is shown, so a later press (press lens scale) is never cleared by it.
   const reveal = (event: Event) => {
     const el = event.currentTarget as HTMLElement;
-    shown.add(el);
+    done(el);
     gsap.killTweensOf(el);
     gsap.set(el, { clearProps: END_STATE });
+  };
+  const done = (el: HTMLElement) => {
+    risen.add(el);
+    el.removeEventListener('focusin', reveal);
   };
   for (const el of below) el.addEventListener('focusin', reveal);
   gsap.set(below, { opacity: 0, y: RISE.y });
@@ -52,7 +57,8 @@ export function riseRows(
     start: RISE.start,
     once: true,
     onEnter: (batch) => {
-      const fresh = (batch as HTMLElement[]).filter((el) => !shown.has(el));
+      const fresh = (batch as HTMLElement[]).filter((el) => !risen.has(el));
+      fresh.forEach(done);
       // Rows a jump scrolled past are never seen rising: they take their end state and do not hold up the visible ones.
       const [rising, passed] = partition(fresh, (el) => el.getBoundingClientRect().bottom > 0);
       if (passed.length) gsap.set(passed, { clearProps: END_STATE });
