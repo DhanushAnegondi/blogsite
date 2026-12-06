@@ -1,0 +1,30 @@
+---
+title: Idempotent loads
+date: 2026-11-01
+summary: Summary of idempotent-loads.
+series: pipelines
+status: published
+humanized: 2026-11-02
+sticker: nice
+cover: sticker
+sources:
+  - id: main
+    repo: dhanush/pipeline-patterns
+    visibility: public
+    ref: 0a1b2c3d4e5f60718293a4b5c6d7e8f901234567
+    path: src/main.py
+    url: https://github.com/dhanush/pipeline-patterns/blob/0a1b2c3/src/main.py
+  - id: secret
+    repo: dhanush/private-work
+    visibility: private
+    ref: 89abcdef0123456789abcdef0123456789abcdef
+facts:
+  - id: rows
+    text: 4,200 rows per second
+    quote: "BATCH_SIZE = 4200"
+    source: main
+    path: src/main.py
+    lines: 10-12
+---
+
+Body of First post.

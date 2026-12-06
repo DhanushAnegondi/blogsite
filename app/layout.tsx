@@ -1,6 +1,10 @@
 import type { Metadata } from 'next';
 import { Inter, JetBrains_Mono, Pirata_One } from 'next/font/google';
 import type { ReactNode } from 'react';
+import { getSeries } from '../src/content';
+import { buildNavItems } from '../src/components/shell/nav-items';
+import Shell from '../src/components/shell/shell';
+import { suggestionsEnabled } from '../src/lib/flags';
 import SmoothScroll from '../src/motion/smooth-scroll';
 import './globals.css';
 
@@ -31,8 +35,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body>
-        <a href="#main">Skip to content</a>
-        {children}
+        <Shell nav={buildNavItems(getSeries(), suggestionsEnabled())}>{children}</Shell>
         <SmoothScroll />
       </body>
     </html>
