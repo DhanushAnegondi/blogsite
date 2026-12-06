@@ -50,6 +50,9 @@ export function buildIndexRows(articles: Article[], series: Series[]): IndexRowD
 
 // 44px at 768px and up; under it the row grows to at least 64px, drops the series column and the Pirata count, and the
 // meta line carries "{series} · {count} {unit}". Grid placement is explicit so the empty series cell keeps its column.
+// The series label wraps to two 16px lines in a 104px column, wide enough for the longest real names ("Data Engineering
+// Pipelines" breaks as "Data Engineering" / "Pipelines"); DESIGN.md's 64px was drawn with short names. A name of three
+// lines or more is cut with an ellipsis, and `title` holds the whole name; the rail and the preview pane print it in full.
 export function IndexRow({ row }: { row: IndexRowData }) {
   // The rise transforms the link itself, never a wrapper: a transformed ancestor becomes its offsetParent, and the
   // highlight plate reads offsetTop.
@@ -61,9 +64,13 @@ export function IndexRow({ row }: { row: IndexRowData }) {
       href={row.href}
       data-index-row={row.slug}
       data-press
-      className="grid h-11 grid-cols-[64px_24px_minmax(0,1fr)_auto] items-center gap-x-3 rounded-row px-3 text-text max-md:min-h-16 max-md:h-auto max-md:grid-cols-[24px_minmax(0,1fr)] max-md:items-start max-md:py-2.5"
+      className="grid h-11 grid-cols-[104px_24px_minmax(0,1fr)_auto] items-center gap-x-3 rounded-row px-3 text-text max-md:min-h-16 max-md:h-auto max-md:grid-cols-[24px_minmax(0,1fr)] max-md:items-start max-md:py-2.5"
     >
-      <span data-series-label={row.showSeries ? row.series : undefined} className="truncate text-meta text-gray-11 max-md:hidden">
+      <span
+        data-series-label={row.showSeries ? row.series : undefined}
+        title={row.showSeries ? row.series : undefined}
+        className="line-clamp-2 break-words text-meta text-gray-11 max-md:hidden"
+      >
         {row.showSeries ? row.series : null}
       </span>
       <span

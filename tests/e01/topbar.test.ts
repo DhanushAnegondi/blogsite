@@ -1,7 +1,7 @@
 import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { wrapTab } from '../../src/components/shell/menu-sheet-logic';
+import { sheetOn, wrapTab } from '../../src/components/shell/menu-sheet-logic';
 import { buildNavItems } from '../../src/components/shell/nav-items';
 
 // A button stand-in for IconButton that keeps what the top bar passes it.
@@ -31,6 +31,20 @@ describe('focus trap (menu sheet, INV-5)', () => {
     expect(wrapTab(-1, 5, false)).toBe(0);
     expect(wrapTab(-1, 5, true)).toBe(4);
     expect(wrapTab(-1, 0, false)).toBeNull();
+  });
+});
+
+describe('the sheet belongs to the route it was opened on (#155)', () => {
+  it('keeps its state while the route stays the same', () => {
+    const open = { path: '/about', open: true };
+    expect(sheetOn(open, '/about')).toBe(open);
+  });
+  it('a route change closes it and clears the route it was opened on', () => {
+    expect(sheetOn({ path: '/about', open: true }, '/')).toEqual({ path: '/', open: false });
+  });
+  it('Back then Forward to the route it was opened on does not reopen it', () => {
+    const away = sheetOn({ path: '/about', open: true }, '/'); // Back
+    expect(sheetOn(away, '/about').open).toBe(false); // Forward
   });
 });
 
@@ -69,4 +83,14 @@ describe('top bar (E01-REQ-07, E01-REQ-29)', () => {
     expect(sheet).toContain('Atlas');
     expect(sheet).toContain('About');
   });
+
+  it('ends the sheet with Search, after the nav and the theme slot, and nothing focusable after it (#156)', async () => {
+    const { html } = await render();
+    const sheet = html.slice(html.indexOf('id="menu-sheet"'));
+    const search = sheet.indexOf('data-search');
+    expect(search).toBeGreaterThan(sheet.lastIndexOf('About'));
+    expect(sheet.slice(search)).toContain('Search');
+    const after = sheet.slice(sheet.indexOf('</button>', search));
+    expect(after).not.toMatch(/<button|<a /);
+  }, 30_000);
 });

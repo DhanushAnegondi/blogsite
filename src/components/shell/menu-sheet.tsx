@@ -1,5 +1,5 @@
-// The menu sheet under 1024px (E01-REQ-29): the one-line description, the same nav as the rail and the theme control,
-// in a gray-1 panel with a hairline, 44px items. It is mounted once and only changes state: closed it is `inert` and
+// The menu sheet under 1024px (E01-REQ-29, E01-REQ-40): the one-line description, the same nav as the rail, the theme
+// control and Search last, in a gray-1 panel with a hairline, 44px items. It is mounted once and only changes state: closed it is `inert` and
 // invisible, so no extra node comes and goes (lessons 2026-11-29). Structure after a slide-down mobile menu (21st.dev
 // anelkabag/navbar2, no code taken). The panel is fixed from the bar's bottom edge, so a page scrolled a little still
 // shows the whole sheet; the strip under the panel is a scrim that closes it. The panel is its own scroll box
@@ -7,6 +7,7 @@
 import type { MouseEvent } from 'react';
 import { Nav } from './nav';
 import { DESCRIPTION, type NavItem } from './nav-items';
+import { SearchButton } from './search-button';
 import { ThemeToggle } from './theme-toggle';
 
 export const MENU_SHEET_ID = 'menu-sheet';
@@ -43,8 +44,9 @@ export function MenuSheet({ open, top, items, onClose }: Props) {
           {DESCRIPTION}
         </p>
         <Nav items={items} />
-        <div className="mt-2 flex items-center border-t border-hairline pt-2">
+        <div className="mt-2 flex items-center justify-between border-t border-hairline pt-2">
           <ThemeToggle />
+          <SearchButton />
         </div>
       </div>
       <div aria-hidden="true" data-menu-scrim onClick={onClose} className="min-h-0 flex-1 bg-gray-1/80" />

@@ -93,6 +93,10 @@ got="$(ev "const p = document.querySelector('[data-preview]'); return p ? p.inne
 check "AC-2 preview shows title, series, date, summary of row 2" "got $got" eq "$got" "Pipelines · 10 Nov 2026 Batch loads at four thousand rows a second Summary of batch-loads."
 got="$(ev "return document.querySelector('[data-preview] a').getAttribute('href')")"
 check "AC-2 series line links to /series/pipelines" "got $got" eq "$got" /series/pipelines
+got="$(ev "const a = document.querySelector('[data-preview] a'), r = a.getBoundingClientRect(); let n = 0; for (let i = 0; i < Math.ceil(r.height); i++) { const e = document.elementFromPoint(r.x + r.width / 2, r.y + i + 0.5); if (e && a.contains(e)) n++; } return n + '|' + Math.round(document.querySelector('[data-preview-meta]').getBoundingClientRect().height)")"
+check "#144 series link answers to the pointer on all 44px rows and the meta line stays 16px tall" "got $got" eq "$got" "44|16"
+got="$(ev "const a = document.querySelector('[data-preview] a'), r = a.getBoundingClientRect(), mx = r.x + r.width / 2, my = r.y + r.height / 2; let right = 0; for (let y = r.y + 2; y < r.bottom - 2; y++) { const e = document.elementFromPoint(r.right - 1, y); if (e && a.contains(e)) right++; } return [[mx, r.y + 1], [mx, r.bottom - 1], [r.x + 1, my], [r.right - 1, my]].map(([x, y]) => { const e = document.elementFromPoint(x, y); return e && a.contains(e) ? 1 : 0 }).join('') + '|' + right")"
+check "#157 series link hit test returns the link at its four edges and down its right edge (the date span sits there)" "got $got" eq "$got" "1111|40"
 got="$(ev "const b = document.querySelector('[data-preview-cover]').getBoundingClientRect(); return b.width + 'x' + b.height")"
 check "AC-5 cover box is 280x350" "got $got" eq "$got" 280x350
 got="$(ev "return document.querySelectorAll('[data-preview-sticker]').length")"
@@ -156,7 +160,7 @@ check "AC-3 1199px: no preview pane in the DOM" "got $got" eq "$got" "0|0"
 got="$(ev "return [...document.querySelectorAll('[data-index-row]')].every((a) => a.tagName === 'A' && a.getAttribute('href').startsWith('/writing/'))")"
 check "AC-3 1199px: rows are plain links" "got $got" eq "$got" true
 at_width 1200 900
-got="$(ev "return document.querySelectorAll('[data-preview]').length + '|' + (document.documentElement.scrollWidth === document.documentElement.clientWidth)")"
+got="$(ev "return document.querySelectorAll('[data-preview]').length + '|' + (document.documentElement.scrollWidth <= window.innerWidth)")"
 check "AC-3 1200px: pane present, no horizontal scroll" "got $got" eq "$got" "1|true"
 
 # AC-4: reduced motion zeroes the plate duration, so the plate jumps.

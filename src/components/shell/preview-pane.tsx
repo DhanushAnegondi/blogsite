@@ -25,7 +25,9 @@ export function usePreviewTier(): boolean {
 /**
  * Cover card, meta line, title, summary. Everything above the summary has a fixed size (cover 280x350, title two
  * lines), so swapping the Article moves nothing (CLS 0). The corner sticker shows only while a row is hovered or
- * focused (`lit`), so at rest the pane carries no sticker.
+ * focused (`lit`), so at rest the pane carries no sticker. The series link is a 44px box whose negative margins give back
+ * its extra height, so the meta line keeps its 16px and sits where it did. It is `relative` so the title and date that
+ * overlap its box paint and hit-test below it: every pixel of the 44px answers to the link.
  */
 export default function PreviewPane({ row, lit }: { row: IndexRowData; lit: boolean }) {
   return (
@@ -39,7 +41,10 @@ export default function PreviewPane({ row, lit }: { row: IndexRowData; lit: bool
         ) : null}
       </div>
       <p data-preview-meta className="mt-5 text-meta text-gray-11">
-        <Link href={`/series/${row.seriesSlug}`} className="rounded-sm underline-offset-2 hover:underline">
+        <Link
+          href={`/series/${row.seriesSlug}`}
+          className="relative -mx-1 -my-3.5 inline-flex h-11 items-center rounded-sm px-1 underline-offset-2 hover:underline"
+        >
           {row.series}
         </Link>
         {/* Keyed: the series link keeps keyboard focus across Articles, while the part after it (its start moves when the series name changes width) is a new node, so it reports no layout shift. */}
@@ -48,7 +53,7 @@ export default function PreviewPane({ row, lit }: { row: IndexRowData; lit: bool
           <time dateTime={row.date}>{row.dateLabel}</time>
         </span>
       </p>
-      <h2 className="mt-1.5 line-clamp-2 min-h-[2lh] text-title font-semibold">{row.title}</h2>
+      <h2 className="mt-1.5 line-clamp-2 min-h-[2lh] text-title">{row.title}</h2>
       <p className="mt-2 text-ui text-gray-11">{row.summary}</p>
     </aside>
   );

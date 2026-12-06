@@ -5,11 +5,12 @@
 // (feDisplacementMap as a backdrop-filter, Chromium only; elsewhere the scale still runs). Mount it once; the lens
 // node and the filter are created once and updated in place (lessons 2026-11-29). Motion owns the animation (AD-7),
 // on EASE with the shared durations. Reduced motion: no lens, no scale. A text selection starting hides the lens in
-// the same frame.
-import { animate, type AnimationPlaybackControls } from 'motion/react';
+// the same frame. Motion loads off the first load (issue 160): a press that lands before it arrives runs once it has.
+import type { AnimationPlaybackControls } from 'motion';
 import { useEffect, useRef } from 'react';
 import { EASE } from '../../motion/tokens';
 import { prefersReducedMotion } from '../../motion/reduced';
+import { loadedAnimate, loadMotion, preloadMotion, type AnimateFn } from '../../motion/load-animate';
 import { guardScroll, onScrollStart } from '../../motion/scroll';
 import { PRESS, pressAllowed, step, type PressEffect, type PressEvent, type PressPhase } from './press-lens-logic';
 
@@ -54,24 +55,40 @@ export function PressLens() {
     const disp = dispRef.current;
     if (!lens || !map || !disp) return;
     map.setAttribute('href', drawMap(PRESS.lens));
+    preloadMotion();
 
     let phase: PressPhase = 'idle';
     let target: HTMLElement | null = null;
     let level = 0;
     let lensAnim: AnimationPlaybackControls | null = null;
     let scaleAnim: AnimationPlaybackControls | null = null;
+    let live = true;
+
+    // Runs now when Motion is in; otherwise after the import, in press order (a failed import leaves the page static).
+    const withMotion = (fn: (animate: AnimateFn) => void) => {
+      const ready = loadedAnimate();
+      if (ready) return fn(ready);
+      loadMotion().then(
+        (animate) => live && fn(animate),
+        () => {},
+      );
+    };
 
     const setLevel = (v: number) => {
       level = v;
       disp.setAttribute('scale', v.toFixed(2));
     };
     const tweenLens = (to: number, ms: number, done?: () => void) => {
-      lensAnim?.stop();
-      lensAnim = animate(level, to, { duration: seconds(ms), ease: EASE, onUpdate: setLevel, onComplete: done });
+      withMotion((animate) => {
+        lensAnim?.stop();
+        lensAnim = animate(level, to, { duration: seconds(ms), ease: EASE, onUpdate: setLevel, onComplete: done });
+      });
     };
     const tweenScale = (el: HTMLElement, to: number, ms: number) => {
-      scaleAnim?.stop();
-      scaleAnim = animate(el, { scale: to }, { duration: seconds(ms), ease: EASE });
+      withMotion((animate) => {
+        scaleAnim?.stop();
+        scaleAnim = animate(el, { scale: to }, { duration: seconds(ms), ease: EASE });
+      });
     };
 
     const run = (event: PressEvent) => {
@@ -81,7 +98,10 @@ export function PressLens() {
     };
     const apply = (effect: PressEffect) => {
       if (effect === 'grow' && target) {
-        lens.hidden = false;
+        // Shown in the same queue as its tweens: a failed import never leaves an idle lens on the page.
+        withMotion(() => {
+          lens.hidden = false;
+        });
         tweenLens(PRESS.displace, PRESS.growMs);
         tweenScale(target, PRESS.scale, PRESS.growMs);
       } else if (effect === 'shrink') {
@@ -91,9 +111,12 @@ export function PressLens() {
         });
         if (target) tweenScale(target, 1, PRESS.shrinkMs);
       } else if (effect === 'hide') {
-        lensAnim?.stop();
-        setLevel(0);
-        lens.hidden = true;
+        // Same frame once Motion is in; before that, queued behind the grow it cancels.
+        withMotion(() => {
+          lensAnim?.stop();
+          setLevel(0);
+          lens.hidden = true;
+        });
         if (target) tweenScale(target, 1, PRESS.shrinkMs);
       }
     };
@@ -104,7 +127,10 @@ export function PressLens() {
       const el = from?.closest<HTMLElement>('[data-press]');
       if (!from || !el || el.matches(':disabled, [aria-disabled="true"]')) return;
       if (!pressAllowed({ reduced: prefersReducedMotion(), button: e.button, onTextField: Boolean(from.closest(TEXT_FIELD)) })) return;
-      if (target && target !== el) animate(target, { scale: 1 }, { duration: seconds(PRESS.shrinkMs), ease: EASE });
+      const prev = target;
+      if (prev && prev !== el) {
+        withMotion((animate) => animate(prev, { scale: 1 }, { duration: seconds(PRESS.shrinkMs), ease: EASE }));
+      }
       target = el;
       lens.style.transform = `translate3d(${e.clientX - PRESS.lens / 2}px, ${e.clientY - PRESS.lens / 2}px, 0)`;
       run('down');
@@ -126,6 +152,7 @@ export function PressLens() {
     const offScroll = onScrollStart(onUp); // a scroll ends the press (AD-19: no listener of our own)
     document.addEventListener('selectionchange', onSelection);
     return () => {
+      live = false;
       document.removeEventListener('pointerdown', onDown);
       document.removeEventListener('pointerup', onUp);
       document.removeEventListener('pointercancel', onUp);
