@@ -41,3 +41,20 @@ describe('#131 type weights stay 400/500 (design.md Base system)', () => {
   });
 });
 
+describe('#138 index series label (E01-REQ-9)', () => {
+  const html = renderToStaticMarkup(createElement(IndexList, { rows: [longSeries] }));
+  const label = html.match(/<span[^>]*data-series-label[^>]*>/)![0];
+  it('exposes the full series name as a title and clips nothing with an ellipsis', () => {
+    expect(label).toContain('title="System Design DE"');
+    expect(label).not.toMatch(/\btruncate\b/);
+  });
+  it('wraps inside the 44px row: two lines at most, long words break', () => {
+    expect(label).toMatch(/\bline-clamp-2\b/);
+    expect(label).toMatch(/\bbreak-words\b/);
+  });
+  it('a row that starts no run carries no label and no title', () => {
+    const none = renderToStaticMarkup(createElement(IndexList, { rows: [{ ...longSeries, showSeries: false }] }));
+    expect(none).not.toContain('title="System Design DE"');
+  });
+});
+

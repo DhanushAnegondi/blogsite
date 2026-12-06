@@ -51,6 +51,10 @@ got="$(ev "document.querySelectorAll('[data-series-label]').length")"
 check "AC-3 series label printed twice for three rows (once per run)" "got $got" eq "$got" 2
 got="$(ev "$ROWS.map(r=>r.firstElementChild.textContent.trim()).join('|')")"
 check "AC-3 second pipelines row has no label" "got $got" eq "$got" "Papers|Pipelines|"
+got="$(ev "[...document.querySelectorAll('[data-series-label]')].map(l=>l.title===l.textContent).every(Boolean)")"
+check "#138 every series label carries its full name as title" "got $got" eq "$got" true
+got="$(ev "(()=>{const l=document.querySelector('[data-series-label]');l.textContent='System Design DE';return [l.scrollHeight<=l.clientHeight,l.parentElement.getBoundingClientRect().height].join('|')})()")"
+check "#138 'System Design DE' shows whole (no clipping) and the row stays 44px" "got $got" eq "$got" "true|44"
 got="$(ev "document.body.innerText.includes('Work in progress')")"
 check "AC-6 draft absent from /" "got $got" eq "$got" false
 got="$(ev "document.querySelectorAll('main button, main [role=tab], main [role=checkbox]').length")"
