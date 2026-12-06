@@ -233,75 +233,74 @@ One row per test. The lead is the only writer of rows (workers report theirs in 
 | `tests/e2e/e01-tokens.sh` | tokens AC-1..7, CLS 0, contrast >= 4.5 both themes, inline theme script | token and paint regressions | e01 | not recorded | yes (15/15) |
 | `tests/e2e/e01-tooltip.sh` | tooltip AC-1..6, hover and focus timing, reduced motion, touch, dock ring (#135), first-focus timing (#160) | tooltip timing and gating regressions | e01 | not recorded | yes (26 checks at #18; 29/29 after #160) |
 | `tests/e2e/e01-topbar.sh` | top bar sheet, focus loop, Search last (#156), route close (#155) | sheet and focus regressions | e01 | not recorded | ALL PASS |
-| `tests/e05/stickers.test.ts` > stickers > emits every size and density | every size and density written | wrong size set |
-| `tests/e05/stickers.test.ts` > stickers > alpha is thresholded | alpha forced to 0 or 255, rim eroded | fringe or missing erode |
-| `tests/e05/stickers.test.ts` > stickers > with the local raw stickers > regenerates the committed files byte for byte | committed sticker files match a fresh run | nondeterminism |
-| `tests/e05/raw-sticker-guard.test.ts` > stickers > no raw sticker reference | no raw sticker path in app, src, content, public or .next | raw reference shipped |
-| `tests/e05/raw-sticker-guard.test.ts` > stickers > public/ holds only the cleaned sticker set | only cleaned, correctly named sticker files in public/ | raw PNG in public/ |
-| `tests/e05/raw-sticker-guard.test.ts` > stickers > the guard itself > finds a raw reference in every form | guard detects each reference form | a guard that misses a form |
-| `tests/e05/raw-sticker-guard.test.ts` > stickers > the guard itself > flags a raw png or a misnamed file in public/ | guard flags a raw PNG or a misnamed file | a silent public/ leak |
-| `tests/e05/letter.test.ts` > glyphs > tables cover the character set | both tables hold exactly `A-Z 0-9 space : . - / _ ·`, integer advances, absolute-only paths | a dropped or extra glyph, a relative command that breaks the x shift |
-| `tests/e05/letter.test.ts` > glyphs > ships both OFL licence texts beside the tables | licence files with the right credits | a missing licence |
-| `tests/e05/letter.test.ts` > glyphs > keeps the JSON small | each table under 24 KB | a bloated table |
-| `tests/e05/letter.test.ts` > glyphs > reads an EMS SVG font | y flip, rounding, advances, from a hand-derived snippet | a wrong flip or rounding |
-| `tests/e05/letter.test.ts` > glyphs > rebuilds byte-identical from the source fonts, twice | generator is deterministic and matches the committed files (skips without local fonts) | a stale table, nondeterminism |
-| `tests/e05/letter.test.ts` > letter > lays out advances | width = sum of advances; glyph n+1 starts one advance later | a wrong pen move (mutation target) |
-| `tests/e05/letter.test.ts` > letter > scales with size | width, height, baseline scale by size / em | a wrong scale |
-| `tests/e05/letter.test.ts` > letter > folds unknown characters | one middle dot per code point | a missing-glyph crash or a blank |
-| `tests/e05/letter.test.ts` > letter > treats lowercase as its capital | `sde-1` equals `SDE-1` | lowercase turning into dots |
-| `tests/e05/letter.test.ts` > letter > draws one path per string and no text node | one string of path commands, no markup | text or markup in the output |
-| `tests/e05/letter.test.ts` > letter > keeps the middle dot inside its own advance in both faces | fold glyph centred in its advance | the dot landing on the next letter |
-| `tests/e05/letter.test.ts` > letter > keeps every drawn glyph within a sane box | ink stays near the baseline box | a flipped or mis-offset table |
-| `tests/e05/covers.test.ts` > covers > sticker fallback cover | cover size and ratio | size or ratio wrong |
-| `tests/e05/covers.test.ts` > covers > the sticker bleeds off the left and bottom edges, the stock fills the rest | bleed off two edges, border | no bleed, no border |
-| `tests/e05/covers.test.ts` > covers > palette is limited | only palette colours in the cover | a stray or blended colour |
-| `tests/e05/covers.test.ts` > covers > palette is limited for a cleared image source | same palette rule for dithered images | a stray colour in dithered images |
-| `tests/e05/covers.test.ts` > covers > refuses uncleared source | refuses a source without a rights check, CLI exits non-zero | rights check gone, or the CLI exits 0 |
-| `tests/e05/covers.test.ts` > covers > refuses unchecked Flickr licence | refuses a Flickr image without the licence check | Flickr gate gone |
-| `tests/e05/covers.test.ts` > covers > slug flag writes one Article | `--slug` writes only the named Article | `--slug` rewrites everything |
-| `tests/e05/covers.test.ts` > covers > same inputs give the same bytes | identical output for identical input | nondeterminism |
-| `tests/e05/covers.test.ts` > covers > halftone only on the shadow side | dots only on the shadow side | dots on the object or on the lit side |
-| `tests/e05/covers.test.ts` > covers > picks one fill, never the stock, and none that speckles with cream | one fill chosen, never stock-coloured, no cream speckle | stock-coloured or cream-speckling fill |
-| `tests/e05/covers.test.ts` > covers > series stock hexes match the design tokens | series stock hexes equal the design tokens | tokens drift |
-| `tests/e05/art-components.test.ts` > art > cover markup is pre-sized (<variant>) | width, height, srcset, async decode, lazy, box size, 4px corners, label, gray ::after | layout shift, missing label, wrong corners |
-| `tests/e05/art-components.test.ts` > art > cover priority loads at once and asks for high fetch priority | eager load and fetchpriority on the priority cover | a priority cover that waits |
-| `tests/e05/art-components.test.ts` > art > sticker is decorative and tilted (<size>) | empty alt, fixed size, tilt in -10..10 and not 0, no shadow, max-w-none | a sticker read aloud, a shrunk or untilted sticker |
-| `tests/e05/art-components.test.ts` > art > sticker points at files the pipeline committed | sticker src matches the committed file for its id and size | wrong id or size path |
-| `tests/e05/art-components.test.ts` > art > sticker keeps a real alt | a caller-supplied alt is kept | alt dropped |
-| `tests/e05/art-components.test.ts` > art > empty state shows one sticker and one line (search, series, thread, no count, escapes the query) | one sticker and one line per empty state, escaped query | a second line, a count with no plan, markup injection |
-| `tests/e05/art-components.test.ts` > art > art components stay server components with no motion runtime | no client or motion code in art components | shell budget broken |
-| `tests/e05/art-components.test.ts` > art > /lab/art is a dev-only harness | /lab/art is read per request and gated to dev | the lab route leaking to production |
-| `tests/e05/qsl-card.test.ts` > qsl > end variant label and caption | label and caption hold all fields, `role=img`, builders match the markup | a dropped field, label and caption drifting apart |
-| `tests/e05/qsl-card.test.ts` > qsl > colour set is ink pen cream stock | only ink, pen, cream and the one stock; no hex, no style attr | a stray colour or another stock |
-| `tests/e05/qsl-card.test.ts` > qsl > call sign is the biggest type, 15 to 25 percent of the card height | call sign 15-25% of height, labels and handle far smaller | a call sign that shrinks or a label that grows |
-| `tests/e05/qsl-card.test.ts` > qsl > ratio is 1.54 to 1 and every part stays inside the stock | ratio, margins and rules inside the card for a long sign, handle and remark | overflow on long input |
-| `tests/e05/qsl-card.test.ts` > qsl > draws report blanks as printed labels over pen values, one rule each | five rows, fill labels, stroke pen values, blank remark stays blank | a swapped face or a missing row |
-| `tests/e05/qsl-card.test.ts` > qsl > truncates a remark that cannot fit instead of overflowing the rule | long remark ends on a middle dot inside its rule | text running off the rule |
-| `tests/e05/qsl-card.test.ts` > qsl > shows one tick box per channel with the pen mark in the member box, up to 8 | n boxes, pen mark in the member box, none above 8 | a wrong box marked |
-| `tests/e05/qsl-card.test.ts` > qsl > prints a credit line, the sticker by src and no stamp or text node | exact part list, sticker href, no stamp, no `<text>`, no animation | a stamp or a font text node |
-| `tests/e05/qsl-card.test.ts` > qsl > folds the call sign and handle to capitals | `sde` draws as `SDE-1` | lowercase becoming dots |
-| `tests/e05/qsl-card.test.ts` > qsl > names the field when the input cannot be right | errors name date, member, of, minutes, callLetters, stock | a silent bad card |
-| `tests/e05/qsl-variants.test.ts` > qsl > fold path upper-cases and folds | `/writing/atlas?x=1` is `/WRITING/ATLAS·X·1`; emoji, accents, `#` fold to one dot each | a character outside the glyph table reaching the art |
-| `tests/e05/qsl-variants.test.ts` > qsl > fold path truncates in the middle | 70 characters give 40: 20 head, dot, 19 tail; 40 stays whole | a card wider than its rule |
-| `tests/e05/qsl-variants.test.ts` > qsl > receipt states | no data / saved / failed fill the right blanks and the box | a save claimed when it failed |
-| `tests/e05/qsl-variants.test.ts` > qsl > receipt with no data draws every blank in the same frame and no pen | blanks and labels exist with no data | the empty stub appearing late |
-| `tests/e05/qsl-variants.test.ts` > qsl > receipt stub is half height with a perforated left edge, 3.08 to 1 | ratio, 14 punched holes inside the card, parts inside the limits | holes off the card, overflow |
-| `tests/e05/qsl-variants.test.ts` > qsl > receipt pen values fade in over 150ms and only when filled | `.qsl-fade` on pen parts only when filled; reduced-motion override | motion left on under reduced motion |
-| `tests/e05/qsl-variants.test.ts` > qsl > receipt sticker reaction is optional and stuck over the top-right corner | no image without a sticker; it overhangs the corner | a sticker inside the card |
-| `tests/e05/qsl-variants.test.ts` > qsl > receipt names the field when the input cannot be right | errors name date, rcvd, words, images, stock | a silent bad receipt |
-| `tests/e05/qsl-variants.test.ts` > qsl > no signal card prints the folded path in Remarks and 404 and 0 in the report | values, nine empty boxes, 160px sticker, `73` | a blank that should be filled |
-| `tests/e05/qsl-variants.test.ts` > qsl > no signal label and caption | label has Ch 404, Ur Sig 0 and the folded path; caption holds the raw path, escaped | art and text disagreeing, markup injection |
-| `tests/e05/qsl-variants.test.ts` > qsl > no signal pen value for a 40 character path stays on its rule | the longest path fits its rule | text off the rule |
-| `tests/e05/qsl-variants.test.ts` > qsl > both variants use only ink pen cream and their one stock, no hex, no text node | colour classes, no hex, no `<text>`, credit line, call sign | a stray colour or font node |
-| `tests/e05/qsl-variants.test.ts` > qsl > variants add nothing heavy to the shell | no motion, gsap or `use client` in the qsl folder | shell budget (#160) |
-| `tests/e05/qsl-variants.test.ts` > qsl > a long handle or remark is cut at a word, never mid-word (#169) | the cut ends at a word boundary then a dot | "PRINCIPL·" |
-| `tests/e05/qsl-variants.test.ts` > qsl > pen ink is a second ink: a clear hue off the print ink, 5.5 to 1 on every stock (#170) | pen is blue, ink neutral, 5.5:1 on every stock and cream | pen and print ink reading as one |
-| `tests/e05/raw-sticker-guard.test.ts` > stickers > the guard itself > finds a raw reference in every form, in any folder, comments included | guard finds every form, in any folder, comments included | join, template or bullet misses |
-| `tests/e05/raw-sticker-guard.test.ts` > stickers > the guard itself > reports a file too big to scan instead of skipping it | a file too big to scan is reported, not skipped | silent skip |
-| `tests/e05/raw-sticker-guard.test.ts` > stickers > the guard itself > build output: missing build fails when required, planted chunk fails, clean passes | missing build fails when required, planted chunk fails, clean build passes | vacuous `.next` scan (#163) |
-| `tests/e05/stickers.test.ts` > runStickers on a synthetic sticker (runs in CI) > writes every size and density as a WebP with alpha, hard-edged, rim eroded | names, sizes, WebP alpha, rim eroded on a synthetic sticker | a wrong output set on CI |
-| `tests/e05/stickers.test.ts` > runStickers on a synthetic sticker (runs in CI) > the threshold: alpha 128 survives, alpha 127 is gone, at every size | threshold at alpha 128 | threshold off by one |
-| `tests/e05/stickers.test.ts` > runStickers on a synthetic sticker (runs in CI) > takes .PNG sources and is deterministic | `.PNG` source accepted, same bytes each run | nondeterminism, `.PNG` ignored |
-| `tests/e05/stickers.test.ts` > runStickers on a synthetic sticker (runs in CI) > rejects inputs that are not square RGBA, naming the file, and writes nothing | non-square or RGB input rejected with the file name, no output | a partial or silent bad output (RED seen) |
-| `tests/e05/stickers.test.ts` > the art:stickers script > writes its files when started through a junction | CLI writes through a junction and a lower-case drive | a path that breaks through a junction |
-| `tests/e05/stickers.test.ts` > the art:stickers script > exits non-zero with a message when there is nothing to do | non-zero exit with a message on an empty folder | a silent success on empty input |
+| `tests/e05/stickers.test.ts` > stickers > emits every size and density | every size and density written | wrong size set | e05 | yes | yes |
+| `tests/e05/stickers.test.ts` > stickers > alpha is thresholded | alpha forced to 0 or 255, rim eroded | fringe or missing erode | e05 | yes | yes |
+| `tests/e05/stickers.test.ts` > stickers > with the local raw stickers > regenerates the committed files byte for byte | committed sticker files match a fresh run | nondeterminism | e05 | yes | yes |
+| `tests/e05/raw-sticker-guard.test.ts` > stickers > no raw sticker reference | no raw sticker path in app, src, content, public or .next | raw reference shipped | e05 | yes | yes |
+| `tests/e05/raw-sticker-guard.test.ts` > stickers > public/ holds only the cleaned sticker set | only cleaned, correctly named sticker files in public/ | raw PNG in public/ | e05 | yes | yes |
+| `tests/e05/raw-sticker-guard.test.ts` > stickers > the guard itself > flags a raw png or a misnamed file in public/ | guard flags a raw PNG or a misnamed file | a silent public/ leak | e05 | yes | yes |
+| `tests/e05/letter.test.ts` > glyphs > tables cover the character set | both tables hold exactly `A-Z 0-9 space : . - / _ ·`, integer advances, absolute-only paths | a dropped or extra glyph, a relative command that breaks the x shift | e05 | yes | yes |
+| `tests/e05/letter.test.ts` > glyphs > ships both OFL licence texts beside the tables | licence files with the right credits | a missing licence | e05 | yes | yes |
+| `tests/e05/letter.test.ts` > glyphs > keeps the JSON small | each table under 24 KB | a bloated table | e05 | yes | yes |
+| `tests/e05/letter.test.ts` > glyphs > reads an EMS SVG font | y flip, rounding, advances, from a hand-derived snippet | a wrong flip or rounding | e05 | yes | yes |
+| `tests/e05/letter.test.ts` > glyphs > rebuilds byte-identical from the source fonts, twice | generator is deterministic and matches the committed files (skips without local fonts) | a stale table, nondeterminism | e05 | yes | yes |
+| `tests/e05/letter.test.ts` > letter > lays out advances | width = sum of advances; glyph n+1 starts one advance later | a wrong pen move (mutation target) | e05 | yes | yes |
+| `tests/e05/letter.test.ts` > letter > scales with size | width, height, baseline scale by size / em | a wrong scale | e05 | yes | yes |
+| `tests/e05/letter.test.ts` > letter > folds unknown characters | one middle dot per code point | a missing-glyph crash or a blank | e05 | yes | yes |
+| `tests/e05/letter.test.ts` > letter > treats lowercase as its capital | `sde-1` equals `SDE-1` | lowercase turning into dots | e05 | yes | yes |
+| `tests/e05/letter.test.ts` > letter > draws one path per string and no text node | one string of path commands, no markup | text or markup in the output | e05 | yes | yes |
+| `tests/e05/letter.test.ts` > letter > keeps the middle dot inside its own advance in both faces | fold glyph centred in its advance | the dot landing on the next letter | e05 | yes | yes |
+| `tests/e05/letter.test.ts` > letter > keeps every drawn glyph within a sane box | ink stays near the baseline box | a flipped or mis-offset table | e05 | yes | yes |
+| `tests/e05/covers.test.ts` > covers > sticker fallback cover | cover size and ratio | size or ratio wrong | e05 | yes | yes |
+| `tests/e05/covers.test.ts` > covers > the sticker bleeds off the left and bottom edges, the stock fills the rest | bleed off two edges, border | no bleed, no border | e05 | yes | yes |
+| `tests/e05/covers.test.ts` > covers > palette is limited | only palette colours in the cover | a stray or blended colour | e05 | yes | yes |
+| `tests/e05/covers.test.ts` > covers > palette is limited for a cleared image source | same palette rule for dithered images | a stray colour in dithered images | e05 | yes | yes |
+| `tests/e05/covers.test.ts` > covers > refuses uncleared source | refuses a source without a rights check, CLI exits non-zero | rights check gone, or the CLI exits 0 | e05 | yes | yes |
+| `tests/e05/covers.test.ts` > covers > refuses unchecked Flickr licence | refuses a Flickr image without the licence check | Flickr gate gone | e05 | yes | yes |
+| `tests/e05/covers.test.ts` > covers > slug flag writes one Article | `--slug` writes only the named Article | `--slug` rewrites everything | e05 | yes | yes |
+| `tests/e05/covers.test.ts` > covers > same inputs give the same bytes | identical output for identical input | nondeterminism | e05 | yes | yes |
+| `tests/e05/covers.test.ts` > covers > halftone only on the shadow side | dots only on the shadow side | dots on the object or on the lit side | e05 | yes | yes |
+| `tests/e05/covers.test.ts` > covers > picks one fill, never the stock, and none that speckles with cream | one fill chosen, never stock-coloured, no cream speckle | stock-coloured or cream-speckling fill | e05 | yes | yes |
+| `tests/e05/covers.test.ts` > covers > series stock hexes match the design tokens | series stock hexes equal the design tokens | tokens drift | e05 | yes | yes |
+| `tests/e05/art-components.test.ts` > art > cover markup is pre-sized (<variant>) | width, height, srcset, async decode, lazy, box size, 4px corners, label, gray ::after | layout shift, missing label, wrong corners | e05 | yes | yes |
+| `tests/e05/art-components.test.ts` > art > cover priority loads at once and asks for high fetch priority | eager load and fetchpriority on the priority cover | a priority cover that waits | e05 | yes | yes |
+| `tests/e05/art-components.test.ts` > art > sticker is decorative and tilted (<size>) | empty alt, fixed size, tilt in -10..10 and not 0, no shadow, max-w-none | a sticker read aloud, a shrunk or untilted sticker | e05 | yes | yes |
+| `tests/e05/art-components.test.ts` > art > sticker points at files the pipeline committed | sticker src matches the committed file for its id and size | wrong id or size path | e05 | yes | yes |
+| `tests/e05/art-components.test.ts` > art > sticker keeps a real alt | a caller-supplied alt is kept | alt dropped | e05 | yes | yes |
+| `tests/e05/art-components.test.ts` > art > empty state shows one sticker and one line (search, series, thread, no count, escapes the query) | one sticker and one line per empty state, escaped query | a second line, a count with no plan, markup injection | e05 | yes | yes |
+| `tests/e05/art-components.test.ts` > art > art components stay server components with no motion runtime | no client or motion code in art components | shell budget broken | e05 | yes | yes |
+| `tests/e05/art-components.test.ts` > art > /lab/art is a dev-only harness | /lab/art is read per request and gated to dev | the lab route leaking to production | e05 | yes | yes |
+| `tests/e05/qsl-card.test.ts` > qsl > end variant label and caption | label and caption hold all fields, `role=img`, builders match the markup | a dropped field, label and caption drifting apart | e05 | yes | yes |
+| `tests/e05/qsl-card.test.ts` > qsl > colour set is ink pen cream stock | only ink, pen, cream and the one stock; no hex, no style attr | a stray colour or another stock | e05 | yes | yes |
+| `tests/e05/qsl-card.test.ts` > qsl > call sign is the biggest type, 15 to 25 percent of the card height | call sign 15-25% of height, labels and handle far smaller | a call sign that shrinks or a label that grows | e05 | yes | yes |
+| `tests/e05/qsl-card.test.ts` > qsl > ratio is 1.54 to 1 and every part stays inside the stock | ratio, margins and rules inside the card for a long sign, handle and remark | overflow on long input | e05 | yes | yes |
+| `tests/e05/qsl-card.test.ts` > qsl > draws report blanks as printed labels over pen values, one rule each | five rows, fill labels, stroke pen values, blank remark stays blank | a swapped face or a missing row | e05 | yes | yes |
+| `tests/e05/qsl-card.test.ts` > qsl > truncates a remark that cannot fit instead of overflowing the rule | long remark ends on a middle dot inside its rule | text running off the rule | e05 | yes | yes |
+| `tests/e05/qsl-card.test.ts` > qsl > shows one tick box per channel with the pen mark in the member box, up to 8 | n boxes, pen mark in the member box, none above 8 | a wrong box marked | e05 | yes | yes |
+| `tests/e05/qsl-card.test.ts` > qsl > prints a credit line, the sticker by src and no stamp or text node | exact part list, sticker href, no stamp, no `<text>`, no animation | a stamp or a font text node | e05 | yes | yes |
+| `tests/e05/qsl-card.test.ts` > qsl > folds the call sign and handle to capitals | `sde` draws as `SDE-1` | lowercase becoming dots | e05 | yes | yes |
+| `tests/e05/qsl-card.test.ts` > qsl > names the field when the input cannot be right | errors name date, member, of, minutes, callLetters, stock | a silent bad card | e05 | yes | yes |
+| `tests/e05/qsl-variants.test.ts` > qsl > fold path upper-cases and folds | `/writing/atlas?x=1` is `/WRITING/ATLAS·X·1`; emoji, accents, `#` fold to one dot each | a character outside the glyph table reaching the art | e05 | yes | yes |
+| `tests/e05/qsl-variants.test.ts` > qsl > fold path truncates in the middle | 70 characters give 40: 20 head, dot, 19 tail; 40 stays whole | a card wider than its rule | e05 | yes | yes |
+| `tests/e05/qsl-variants.test.ts` > qsl > receipt states | no data / saved / failed fill the right blanks and the box | a save claimed when it failed | e05 | yes | yes |
+| `tests/e05/qsl-variants.test.ts` > qsl > receipt with no data draws every blank in the same frame and no pen | blanks and labels exist with no data | the empty stub appearing late | e05 | yes | yes |
+| `tests/e05/qsl-variants.test.ts` > qsl > receipt stub is half height with a perforated left edge, 3.08 to 1 | ratio, 14 punched holes inside the card, parts inside the limits | holes off the card, overflow | e05 | yes | yes |
+| `tests/e05/qsl-variants.test.ts` > qsl > receipt pen values fade in over 150ms and only when filled | `.qsl-fade` on pen parts only when filled; reduced-motion override | motion left on under reduced motion | e05 | yes | yes |
+| `tests/e05/qsl-variants.test.ts` > qsl > receipt sticker reaction is optional and stuck over the top-right corner | no image without a sticker; it overhangs the corner | a sticker inside the card | e05 | yes | yes |
+| `tests/e05/qsl-variants.test.ts` > qsl > receipt names the field when the input cannot be right | errors name date, rcvd, words, images, stock | a silent bad receipt | e05 | yes | yes |
+| `tests/e05/qsl-variants.test.ts` > qsl > no signal card prints the folded path in Remarks and 404 and 0 in the report | values, nine empty boxes, 160px sticker, `73` | a blank that should be filled | e05 | yes | yes |
+| `tests/e05/qsl-variants.test.ts` > qsl > no signal label and caption | label has Ch 404, Ur Sig 0 and the folded path; caption holds the raw path, escaped | art and text disagreeing, markup injection | e05 | yes | yes |
+| `tests/e05/qsl-variants.test.ts` > qsl > no signal pen value for a 40 character path stays on its rule | the longest path fits its rule | text off the rule | e05 | yes | yes |
+| `tests/e05/qsl-variants.test.ts` > qsl > both variants use only ink pen cream and their one stock, no hex, no text node | colour classes, no hex, no `<text>`, credit line, call sign | a stray colour or font node | e05 | yes | yes |
+| `tests/e05/qsl-variants.test.ts` > qsl > variants add nothing heavy to the shell | no motion, gsap or `use client` in the qsl folder | shell budget (#160) | e05 | yes | yes |
+| `tests/e05/qsl-variants.test.ts` > qsl > a long handle or remark is cut at a word, never mid-word (#169) | the cut ends at a word boundary then a dot | "PRINCIPL·" | e05 | yes | yes |
+| `tests/e05/qsl-variants.test.ts` > qsl > pen ink is a second ink: a clear hue off the print ink, 5.5 to 1 on every stock (#170) | pen is blue, ink neutral, 5.5:1 on every stock and cream | pen and print ink reading as one | e05 | yes | yes |
+| `tests/e05/raw-sticker-guard.test.ts` > stickers > the guard itself > finds a raw reference in every form, in any folder, comments included | guard finds every form, in any folder, comments included | join, template or bullet misses | e05 | yes | yes |
+| `tests/e05/raw-sticker-guard.test.ts` > stickers > the guard itself > reports a file too big to scan instead of skipping it | a file too big to scan is reported, not skipped | silent skip | e05 | yes | yes |
+| `tests/e05/raw-sticker-guard.test.ts` > stickers > the guard itself > build output: missing build fails when required, planted chunk fails, clean passes | missing build fails when required, planted chunk fails, clean build passes | vacuous `.next` scan (#163) | e05 | yes | yes |
+| `tests/e05/stickers.test.ts` > runStickers on a synthetic sticker (runs in CI) > writes every size and density as a WebP with alpha, hard-edged, rim eroded | names, sizes, WebP alpha, rim eroded on a synthetic sticker | a wrong output set on CI | e05 | yes | yes |
+| `tests/e05/stickers.test.ts` > runStickers on a synthetic sticker (runs in CI) > the threshold: alpha 128 survives, alpha 127 is gone, at every size | threshold at alpha 128 | threshold off by one | e05 | yes | yes |
+| `tests/e05/stickers.test.ts` > runStickers on a synthetic sticker (runs in CI) > takes .PNG sources and is deterministic | `.PNG` source accepted, same bytes each run | nondeterminism, `.PNG` ignored | e05 | yes | yes |
+| `tests/e05/stickers.test.ts` > runStickers on a synthetic sticker (runs in CI) > rejects inputs that are not square RGBA, naming the file, and writes nothing | non-square or RGB input rejected with the file name, no output | a partial or silent bad output (RED seen) | e05 | yes | yes |
+| `tests/e05/stickers.test.ts` > the art:stickers script > writes its files when started through a junction | CLI writes through a junction and a lower-case drive | a path that breaks through a junction | e05 | yes | yes |
+| `tests/e05/stickers.test.ts` > the art:stickers script > exits non-zero with a message when there is nothing to do | non-zero exit with a message on an empty folder | a silent success on empty input | e05 | yes | yes |
