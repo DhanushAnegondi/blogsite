@@ -1,8 +1,14 @@
 // Rewrites the pinned "Dashboard" issue. Dependency-free, Node 20+.
-// Env: GITHUB_TOKEN (required), GITHUB_REPOSITORY (default DhanushAnegondi/blogsite).
+// Env: GITHUB_TOKEN (required), GITHUB_REPOSITORY (default DhanushAnegondi/blogsite),
+//      AUDIT_DAYS (default 30: closed stories older than this are not audited for evidence).
+// Flags: --dry-run  print the body and the audited set, write nothing.
+//        --self-check  run the evidence-audit logic on fixtures, no network.
 const REPO = process.env.GITHUB_REPOSITORY || 'DhanushAnegondi/blogsite';
 const TOKEN = process.env.GITHUB_TOKEN;
-if (!TOKEN) { console.error('GITHUB_TOKEN missing'); process.exit(1); }
+const DRY = process.argv.includes('--dry-run');
+const SELF_CHECK = process.argv.includes('--self-check');
+const AUDIT_DAYS = Number(process.env.AUDIT_DAYS || 30);
+if (!TOKEN && !SELF_CHECK) { console.error('GITHUB_TOKEN missing'); process.exit(1); }
 const API = 'https://api.github.com';
 const TITLE = 'Dashboard';
 
@@ -47,6 +53,52 @@ const bar = (done, total) => {
 const stamp = (iso) => new Date(iso).toISOString().slice(0, 16).replace('T', ' ');
 const list = (items, empty = '_none_') => (items.length ? items.map((i) => `- ${link(i)}`).join('\n') : empty);
 
+// Evidence audit (#118, D-6): a story in review, or closed recently, needs a comment image under evidence/<n>/.
+const hasEvidence = (n, comments) => {
+  const re = new RegExp(String.raw`raw\.githubusercontent\.com/${REPO}/evidence/${n}/[^\s)"'<>]+\.(?:png|jpe?g|gif|webp)`, 'i');
+  return comments.some((c) => re.test(c.body || ''));
+};
+const auditable = (i, now = Date.now()) =>
+  has(i, 'story') &&
+  (i.state === 'open' ? has(i, 'review') : !i.closed_at || now - new Date(i.closed_at) <= AUDIT_DAYS * 864e5);
+// fetchComments is injected so the logic can be checked without the network.
+async function audit(issues, fetchComments) {
+  const set = issues.filter((i) => auditable(i));
+  const rows = [];
+  for (const i of set) {
+    // 0 comments cannot hold evidence: skip the API call.
+    const ok = i.comments > 0 && hasEvidence(i.number, await fetchComments(i));
+    rows.push({ issue: i, ok });
+  }
+  return rows;
+}
+function selfCheck() {
+  const mk = (number, state, ls, extra = {}) => ({ number, state, title: `t${number}`, comments: 1, labels: ls.map((name) => ({ name })), ...extra });
+  const img = (n, ext = 'png') => ({ body: `![x](https://raw.githubusercontent.com/${REPO}/evidence/${n}/20261206-0000-a.${ext})` });
+  const fixtures = [
+    [mk(1, 'open', ['story', 'review']), [], false, 'review story, no comments, flagged'],
+    [mk(2, 'open', ['story', 'review']), [img(2)], true, 'review story with evidence image, clear'],
+    [mk(3, 'closed', ['story'], { closed_at: new Date().toISOString() }), [{ body: 'plain text' }], false, 'closed story, no image, flagged'],
+    [mk(4, 'open', ['story', 'review']), [img(5)], false, 'image for another issue number does not count'],
+    [mk(6, 'open', ['story', 'review']), [{ body: `https://raw.githubusercontent.com/${REPO}/evidence/6/x.txt` }], false, 'non-image file does not count'],
+    [mk(7, 'open', ['bug', 'review']), [], null, 'bug ignored'],
+    [mk(8, 'open', ['epic']), [], null, 'epic ignored'],
+    [mk(9, 'open', ['story', 'in-progress']), [], null, 'in-progress story not audited yet'],
+    [mk(10, 'closed', ['story'], { closed_at: '2020-01-01T00:00:00Z' }), [], null, 'old closed story outside the window'],
+  ];
+  let bad = 0;
+  return (async () => {
+    for (const [issue, comments, want, name] of fixtures) {
+      const [row] = await audit([issue], async () => comments);
+      const got = row ? row.ok : null;
+      const pass = got === want;
+      if (!pass) bad++;
+      console.log(`${pass ? 'PASS' : 'FAIL'} ${name} (expected ${want}, got ${got})`);
+    }
+    process.exit(bad ? 1 : 0);
+  })();
+}
+
 async function ensureLabel() {
   await gh('/labels', { method: 'POST', body: { name: 'dashboard', color: '0e8a16', description: 'Live dashboard issue' }, okStatus: [422] });
 }
@@ -66,6 +118,14 @@ async function build() {
   const done = stories.filter((i) => !open(i));
   const bugs = issues.filter((i) => open(i) && has(i, 'bug'));
   const epics = issues.filter((i) => has(i, 'epic'));
+
+  const audited = await audit(stories, (i) => paged(`/issues/${i.number}/comments`, 5));
+  if (DRY) {
+    console.log(`audited set (${audited.length}), window ${AUDIT_DAYS}d:`);
+    for (const { issue: i, ok } of audited) console.log(`  #${i.number} ${i.state}${has(i, 'review') ? '/review' : ''} comments=${i.comments} evidence=${ok ? 'yes' : 'NO'}  ${i.title}`);
+    console.log('---');
+  }
+  const missing = audited.filter((r) => !r.ok).map((r) => r.issue);
 
   const parts = [];
   parts.push(
@@ -166,7 +226,9 @@ async function pin(issue) {
 }
 
 async function main() {
+  if (SELF_CHECK) return selfCheck();
   const body = await build();
+  if (DRY) { console.log(body); console.log('(dry run: nothing written)'); return; }
   const found = (await paged('/issues?state=open&labels=dashboard', 2)).find((i) => !i.pull_request && i.title === TITLE);
   if (!found) {
     await ensureLabel();
