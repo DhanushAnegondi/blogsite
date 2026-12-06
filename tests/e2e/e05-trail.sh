@@ -148,7 +148,7 @@ if [ "${DEMO:-}" = 1 ]; then
   ab set viewport 1440 900 >/dev/null 2>&1
   ab open https://www.vengenceui.com/components/image-trail >/dev/null 2>&1
   ab wait --load networkidle >/dev/null 2>&1
-  ab batch "mouse move 300 400" "mouse move 760 460 --duration 400 --steps 24" "screenshot $SHOTS_DIR/trail-demo-1440-mid.png" >/dev/null 2>&1
+  ab batch "mouse move 520 700" "mouse move 1000 760 --duration 500 --steps 30" "screenshot $SHOTS_DIR/trail-demo-1440-mid.png" >/dev/null 2>&1
   echo "INFO demo shot: $SHOTS_DIR/trail-demo-1440-mid.png"
 fi
 
