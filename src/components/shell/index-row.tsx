@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { Article, Series } from '../../content';
+import { useRiseOnEnter } from '../../motion/rise';
 import type { StickerId } from '../art/sticker';
 
 /** One index row as plain data, so the server page builds it once and the client list only renders it. */
@@ -50,9 +51,13 @@ export function buildIndexRows(articles: Article[], series: Series[]): IndexRowD
 // 44px at 768px and up; under it the row grows to at least 64px, drops the series column and the Pirata count, and the
 // meta line carries "{series} · {count} {unit}". Grid placement is explicit so the empty series cell keeps its column.
 export function IndexRow({ row }: { row: IndexRowData }) {
+  // The rise transforms the link itself, never a wrapper: a transformed ancestor becomes its offsetParent, and the
+  // highlight plate reads offsetTop.
+  const rise = useRiseOnEnter();
   const meta = `${row.series} · ${row.count ? `${row.count.value} ${row.count.unit}` : row.dateLabel}`;
   return (
     <Link
+      ref={rise}
       href={row.href}
       data-index-row={row.slug}
       data-press
