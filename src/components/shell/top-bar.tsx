@@ -20,7 +20,7 @@ const FOCUSABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1
 export default function TopBar({ items }: { items: NavItem[] }) {
   const pathname = usePathname();
   // The sheet belongs to the route it was opened on: any route change closes it and clears that route, so Back or
-  // Forward never reopens it (#155). Reset during render, so no frame shows it open on the wrong route.
+  // Forward never reopens it. Reset during render, so no frame shows it open on the wrong route.
   const [sheet, setSheet] = useState<SheetState>({ path: pathname, open: false });
   const [top, setTop] = useState(56);
   const current = sheetOn(sheet, pathname);
