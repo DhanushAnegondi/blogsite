@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,10 +17,14 @@ const CLEANED = /^(bloom|click-go|gogo|hello|move-it|nice|sweet|wow|yay|zoom)-(5
 // Anything bigger is not read; it is reported, so it can never pass unseen.
 const MAX_SCAN_BYTES = 64 * 1024 * 1024;
 
+// A symbolic link is neither walked nor read: `next build` links each server external package (shiki, since #49)
+// into .next/node_modules/<name>-<hash> -> node_modules/<name>, which is third-party code, not our build output.
 const walk = (dir: string): string[] =>
   !existsSync(dir)
     ? []
-    : readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? walk(join(dir, d.name)) : [join(dir, d.name)]));
+    : readdirSync(dir, { withFileTypes: true }).flatMap((d) =>
+        d.isSymbolicLink() ? [] : d.isDirectory() ? walk(join(dir, d.name)) : [join(dir, d.name)],
+      );
 
 /** Text files under `dir` that name the raw sticker folder, plus files too big to scan; skips the pipeline's own folder. */
 function rawReferences(dir: string, { skip = [], maxBytes = MAX_SCAN_BYTES }: { skip?: string[]; maxBytes?: number } = {}): string[] {
@@ -125,6 +129,17 @@ describe('stickers', () => {
       expect(buildProblems(dir, true)).toEqual([]);
       writeFileSync(join(dir, 'static', 'chunks', 'probe.js'), 'x("/assets/stickers/zoom.png")');
       expect(buildProblems(dir, true).map((f) => f.split('/').pop())).toEqual(['probe.js']);
+    });
+
+    it('build output: a linked external package directory is skipped, not read as a file (#49)', () => {
+      const dir = join(tmp, 'dotnext-linked');
+      const pkg = join(tmp, 'external-pkg');
+      mkdirSync(join(dir, 'node_modules'), { recursive: true });
+      mkdirSync(pkg, { recursive: true });
+      writeFileSync(join(dir, 'BUILD_ID'), 'abc');
+      writeFileSync(join(pkg, 'index.js'), 'export {}');
+      symlinkSync(pkg, join(dir, 'node_modules', 'shiki-0123abcd'), 'junction'); // junction: no admin on Windows
+      expect(buildProblems(dir, true)).toEqual([]);
     });
 
     it('flags a raw png or a misnamed file in public/', () => {
