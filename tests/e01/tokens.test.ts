@@ -67,8 +67,27 @@ describe('tokens', () => {
     expect(css).toMatch(/body\s*\{[^}]*@apply font-sans text-ui/);
   });
 
-  it('resolves bg-gray-5, which the cover stub uses', () => {
-    expect(css).toMatch(/--color-gray-5:\s*var\(--g5\)/);
+  it('maps every utility gray step to its token, so bg-gray-5 (cover stub) resolves', () => {
+    for (let n = 1; n <= 12; n++) expect(cssVar(`--color-gray-${n}`)).toBe(`var(--g${n})`);
+  });
+
+  it('keeps the remaining semantic tokens, the marker out of utilities and the default ease out', () => {
+    expect(cssVar('--text-secondary')).toBe('var(--g11)');
+    expect(cssVar('--hairline')).toBe('var(--g4)');
+    expect(cssVar('--tile')).toBe('light-dark(#ffffff, #222222)');
+    expect(cssVar('--on-selection')).toBe('#202020');
+    expect(cssVar('--dock-ink')).toBe('#b4b4b4');
+    expect(cssVar('--dock-ink-hover')).toBe('#eeeeee');
+    expect(css).not.toMatch(/--color-(on-)?selection:/);
+    expect(css).toMatch(/--ease-\*:\s*initial/);
+    expect(cssVar('--text-meta--line-height')).toBe('16px');
+    expect(cssVar('--text-code')).toBe('13px');
+    expect(cssVar('--text-title')).toBe('22px');
+    expect(cssVar('--text-title--line-height')).toBe('30px');
+    expect(cssVar('--text-wordmark')).toBe('44px');
+    expect(cssVar('--text-wordmark-compact')).toBe('32px');
+    expect(cssVar('--text-count-large')).toBe('76px');
+    expect(cssVar('--text-drop-cap')).toBe('78px');
   });
 });
 
@@ -126,6 +145,7 @@ describe('cn', () => {
     expect(cn('px-2', false, 'px-4')).toBe('px-4');
     expect(cn('text-ui', 'text-text-secondary')).toBe('text-ui text-text-secondary');
     expect(cn('text-ui', 'text-meta')).toBe('text-meta');
+    expect(cn('rounded-tile', 'rounded-row')).toBe('rounded-row');
   });
 });
 

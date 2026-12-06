@@ -63,6 +63,7 @@
 /* Utilities. Default Tailwind palette is removed: chrome is gray, objects use object-*. */
 @theme static inline {
   --color-*: initial;
+  --ease-*: initial; /* one curve: --ease, via --default-transition-timing-function */
   --color-gray-1: var(--g1);
   --color-gray-2: var(--g2);
   --color-gray-3: var(--g3);
@@ -81,8 +82,6 @@
   --color-text-secondary: var(--text-secondary);
   --color-hairline: var(--hairline);
   --color-focus-ring: var(--focus-ring);
-  --color-selection: var(--selection);
-  --color-on-selection: var(--on-selection);
   --color-in-progress: var(--in-progress);
   --color-dock: var(--dock);
   --color-dock-line: var(--dock-line);
@@ -158,21 +157,24 @@
   --default-transition-duration: var(--dur-colour);
 }
 
-html {
-  background-color: var(--background);
-  color: var(--text);
-}
+/* In @layer base so a component utility (outline-*, bg-*) can still override these on purpose. */
+@layer base {
+  html {
+    background-color: var(--background);
+    color: var(--text);
+  }
 
-body {
-  @apply font-sans text-ui bg-background text-text;
-}
+  body {
+    @apply font-sans text-ui bg-background text-text;
+  }
 
-::selection {
-  background-color: var(--selection);
-  color: var(--on-selection);
-}
+  ::selection {
+    background-color: var(--selection);
+    color: var(--on-selection);
+  }
 
-:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
+  :focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
 }
