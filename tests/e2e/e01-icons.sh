@@ -100,6 +100,24 @@ JS
   ab wait 500 >/dev/null 2>&1
 done
 
+# --- regression (zero-matrix bug, found by the first screenshots): after hover-out and after a toggle, the glyph is back
+# at an identity or nudge pose and still has a box (a collapsed matrix made it vanish).
+open_page; echo "$HELPER" | ev >/dev/null
+for n in $ICONS; do
+  got="$(cat <<JS | ev
+const b = window.__ic.sel('$n'), g = b.querySelector('[data-part=nudge]');
+b.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
+await new Promise((r) => setTimeout(r, 300));
+b.dispatchEvent(new PointerEvent('pointerout', { bubbles: true, pointerType: 'mouse' }));
+await new Promise((r) => setTimeout(r, 300));
+b.click();
+await new Promise((r) => setTimeout(r, 500));
+return getComputedStyle(g).transform + '|' + (g.getBoundingClientRect().width > 8)
+JS
+)"
+  [ "$got" = "matrix(1, 0, 0, 1, 0, 0)|true" ] && echo "PASS glyph $n back at rest with a box after hover-out and click" || { echo "FAIL glyph $n: got $got"; failed=1; }
+done
+
 # --- AC-2: rapid focus across three icons leaves at most one icon animating, and the glyph left behind rests
 open_page; echo "$HELPER" | ev >/dev/null
 got="$(cat <<'JS' | ev
@@ -109,7 +127,7 @@ return out.join(',') + '|' + getComputedStyle(window.__ic.sel('theme').querySele
 JS
 )"
 IFS='|' read -r seq theme_t <<<"$got"
-ok=0; [ "$seq" = "theme,search,menu,copy" ] && [ "$theme_t" = none ] && ok=1
+ok=0; [ "$seq" = "theme,search,menu,copy" ] && { [ "$theme_t" = none ] || [ "$theme_t" = "matrix(1, 0, 0, 1, 0, 0)" ]; } && ok=1
 [ $ok = 1 ] && echo "PASS AC-2 rapid focus: one animating icon at each step ($seq), earlier glyph at rest" || { echo "FAIL AC-2 rapid focus: got $got"; failed=1; }
 ab press Tab >/dev/null 2>&1; ab press Tab >/dev/null 2>&1
 got="$(echo "return window.__ic.running().length" | ev)"

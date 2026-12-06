@@ -8,6 +8,9 @@ import { prefersReducedMotion } from '../../../motion/reduced';
 import { claimStage } from './registry';
 import { NUDGE_MS, PULSE_MS, type IconSpec, type Pose } from './poses';
 
+// Rest pose of the nudge group. Never the keyword `none`: Motion resolves a `none` target from a matrix to a zero matrix.
+const REST = 'translate(0px, 0px)';
+
 export interface IconMotion {
   /** Pointer or focus-visible arrived: nudge. */
   enter(): void;
@@ -44,7 +47,7 @@ export function createIconMotion(svg: SVGSVGElement, spec: IconSpec, initial: st
 
   const current = (el: Element): Pose => {
     const cs = getComputedStyle(el);
-    return { transform: cs.transform, opacity: Number(cs.opacity) };
+    return { transform: cs.transform === 'none' ? REST : cs.transform, opacity: Number(cs.opacity) };
   };
 
   function run(jobs: Job[], ms: number) {
@@ -79,7 +82,7 @@ export function createIconMotion(svg: SVGSVGElement, spec: IconSpec, initial: st
     leave() {
       if (!hot) return;
       hot = false;
-      if (!prefersReducedMotion()) run([nudgeTo('none')], NUDGE_MS);
+      if (!prefersReducedMotion()) run([nudgeTo(REST)], NUDGE_MS);
     },
     setState(next) {
       if (next === state) return;
@@ -96,7 +99,7 @@ export function createIconMotion(svg: SVGSVGElement, spec: IconSpec, initial: st
     },
     press() {
       if (prefersReducedMotion()) return;
-      run([{ el: nudgeEl, keyframes: [current(nudgeEl), { transform: 'scale(0.9)' }, { transform: hot ? spec.nudge(state) : 'none' }] }], PULSE_MS);
+      run([{ el: nudgeEl, keyframes: [current(nudgeEl), { transform: 'scale(0.9)' }, { transform: hot ? spec.nudge(state) : REST }] }], PULSE_MS);
     },
     dispose() {
       stopRun?.();
