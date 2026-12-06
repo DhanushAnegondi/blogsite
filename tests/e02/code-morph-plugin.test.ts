@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { compileMdx } from '../../src/content/mdx/compile';
 import type { CodeMorphStep } from '../../src/content/mdx/remark-code-morph';
-import { grayscaleTheme, TOKEN_ROLES } from '../../src/content/mdx/shiki-theme';
+import { grayscaleTheme, roleOf, TOKEN_ROLES } from '../../src/content/mdx/shiki-theme';
 
 const FILE = 'content/writing/fixture.mdx';
 const fence = (lang: string, meta: string, code: string, ticks = '```') => `${ticks}${lang}${meta ? ` ${meta}` : ''}\n${code}\n${ticks}`;
@@ -131,6 +131,10 @@ describe('code morph plugin', () => {
     expect(ts[1].find((t) => t.v === 'answer')?.r).toBe('muted'); // in the comment
     expect(morphs[1][0].lines[1].find((t) => t.v.includes('x'))?.r).toBe('muted'); // "x" string
     expect(new Set(tokens.map((t) => t.r))).toEqual(new Set(['plain', 'strong', 'muted']));
+    // A colour or weight the theme does not define fails the build instead of passing as a role (the INV-2 leak guard).
+    expect(() => roleOf('#ff0000', 0)).toThrow(/grayscale theme/);
+    expect(() => roleOf('#646464', 2)).toThrow(/grayscale theme/); // muted never bold
+    expect(roleOf(undefined, -1)).toBe('plain'); // shiki's default foreground, FontStyle.NotSet
     // Tokens only: no colour value or highlighter output reaches the component.
     expect(JSON.stringify(morphs)).not.toMatch(/#[0-9a-f]{3,8}\b|rgb\(|style/i);
   });
@@ -162,6 +166,9 @@ describe('code morph plugin boundaries', () => {
 
   it('an unknown language fails the build and names it', async () => {
     await expect(compileMdx(fence('pyhton', src(), 'print(1)'), undefined, FILE)).rejects.toThrow(/fixture\.mdx: code fence 1.*"pyhton"/s);
+    // Names inherited from Object.prototype are not languages either.
+    await expect(compileMdx(fence('constructor', src(), 'x'), undefined, FILE)).rejects.toThrow(/fixture\.mdx: code fence 1.*unknown language "constructor"/s);
+    await expect(compileMdx(fence('__proto__', src(), 'x'), undefined, FILE)).rejects.toThrow(/fixture\.mdx: code fence 1.*unknown language/s);
   });
 
   it('a language alias resolves (js, sh, py)', async () => {

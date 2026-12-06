@@ -64,7 +64,7 @@ export default function remarkCodeMorph() {
       else groups.push([f]);
     }
 
-    // In document order, so the first broken fence is the one reported.
+    // Meta syntax was checked for every fence above (grouping needs it); the other checks run in document order.
     const hl = await getHighlighter();
     const nodes: { group: Fence[]; steps: CodeMorphStep[] }[] = [];
     for (const group of groups) {
@@ -98,16 +98,20 @@ async function toStep(f: Fence, meta: Meta, position: number, hl: Highlighter, f
 
   const lang = (info.lang ?? 'text').toLowerCase();
   const plain = PLAIN_LANGS.has(lang);
-  if (!plain && !(lang in bundledLanguages) && !(lang in bundledLanguagesAlias)) {
+  if (!plain && !Object.hasOwn(bundledLanguages, lang) && !Object.hasOwn(bundledLanguagesAlias, lang)) {
     fail(`unknown language "${info.lang}"; use a shiki language id, or \`text\``);
   }
-  if (!plain) await hl.loadLanguage(lang as BundledLanguage);
-
   // Shiki merges neighbours of one colour (` answer: number = 42;` comes back as one plain token). The morph moves
   // words, brackets and operators as units (docs/components/code-morph.md), so tokens are split down to those.
-  const lines = hl
-    .codeToTokensBase(code, { lang: plain ? 'text' : (lang as BundledLanguage), theme: grayscaleTheme })
-    .map((line) => line.flatMap((t) => (t.content.match(UNIT) ?? []).map((v) => ({ v, r: roleOf(t.color, t.fontStyle) }))));
+  let lines: CodeToken[][] = [];
+  try {
+    if (!plain) await hl.loadLanguage(lang as BundledLanguage);
+    lines = hl
+      .codeToTokensBase(code, { lang: plain ? 'text' : (lang as BundledLanguage), theme: grayscaleTheme })
+      .map((line) => line.flatMap((t) => (t.content.match(UNIT) ?? []).map((v) => ({ v, r: roleOf(t.color, t.fontStyle) }))));
+  } catch (e) {
+    fail(`could not tokenise: ${e instanceof Error ? e.message : String(e)}`);
+  }
 
   const grouped = meta.step !== undefined;
   const label = title ?? (grouped ? `Step ${position}` : source.path.split('/').at(-1)!);

@@ -11,15 +11,12 @@ import rehypeHeadingIds from './rehype-heading-ids';
 import remarkCodeMorph, { type CodeMorphStep } from './remark-code-morph';
 
 /**
- * Until the map holds the code-morph component (#51), CodeMorph nodes render their code as plain text, still without
- * a `pre` (INV-16). The map entry wins as soon as it exists; #51 deletes this.
+ * Until the map holds the code-morph component (#51), a CodeMorph node renders its last step (the final code, as the
+ * reduced-motion state does) as plain text, still without a `pre` (INV-16). The map entry wins once it exists; #51
+ * deletes this.
  */
 function CodeMorphPending({ steps }: { steps: CodeMorphStep[] }) {
-  return createElement(
-    'div',
-    { 'data-code-morph': '' },
-    steps.map((s, i) => createElement('code', { key: i, className: 'block overflow-x-auto whitespace-pre font-mono text-code' }, s.code)),
-  );
+  return createElement('code', { 'data-code-morph': '', className: 'block overflow-x-auto whitespace-pre font-mono text-code' }, steps.at(-1)!.code);
 }
 
 /**

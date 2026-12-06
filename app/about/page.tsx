@@ -9,7 +9,7 @@ export const metadata = { title: 'About' };
 export default async function About() {
   const entry = readCollection('.').find((e) => e.slug === 'about');
   if (!entry) notFound();
-  const Content = await compileMdx(entry.body);
+  const Content = await compileMdx(entry.body, undefined, entry.file);
   return (
     <main id="main" className="mx-auto w-full max-w-[644px] px-4 py-12 md:px-3">
       <article
