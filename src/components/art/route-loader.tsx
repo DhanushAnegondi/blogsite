@@ -70,7 +70,8 @@ export default function RouteLoader({ routeTitle: titleOverride }: RouteLoaderPr
   }, [pathname]);
 
   useEffect(() => {
-    const load = () => void loadPanel().then((C) => setPanel(() => C));
+    // A failed chunk (offline, a new deploy) only means no loader this time; the next click tries again.
+    const load = () => void loadPanel().then((C) => setPanel(() => C), () => {});
     const begin = (path: string, label: string | null) => {
       load();
       dispatch(event('start', performance.now(), routeTitle(path, label)));
@@ -88,18 +89,24 @@ export default function RouteLoader({ routeTitle: titleOverride }: RouteLoaderPr
         origin: location.origin,
         pathname: location.pathname,
       });
-      if (path) begin(path, link.getAttribute('aria-label') ?? link.innerText);
+      if (path) begin(path, link.getAttribute('aria-label') || link.innerText);
     };
     // Back/Forward: the URL has already changed. If the route is already on screen there is nothing to wait for.
     const onPop = () => {
       if (location.pathname !== committed.current) begin(location.pathname, null);
     };
+    // A plain <a> does a full load; if Back restores this page from the back-forward cache, that navigation is over.
+    const onShow = (e: PageTransitionEvent) => {
+      if (e.persisted) dispatch(event('ready'));
+    };
     const cancelIdle = whenIdle(load);
     window.addEventListener('click', onClick, true);
     window.addEventListener('popstate', onPop);
+    window.addEventListener('pageshow', onShow);
     return () => {
       window.removeEventListener('click', onClick, true);
       window.removeEventListener('popstate', onPop);
+      window.removeEventListener('pageshow', onShow);
       cancelIdle();
     };
   }, []);

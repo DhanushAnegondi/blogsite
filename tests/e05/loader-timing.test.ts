@@ -144,6 +144,7 @@ describe('which clicks are navigations', () => {
     expect(navTarget(base)).toBe('/about');
     expect(navTarget({ ...base, target: '_self' })).toBe('/about');
     expect(navTarget({ ...base, href: 'http://localhost:3101/writing/a-b?x=1#h' })).toBe('/writing/a-b');
+    expect(navTarget({ ...base, href: 'http://localhost:3101/writing/python-3.12' })).toBe('/writing/python-3.12');
   });
 
   it.each([
@@ -155,6 +156,7 @@ describe('which clicks are navigations', () => {
     ['same path, hash only', { href: 'http://localhost:3101/#main' }],
     ['same path, other search', { href: 'http://localhost:3101/?q=1' }],
     ['a file', { href: 'http://localhost:3101/feed.xml' }],
+    ['an image', { href: 'http://localhost:3101/covers/a@2x.webp' }],
     ['not http', { href: 'mailto:a@b.c' }],
   ])('%s is not', (_, patch) => {
     expect(navTarget({ ...base, ...patch })).toBeNull();

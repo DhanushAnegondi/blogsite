@@ -212,8 +212,12 @@ ab set media dark reduced-motion >/dev/null 2>&1
 slow_from / '[data-rail] nav a[href="/about"]' 1000
 ab click '[data-rail] nav a[href="/about"]' >/dev/null 2>&1
 ab wait '[data-route-loader]' >/dev/null 2>&1
+# The status line is filled a frame after the panel mounts (a live region that arrives full is often not announced).
+ab wait --fn '!!document.querySelector("[data-route-loader] [role=status]")?.textContent' >/dev/null 2>&1
 got="$(ev '(()=>{const p=document.querySelector("[data-route-loader]");const s=[...p.querySelectorAll("img")].filter((i)=>getComputedStyle(i.parentElement).display!=="none");const t=p.querySelector("[role=status]");const r=t.getBoundingClientRect();return [s.length,t.textContent,r.width>1&&r.height>1,document.getAnimations().filter((a)=>p.contains(a.effect.target)).length].join(",")})()')"
 check "AC-4 one static sticker, visible 'Loading About', no animation" "got $got" eq "$got" "1,Loading About,true,0"
+got="$(ev '(()=>{const p=document.querySelector("[data-route-loader]"),c=document.getElementById("main")?.parentElement,pile=p.querySelector("img").getBoundingClientRect(),col=c.getBoundingClientRect();return [c.getAttribute("aria-busy"),Math.abs((pile.left+pile.right)/2-(col.left+col.right)/2)<2].join(",")})()')"
+check "content column is aria-busy; the sticker is centred on the column" "got $got" eq "$got" "true,true"
 ab screenshot "$SHOTS_DIR/loader-reduced-1280.png" >/dev/null 2>&1
 check "screenshot loader-reduced-1280" "" [ -s "$SHOTS_DIR/loader-reduced-1280.png" ]
 ab wait '[data-about]' >/dev/null 2>&1

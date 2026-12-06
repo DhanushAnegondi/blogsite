@@ -46,11 +46,11 @@
   }
 }
 
-/* A small pile, a little above the middle of the content area. Each card adds a fixed turn to the sticker's own
+/* A small pile, a little above the middle of the content column (--column, set by the panel). Each card adds a fixed turn to the sticker's own
    64px tilt (-7deg): -7, 5 and -3 degrees, all inside the -10..10 rule. */
 .pile {
   position: absolute;
-  left: 50%;
+  left: calc(var(--column) / 2);
   top: 40%;
   width: 64px;
   height: 64px;
@@ -100,9 +100,9 @@
   }
 
   .label {
-    inset-inline: 16px;
+    left: 16px;
+    width: calc(var(--column) - 32px);
     top: calc(40% + 48px);
-    width: auto;
     height: auto;
     overflow: visible;
     clip-path: none;

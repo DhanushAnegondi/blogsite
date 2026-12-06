@@ -69,6 +69,9 @@ export function deadline(s: LoaderState): number | null {
   }
 }
 
+/** Paths that are files the browser downloads or shows itself, never an App Router route. */
+const FILE = /\.(xml|json|txt|pdf|zip|csv|rss|atom|ico|png|jpe?g|gif|webp|avif|svg|mp4|webm|mp3)$/i;
+
 /** A click on a link, as plain data: `href` is the anchor's resolved URL, `origin`/`pathname` the current page's. */
 export type NavClick = {
   href: string;
@@ -82,8 +85,9 @@ export type NavClick = {
 
 /**
  * The pathname a click navigates to in this app, or null when it is not a route change: other buttons, modifier keys,
- * new tabs, downloads, other origins, files, and same-path links (hash jumps belong to smooth-scroll.tsx). A change of
- * search alone is left out too: the route commit is heard by pathname, so it could never end.
+ * new tabs, downloads, other origins, files (a known extension; a slug like `python-3.12` is a route), and same-path
+ * links (hash jumps belong to smooth-scroll.tsx). A change of search alone is left out too: the route commit is heard
+ * by pathname, so it could never end.
  */
 export function navTarget(c: NavClick): string | null {
   if (c.button !== 0 || c.modified || c.download || (c.target && c.target !== '_self')) return null;
@@ -94,7 +98,7 @@ export function navTarget(c: NavClick): string | null {
     return null;
   }
   if (url.origin !== c.origin || url.pathname === c.pathname) return null;
-  if (/\.[a-z0-9]+$/i.test(url.pathname)) return null;
+  if (FILE.test(url.pathname)) return null;
   return url.pathname;
 }
 
