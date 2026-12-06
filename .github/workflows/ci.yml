@@ -51,3 +51,8 @@ jobs:
       - name: Build
         if: steps.pkg.outputs.present == 'true'
         run: npm run build
+      - name: Raw-sticker guard on the build output
+        if: steps.pkg.outputs.present == 'true'
+        env:
+          GUARD_REQUIRE_BUILD: '1'
+        run: npm run test:guard

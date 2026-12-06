@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -65,39 +66,6 @@ describe('stickers', () => {
     const holed = Uint8Array.from({ length: 25 }, (_, i) => (i === 12 ? 127 : 255));
     expect(Array.from(cleanAlpha(holed, 5, 5))).toEqual(new Array(25).fill(0));
 
-    // Run the real pipeline on a synthetic raw sticker (CI has no assets/): a cream disc with a 1px dark rim
-    // of full alpha (the fringe the erode must eat), a half-alpha haze ring and a speck outside.
-    const synth = mkdtempSync(join(tmpdir(), 'synth-'));
-    const synthOut = join(synth, 'out');
-    const N = 200;
-    const px = Buffer.alloc(N * N * 4);
-    for (let y = 0; y < N; y++) {
-      for (let x = 0; x < N; x++) {
-        const d = Math.hypot(x - 99.5, y - 99.5);
-        const o = (y * N + x) * 4;
-        const [r, g, b, a] = d <= 78 ? [243, 230, 196, 255] : d <= 79 ? [20, 20, 60, 255] : d <= 82 ? [243, 230, 196, 60] : x === 5 && y === 5 ? [0, 0, 0, 90] : [0, 0, 0, 0];
-        px.set([r, g, b, a], o);
-      }
-    }
-    await sharp(px, { raw: { width: N, height: N, channels: 4 } }).png().toFile(join(synth, 'disc.png'));
-    const files = await runStickers({ srcDir: synth, outDir: synthOut });
-    expect(files).toHaveLength(CSS.length * DENSITIES.length);
-    for (const f of files) {
-      const { data } = await sharp(join(synthOut, f)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-      let opaque = 0;
-      let darkest = 255;
-      for (let i = 0; i < data.length; i += 4) {
-        expect(data[i + 3] === 0 || data[i + 3] === 255, `${f} alpha ${data[i + 3]}`).toBe(true);
-        if (data[i + 3] === 255) {
-          opaque++;
-          darkest = Math.min(darkest, data[i]);
-        }
-      }
-      expect(opaque, `${f} keeps the disc`).toBeGreaterThan(0);
-      expect(darkest, `${f}: the dark 1px rim is eroded away`).toBeGreaterThan(200);
-    }
-    tidy(synth);
-
     // Every shipped output: no alpha in 1..threshold-1, and (Pragnanz) no half-alpha edge at all.
     for (const e of expected) {
       const { data, width, height } = await rgba(e.file);
@@ -134,3 +102,129 @@ describe('stickers', () => {
     }, 120_000);
   });
 });
+
+// A synthetic raw sticker, so the resize, re-threshold and WebP code runs in CI (it has no assets/).
+const N = 200;
+/** A cream disc, optionally with a 1px dark rim of full alpha (the fringe the erode must eat), a half-alpha haze ring
+ *  and a speck outside. `alpha` is the disc's own alpha. */
+const discPixels = (alpha: number, rim: boolean) => {
+  const px = Buffer.alloc(N * N * 4);
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      const d = Math.hypot(x - 99.5, y - 99.5);
+      const o = (y * N + x) * 4;
+      let rgba = [0, 0, 0, 0];
+      if (d <= 78) rgba = [243, 230, 196, alpha];
+      else if (rim && d <= 79) rgba = [20, 20, 60, 255];
+      else if (rim && d <= 82) rgba = [243, 230, 196, 60];
+      else if (rim && x === 5 && y === 5) rgba = [0, 0, 0, 90];
+      px.set(rgba, o);
+    }
+  }
+  return px;
+};
+const writeDisc = (file: string, alpha = 255, rim = true) =>
+  sharp(discPixels(alpha, rim), { raw: { width: N, height: N, channels: 4 } }).png().toFile(file);
+const names = (id: string) => CSS.flatMap((css) => DENSITIES.map((d) => `${id}-${css}@${d}x.webp`)).sort();
+const opaqueOf = async (file: string) => {
+  const { data } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const alphas = new Set<number>();
+  let opaque = 0;
+  let darkest = 255;
+  for (let i = 0; i < data.length; i += 4) {
+    alphas.add(data[i + 3]);
+    if (data[i + 3] === 255) {
+      opaque++;
+      darkest = Math.min(darkest, data[i]);
+    }
+  }
+  return { opaque, darkest, alphas };
+};
+
+describe('runStickers on a synthetic sticker (runs in CI)', () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'synth-'));
+  afterAll(() => tidy(tmp));
+
+  it('writes every size and density as a WebP with alpha, hard-edged, rim eroded', async () => {
+    mkdirSync(join(tmp, 'a'), { recursive: true });
+    await writeDisc(join(tmp, 'a', 'disc.png'));
+    const files = await runStickers({ srcDir: join(tmp, 'a'), outDir: join(tmp, 'a-out') });
+    expect([...files].sort()).toEqual(names('disc'));
+    expect(readdirSync(join(tmp, 'a-out')).sort()).toEqual(names('disc'));
+    for (const css of CSS) {
+      for (const d of DENSITIES) {
+        const f = `disc-${css}@${d}x.webp`;
+        const meta = await sharp(join(tmp, 'a-out', f)).metadata();
+        expect([meta.format, meta.width, meta.height, meta.hasAlpha], f).toEqual(['webp', css * d, css * d, true]);
+        const { opaque, darkest, alphas } = await opaqueOf(join(tmp, 'a-out', f));
+        expect([...alphas].sort((x, y) => x - y), `${f} alpha values`).toEqual([0, 255]);
+        expect(opaque, `${f} keeps the disc`).toBeGreaterThan(0);
+        expect(darkest, `${f}: the dark 1px rim is eroded away`).toBeGreaterThan(200);
+      }
+    }
+  }, 60_000);
+
+  it('the threshold: alpha 128 survives, alpha 127 is gone, at every size', async () => {
+    for (const [dir, alpha] of [['keep', 128], ['drop', 127]] as const) {
+      mkdirSync(join(tmp, dir), { recursive: true });
+      await writeDisc(join(tmp, dir, 'disc.png'), alpha, false);
+      const files = await runStickers({ srcDir: join(tmp, dir), outDir: join(tmp, `${dir}-out`) });
+      for (const f of files) {
+        const { opaque } = await opaqueOf(join(tmp, `${dir}-out`, f));
+        if (alpha >= ALPHA_THRESHOLD) expect(opaque, `${dir}/${f}`).toBeGreaterThan(0);
+        else expect(opaque, `${dir}/${f}`).toBe(0);
+      }
+    }
+  }, 60_000);
+
+  it('takes .PNG sources and is deterministic', async () => {
+    mkdirSync(join(tmp, 'up'), { recursive: true });
+    await writeDisc(join(tmp, 'up', 'DISC.PNG'));
+    await runStickers({ srcDir: join(tmp, 'up'), outDir: join(tmp, 'up-out') });
+    const sha = (p: string) => createHash('sha256').update(readFileSync(p)).digest('hex');
+    expect(readdirSync(join(tmp, 'up-out')).sort()).toEqual(names('DISC'));
+    expect(sha(join(tmp, 'up-out', 'DISC-96@2x.webp'))).toBe(sha(join(tmp, 'a-out', 'disc-96@2x.webp')));
+  }, 60_000);
+
+  it('rejects inputs that are not square RGBA, naming the file, and writes nothing', async () => {
+    mkdirSync(join(tmp, 'rgb'), { recursive: true });
+    await sharp({ create: { width: 64, height: 64, channels: 3, background: '#f3e6c4' } }).png().toFile(join(tmp, 'rgb', 'flat.png'));
+    await expect(runStickers({ srcDir: join(tmp, 'rgb'), outDir: join(tmp, 'rgb-out') })).rejects.toThrow(/flat\.png.*RGBA.*3 channels/);
+    mkdirSync(join(tmp, 'wide'), { recursive: true });
+    await sharp({ create: { width: 80, height: 40, channels: 4, background: { r: 1, g: 2, b: 3, alpha: 1 } } }).png().toFile(join(tmp, 'wide', 'wide.png'));
+    await expect(runStickers({ srcDir: join(tmp, 'wide'), outDir: join(tmp, 'wide-out') })).rejects.toThrow(/wide\.png.*80x40/);
+    expect(existsSync(join(tmp, 'rgb-out')) ? readdirSync(join(tmp, 'rgb-out')) : []).toEqual([]);
+    mkdirSync(join(tmp, 'empty'), { recursive: true });
+    await expect(runStickers({ srcDir: join(tmp, 'empty'), outDir: join(tmp, 'empty-out') })).rejects.toThrow(/no sticker PNGs/);
+  });
+
+  describe('the art:stickers script', () => {
+    const run = (script: string, srcDir: string, outDir: string) =>
+      execFileSync(process.execPath, ['--disable-warning=MODULE_TYPELESS_PACKAGE_JSON', script], {
+        env: { ...process.env, STICKERS_SRC: srcDir, STICKERS_OUT: outDir },
+        encoding: 'utf8',
+        stdio: 'pipe',
+      });
+    const pipeline = join(root, 'src', 'art', 'pipeline');
+
+    it('writes its files when started through a junction', () => {
+      const link = join(tmp, 'link');
+      symlinkSync(pipeline, link, 'junction');
+      const out = run(join(link, 'stickers.ts'), join(tmp, 'a'), join(tmp, 'cli-out'));
+      expect(out).toContain(`wrote ${CSS.length * DENSITIES.length} files`);
+      expect(readdirSync(join(tmp, 'cli-out')).sort()).toEqual(names('disc'));
+    }, 60_000);
+
+    it.skipIf(process.platform !== 'win32')('writes its files when the drive letter is lower case', () => {
+      const script = join(pipeline, 'stickers.ts').replace(/^[A-Z]:/, (d) => d.toLowerCase());
+      run(script, join(tmp, 'a'), join(tmp, 'cli-out2'));
+      expect(readdirSync(join(tmp, 'cli-out2')).sort()).toEqual(names('disc'));
+    }, 60_000);
+
+    it('exits non-zero with a message when there is nothing to do', () => {
+      mkdirSync(join(tmp, 'none'), { recursive: true });
+      expect(() => run(join(pipeline, 'stickers.ts'), join(tmp, 'none'), join(tmp, 'none-out'))).toThrow(/no sticker PNGs/);
+    }, 60_000);
+  });
+});
+

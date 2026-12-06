@@ -10,7 +10,7 @@ export function appearsAsNumber(text: string, value: string): boolean {
   return new RegExp(before + escaped + after).test(text);
 }
 
-// The 10 die-cut stickers (assets/stickers/<id>.png). E05 owns the art; the ids are the contract.
+// The 10 die-cut stickers (the raw art folder at the repo root, one PNG per id). E05 owns the art; the ids are the contract.
 export const STICKER_IDS = ['bloom', 'click-go', 'gogo', 'hello', 'move-it', 'nice', 'sweet', 'wow', 'yay', 'zoom'] as const;
 
 // Frontmatter is parsed with YAML's core schema (see readCollection), so an unquoted `2026-11-01` stays a string and
