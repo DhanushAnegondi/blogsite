@@ -93,6 +93,7 @@ describe('#140 harness routes read ENABLE_E2E_ROUTES per request', () => {
       'app/icons-lab/page.tsx',
       'app/lab/art/page.tsx',
       'app/lab/error/page.tsx',
+      'app/lab/loader/[ms]/page.tsx',
       'app/lab/qsl/page.tsx',
       'app/lab/rise/page.tsx',
       'app/lab/theme/page.tsx',
