@@ -34,6 +34,7 @@ fresh() { # fresh <path> <width> <height>
 
 # --- AC-1: /about -----------------------------------------------------------------------------------------------
 fresh /about 1280 800
+ab wait "[data-about]" >/dev/null 2>&1 # cold server: the first compile outlasts `wait --load`
 check "AC-1 /about renders (article present)" "" eq "$(ev "return document.querySelectorAll('[data-about]').length")" 1
 check "AC-1 one h1, text About" "" eq "$(ev "const h=document.querySelectorAll('h1');return h.length+'/'+h[0]?.textContent")" "1/About"
 got="$(ev "return document.querySelector('[data-about]').getBoundingClientRect().width")"
@@ -67,15 +68,15 @@ check "no stack trace or message in the content area" "got $got" eq "$got" clean
 check "Peak-end: no sticker or image on the error" "" eq "$(ev "return document.querySelectorAll('main img, main svg').length")" 0
 ab screenshot "$SHOTS_DIR/render-error-1280.png" >/dev/null 2>&1
 ab click "[data-error-index]" >/dev/null 2>&1
+ab wait --fn "location.pathname=='/'" >/dev/null 2>&1 # a cold server compiles / first, which takes longer than any fixed sleep (#146)
 ab wait --load load >/dev/null 2>&1
-sleep 1
 check "AC-2 the index link goes home" "" eq "$(ev "return location.pathname")" /
 fresh /lab/error 1280 800
 ab wait "[data-render-error]" >/dev/null 2>&1
 ev "window.__marker=1;return 'ok'" >/dev/null
 ab click "[data-error-reload]" >/dev/null 2>&1
+ab wait --fn "!window.__marker && !!document.querySelector('[data-render-error]')" >/dev/null 2>&1 # reloaded: marker gone, error back
 ab wait --load load >/dev/null 2>&1
-sleep 1
 check "AC-2 Reload reloads the page (state reset, error shows again)" "" eq "$(ev "return (window.__marker||0)+'/'+(document.querySelector('[data-render-error]')?'error':'none')")" "0/error"
 ab set viewport 375 812 >/dev/null 2>&1
 open_page /lab/error
