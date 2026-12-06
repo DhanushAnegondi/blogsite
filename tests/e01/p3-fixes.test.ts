@@ -111,7 +111,7 @@ describe('#140 harness routes read ENABLE_E2E_ROUTES per request', () => {
 
 describe('#158 the series label column fits real series names on two lines', () => {
   const row = read('src/components/shell/index-row.tsx');
-  const col = Number(row.match(/grid-cols-\[(\d+)px_24px_/)?.[1]);
+  const col = Number(row.match(/ grid-cols-\[(\d+)px_24px_/)?.[1]);
   it('is wide enough for "Data Engineering Pipelines" at 12px (at least 100px), and no wider than 120px', () => {
     expect(col).toBeGreaterThanOrEqual(100);
     expect(col).toBeLessThanOrEqual(120);
