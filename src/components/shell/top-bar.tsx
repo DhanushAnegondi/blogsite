@@ -11,7 +11,7 @@ import { onPaletteOpen } from '../../lib/palette-bus';
 import { lockScroll, unlockScroll } from '../../motion/scroll';
 import { IconButton } from '../ui/icons';
 import { MENU_SHEET_ID, MenuSheet } from './menu-sheet';
-import { wrapTab } from './menu-sheet-logic';
+import { sheetOn, wrapTab, type SheetState } from './menu-sheet-logic';
 import type { NavItem } from './nav-items';
 import { SearchButton } from './search-button';
 
@@ -19,15 +19,18 @@ const FOCUSABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1
 
 export default function TopBar({ items }: { items: NavItem[] }) {
   const pathname = usePathname();
-  // The sheet belongs to the route it was opened on: a route change closes it with no effect.
-  const [openedOn, setOpenedOn] = useState<string | null>(null);
+  // The sheet belongs to the route it was opened on: any route change closes it and clears that route, so Back or
+  // Forward never reopens it (#155). Reset during render, so no frame shows it open on the wrong route.
+  const [sheet, setSheet] = useState<SheetState>({ path: pathname, open: false });
   const [top, setTop] = useState(56);
-  const open = openedOn !== null && openedOn === pathname;
+  const current = sheetOn(sheet, pathname);
+  if (current !== sheet) setSheet(current);
+  const open = current.open;
   const header = useRef<HTMLElement>(null);
   const menu = useRef<HTMLButtonElement>(null);
 
   const close = useCallback((returnFocus = true) => {
-    setOpenedOn(null);
+    setSheet((s) => ({ ...s, open: false }));
     if (returnFocus) menu.current?.focus();
   }, []);
 
@@ -55,10 +58,14 @@ export default function TopBar({ items }: { items: NavItem[] }) {
     const wide = matchMedia('(min-width: 1024px)');
     const onWide = () => wide.matches && close(false);
     wide.addEventListener('change', onWide);
+    // Back and Forward close it too, also when the history entry shares the pathname (a hash, a query).
+    const onPop = () => close(false);
+    window.addEventListener('popstate', onPop);
     return () => {
       document.removeEventListener('keydown', onKey);
       offPalette();
       wide.removeEventListener('change', onWide);
+      window.removeEventListener('popstate', onPop);
       page?.removeAttribute('inert');
       unlockScroll();
     };
@@ -67,7 +74,7 @@ export default function TopBar({ items }: { items: NavItem[] }) {
   const toggle = () => {
     if (open) return close();
     setTop(Math.max(0, Math.round(header.current?.getBoundingClientRect().bottom ?? 56)));
-    setOpenedOn(pathname);
+    setSheet({ path: pathname, open: true });
   };
 
   return (

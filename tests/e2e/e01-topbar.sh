@@ -3,7 +3,7 @@
 # away), Search without its key hint, the sheet (description, nav, theme, aria-expanded), Esc and a second Menu press
 # close it and focus returns to Menu, Tab stays inside the bar and the sheet, the page behind is inert and locked while
 # its own box scrolls, opening the palette closes it, a link or the scrim closes it, widening past 1024px closes it,
-# no horizontal scroll at 320, reduced motion, screenshots.
+# the sheet never reopens on Back/Forward (#155), no horizontal scroll at 320, reduced motion, screenshots.
 # Needs a dev server on the 4-series fixture:
 #   CONTENT_DIR=tests/fixtures/shell-content npm run dev -- -p 3101
 # Env: BASE_URL (default http://localhost:3101), SHOTS_DIR (default results/e01/shots).
@@ -140,6 +140,30 @@ ab click "[data-top-bar] [data-search]" >/dev/null 2>&1
 settle
 check "AC-5 Search (the palette bus) closes the sheet first" "" eq "$(expanded)" false
 echo "SKIP AC-5 Ctrl K while the sheet is open: the palette is E03; the bus call above is the same path"
+
+# --- #155: Back then Forward never reopens the sheet ---------------------------------------------------------------------------
+fresh / 375 812
+open_menu
+ab click "[data-menu-sheet] a[href='/about']" >/dev/null 2>&1
+ab wait --url "**/about" >/dev/null 2>&1
+settle
+open_menu
+check "#155 setup: the sheet is open on /about" "" eq "$(expanded)" true
+ab back >/dev/null 2>&1
+ab wait --fn "location.pathname==='/'" >/dev/null 2>&1
+settle
+got="$(ev "return location.pathname+'|'+document.querySelector('[data-menu-button]').getAttribute('aria-expanded')+'|'+document.documentElement.style.overflow+'|'+document.querySelector('[data-page]').inert")"
+check "#155 Back lands on / with the sheet closed, unlocked, the page live" "got $got" eq "$got" "/|false||false"
+ab forward >/dev/null 2>&1
+ab wait --fn "location.pathname==='/about'" >/dev/null 2>&1
+settle
+got="$(ev "return location.pathname+'|'+document.querySelector('[data-menu-button]').getAttribute('aria-expanded')+'|'+document.documentElement.style.overflow+'|'+document.querySelector('[data-page]').inert")"
+check "#155 Forward lands on /about with the sheet still closed, html overflow empty, [data-page] not inert" "got $got" eq "$got" "/about|false||false"
+ab screenshot "$SHOTS_DIR/topbar-forward-closed-375.png" >/dev/null 2>&1
+open_menu
+ab press Escape >/dev/null 2>&1
+settle
+check "#155 the sheet still opens and closes normally after Forward" "" eq "$(expanded)" false
 
 # --- a link closes the sheet, the lock is released; the scrim closes it ---------------------------------------------------
 fresh / 375 812
