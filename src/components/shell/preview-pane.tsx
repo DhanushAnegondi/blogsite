@@ -25,7 +25,7 @@ export function usePreviewTier(): boolean {
 /**
  * Cover card, meta line, title, summary. Everything above the summary has a fixed size (cover 280x350, title two
  * lines), so swapping the Article moves nothing (CLS 0). The corner sticker shows only while a row is hovered or
- * focused (`lit`), so at rest the pane carries no sticker. The series link is a 44px box whose negative margins give back
+ * focused (`lit`), so at rest the pane carries no sticker. The Sticker brings its own fixed tilt (9deg at 72px). The series link is a 44px box whose negative margins give back
  * its extra height, so the meta line keeps its 16px and sits where it did. It is `relative` so the title and date that
  * overlap its box paint and hit-test below it: every pixel of the 44px answers to the link.
  */
@@ -35,7 +35,7 @@ export default function PreviewPane({ row, lit }: { row: IndexRowData; lit: bool
       <div data-preview-cover className="relative w-fit">
         <Cover slug={row.slug} title={row.title} variant="preview" />
         {lit ? (
-          <span data-preview-sticker className="absolute -top-6 left-57 rotate-9">
+          <span data-preview-sticker className="absolute -top-6 left-57">
             <Sticker id={row.sticker} size={72} />
           </span>
         ) : null}

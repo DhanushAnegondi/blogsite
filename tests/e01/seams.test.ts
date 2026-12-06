@@ -32,7 +32,7 @@ describe('seams', () => {
     expect(second).not.toHaveBeenCalled();
   });
 
-  it('stubs render with final props', () => {
+  it('seams render with final props', () => {
     const cover = renderToStaticMarkup(
       createElement(Cover, { slug: 'a', title: 'A', variant: 'preview', priority: true }),
     );
@@ -42,7 +42,7 @@ describe('seams', () => {
     expect(header).toContain('width:180px');
     expect(header).toContain('height:225px');
 
-    expect(renderToStaticMarkup(createElement(Sticker, { id: 'zoom', size: 120, alt: 'zoom' }))).toBe('');
+    expect(renderToStaticMarkup(createElement(Sticker, { id: 'zoom', size: 120, alt: 'zoom' }))).toContain('/stickers/zoom-120@1x.webp');
     expect(renderToStaticMarkup(createElement(RouteLoader, { routeTitle: 'Writing' }))).toBe('');
     expect(ImageTrailMount.length).toBe(0);
     expect(renderToStaticMarkup(createElement(ImageTrailMount))).toBe('');

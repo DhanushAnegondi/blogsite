@@ -1,4 +1,4 @@
-// Stub (AD-17): E05 replaces this with the real cover art. Sizes are the AD-9 cover sizes (4:5).
+// Covers from the cover script (AD-9): public/covers/<slug>@1x.webp (280x350) and @2x.webp (560x700), 4:5.
 export type CoverVariant = 'preview' | 'header' | 'phone' | 'folder';
 
 export interface CoverProps {
@@ -17,7 +17,33 @@ const COVER_SIZE: Record<CoverVariant, { width: number; height: number }> = {
   folder: { width: 160, height: 200 },
 };
 
-export default function Cover({ variant, className }: CoverProps) {
+/**
+ * The box has its final size before the image arrives (CLS 0) and a gray ground, so a cover that is not there yet
+ * (or fails) leaves a quiet card, not a broken-image icon: a broken `img` paints its `::after`, which covers the icon with
+ * the same gray; a loaded one paints no pseudo-elements. The `img` has an empty alt and the box carries the label
+ * (`role="img"`, EXPERIENCE.md#accessibility). The 4px corners are CSS; the file is a plain rectangle.
+ */
+export default function Cover({ slug, title, variant, priority, className }: CoverProps) {
   const { width, height } = COVER_SIZE[variant];
-  return <div aria-hidden="true" className={`bg-gray-5 ${className ?? ''}`.trim()} style={{ width, height }} />;
+  const file = (density: 1 | 2) => `/covers/${slug}@${density}x.webp`;
+  return (
+    <div
+      role="img"
+      aria-label={`Cover for ${title}`}
+      className={`overflow-hidden rounded-cover bg-gray-5 ${className ?? ''}`.trim()}
+      style={{ width, height }}
+    >
+      <img
+        src={file(1)}
+        srcSet={`${file(1)} 1x, ${file(2)} 2x`}
+        width={width}
+        height={height}
+        alt=""
+        decoding="async"
+        loading={priority ? undefined : 'lazy'}
+        fetchPriority={priority ? 'high' : undefined}
+        className="relative block after:absolute after:inset-0 after:bg-gray-5"
+      />
+    </div>
+  );
 }
