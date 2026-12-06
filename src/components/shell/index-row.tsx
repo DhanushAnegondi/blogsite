@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { Article, Series } from '../../content';
+import type { StickerId } from '../art/sticker';
 
 /** One index row as plain data, so the server page builds it once and the client list only renders it. */
 export type IndexRowData = {
@@ -7,6 +8,9 @@ export type IndexRowData = {
   href: string;
   title: string;
   series: string;
+  seriesSlug: string;
+  summary: string;
+  sticker: StickerId;
   /** True on the first row of a run of rows from one series (law of similarity). */
   showSeries: boolean;
   initial: string;
@@ -32,6 +36,9 @@ export function buildIndexRows(articles: Article[], series: Series[]): IndexRowD
     href: `/writing/${a.slug}`,
     title: a.title,
     series: titles.get(a.series) ?? a.series,
+    seriesSlug: a.series,
+    summary: a.summary,
+    sticker: a.sticker,
     showSeries: i === 0 || articles[i - 1].series !== a.series,
     initial: (a.title.match(/[\p{L}\p{N}]/u)?.[0] ?? a.title[0]).toUpperCase(),
     count: a.headline_fact ? { value: a.headline_fact.value, unit: a.headline_fact.unit } : undefined,
