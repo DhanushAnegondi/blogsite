@@ -65,6 +65,9 @@ describe('#144 preview pane series link is a 44px target (Fitts)', () => {
     expect(link).toMatch(/\bh-11\b/);
     expect(link).toMatch(/(^|\s)-my-3\.5(\s|")/);
   });
+  it('is positioned, so the later title and date paint and hit-test below its negative-margin box (#157)', () => {
+    expect(link).toMatch(/(^|[\s"])relative(\s|")/);
+  });
   it('keeps the title weight at the token (no font-semibold)', () => {
     expect(html).not.toContain('font-semibold');
   });
