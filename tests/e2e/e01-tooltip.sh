@@ -158,6 +158,21 @@ got="$(ev "(()=>{const o=__tt.over.at(-1),s=__tt.samples.filter(x=>x[0]>=o);cons
 check "AC-5 reduced motion: opacity swaps 0 to 1, no fade" "got $got" eq "$got" instant
 ab screenshot "$SHOTS_DIR/tooltip-ours-reduced-1280.png" >/dev/null 2>&1
 
+# #135: the keyboard focus ring on a dock control is >= 3:1 against the dock, light and dark theme.
+RING_JS="(()=>{const L=(c)=>{const[r,g,b]=c.match(/[\d.]+/g).slice(0,3).map(Number).map(v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4});return .2126*r+.7152*g+.0722*b};const e=document.activeElement,s=getComputedStyle(e),d=getComputedStyle(document.querySelector('[role=toolbar]'));const a=L(s.outlineColor),b=L(d.backgroundColor);return s.outlineStyle+' '+s.outlineWidth+' '+((Math.max(a,b)+.05)/(Math.min(a,b)+.05)).toFixed(2)})()"
+for theme in light dark; do
+  ab set media "$theme" >/dev/null 2>&1
+  open_page
+  ab press Tab >/dev/null 2>&1   # skip link
+  ab press Tab >/dev/null 2>&1   # Comment
+  settle
+  got="$(ev "$RING_JS")"
+  read -r style width ratio <<<"$got"
+  ok=0; [ "$style" = solid ] && [ "$width" = 2px ] && ge "${ratio:-0}" 3 && ok=1
+  check "#135 $theme dock focus ring solid 2px, >= 3:1 on the dock" "got $got" eq "$ok" 1
+  ab screenshot "$SHOTS_DIR/tooltip-ours-focus-ring-$theme-1280.png" >/dev/null 2>&1
+done
+
 # AC-4: touch emulation: a tap opens nothing; the control keeps its aria-label.
 ab set media dark >/dev/null 2>&1
 ab set device "iPhone 14" >/dev/null 2>&1
