@@ -26,6 +26,8 @@ const dependencies: Record<string, string> = {
   'js-yaml': '4.3.2', // the loader's YAML core schema (#127)
   zod: '4.6.7',
   clsx: '2.1.1',
+  'class-variance-authority': '0.7.1', // Breadcrumbs vendor file (#46)
+  'lucide-react': '1.82.0', // Toolbar dynamic vendor file icons (#46)
   'tailwind-merge': '3.7.3',
 };
 const devDependencies: Record<string, string> = {
