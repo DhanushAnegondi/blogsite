@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Inter, JetBrains_Mono, Pirata_One } from 'next/font/google';
 import type { ReactNode } from 'react';
+import './globals.css';
 
 const inter = Inter({ subsets: ['latin'], display: 'swap', variable: '--font-inter' });
 const pirataOne = Pirata_One({ weight: '400', subsets: ['latin'], display: 'swap', variable: '--font-pirata-one' });
@@ -12,6 +13,11 @@ const jetbrainsMono = JetBrains_Mono({
   preload: false,
 });
 
+// AD-14: the only reader of localStorage['theme']. Runs in <head>, before first paint, so there is no flash and no CLS.
+// A stored light|dark wins; anything else (empty, junk, blocked storage) follows prefers-color-scheme.
+const THEME_SCRIPT =
+  'var t;try{t=localStorage.getItem("theme")}catch(e){}if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t;';
+
 export const metadata: Metadata = {
   title: 'Dhanush Anegondi',
   description: 'Project write-ups, data engineering concepts and notes on research papers.',
@@ -19,8 +25,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${inter.variable} ${pirataOne.variable} ${jetbrainsMono.variable}`}>
-      <body className={inter.className}>
+    <html lang="en" suppressHydrationWarning className={`${inter.variable} ${pirataOne.variable} ${jetbrainsMono.variable}`}>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
+      <body>
         <a href="#main">Skip to content</a>
         {children}
       </body>

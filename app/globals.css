@@ -1,0 +1,178 @@
+@import 'tailwindcss';
+
+/*
+ * Design tokens (DESIGN.md, INV-1/3/4/7/13). Raw values live once, here.
+ * Every theme-aware colour is a light-dark() pair; the theme script in layout.tsx sets data-theme, which sets
+ * color-scheme, which picks the side. With no script, color-scheme follows the OS.
+ */
+:root {
+  color-scheme: light dark;
+
+  /* Radix gray, 12 steps: light, dark. */
+  --g1: light-dark(#fcfcfc, #111111);
+  --g2: light-dark(#f9f9f9, #191919);
+  --g3: light-dark(#f0f0f0, #222222);
+  --g4: light-dark(#e8e8e8, #2a2a2a);
+  --g5: light-dark(#e0e0e0, #313131);
+  --g6: light-dark(#d9d9d9, #3a3a3a);
+  --g7: light-dark(#cecece, #484848);
+  --g8: light-dark(#bbbbbb, #606060);
+  --g9: light-dark(#8d8d8d, #6e6e6e);
+  --g10: light-dark(#838383, #7b7b7b);
+  --g11: light-dark(#646464, #b4b4b4);
+  --g12: light-dark(#202020, #eeeeee);
+  --tile: light-dark(#ffffff, #222222);
+
+  /* Semantic roles. */
+  --background: var(--g1);
+  --text: var(--g12);
+  --text-secondary: var(--g11);
+  --hairline: var(--g4);
+  --focus-ring: var(--g12);
+  --selection: #ffe52f; /* marker: text selection only */
+  --on-selection: #202020;
+  --in-progress: #e07a12; /* status: in-progress shapes only, always with a word */
+  --dock: light-dark(#191919, #222222);
+  --dock-line: light-dark(#2a2a2a, #3a3a3a);
+  --dock-ink: #b4b4b4;
+  --dock-ink-hover: #eeeeee;
+
+  /* Motion (INV-3): same values as src/motion/tokens.ts. */
+  --ease: cubic-bezier(0.23, 1, 0.32, 1);
+  --dur-colour: 150ms;
+  --dur-plate: 180ms;
+  --dur-reflow: 400ms;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-colour: 0ms;
+    --dur-plate: 0ms;
+    --dur-reflow: 0ms;
+  }
+}
+
+/* Utilities. Default Tailwind palette is removed: chrome is gray, objects use object-*. */
+@theme static inline {
+  --color-*: initial;
+  --color-gray-1: var(--g1);
+  --color-gray-2: var(--g2);
+  --color-gray-3: var(--g3);
+  --color-gray-4: var(--g4);
+  --color-gray-5: var(--g5);
+  --color-gray-6: var(--g6);
+  --color-gray-7: var(--g7);
+  --color-gray-8: var(--g8);
+  --color-gray-9: var(--g9);
+  --color-gray-10: var(--g10);
+  --color-gray-11: var(--g11);
+  --color-gray-12: var(--g12);
+  --color-tile: var(--tile);
+  --color-background: var(--background);
+  --color-text: var(--text);
+  --color-text-secondary: var(--text-secondary);
+  --color-hairline: var(--hairline);
+  --color-focus-ring: var(--focus-ring);
+  --color-selection: var(--selection);
+  --color-on-selection: var(--on-selection);
+  --color-in-progress: var(--in-progress);
+  --color-dock: var(--dock);
+  --color-dock-line: var(--dock-line);
+  --color-dock-ink: var(--dock-ink);
+  --color-dock-ink-hover: var(--dock-ink-hover);
+
+  /* Object tier (INV-2): stickers, covers, dither art and QSL cards only. */
+  --color-object-ink: #2b2b2b;
+  --color-object-pen: #1d2a3a;
+  --color-object-cream: #f3e6c4;
+  --color-object-orange: #ff7a1a;
+  --color-object-lime: #b4d353;
+  --color-object-cyan: #6fe6ea;
+  --color-object-mustard: #f0c232;
+  --color-object-pink: #ff6f9a;
+  --color-object-lilac: #c3a6e8;
+  --color-object-butter: #f1e7a8;
+  --color-object-red: #ef4b4b;
+  --color-object-violet: #7a5ea0;
+
+  /* Type (INV-13). Pirata One is font-display, for wordmark, initials, counts and the drop cap only. */
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-pirata-one), serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+
+  --text-ui: 14px;
+  --text-ui--line-height: 22px;
+  --text-meta: 12px;
+  --text-meta--line-height: 16px;
+  --text-body: 17px;
+  --text-body--line-height: 28px;
+  --text-code: 13px;
+  --text-code--line-height: 22px;
+  --text-title: 22px;
+  --text-title--line-height: 30px;
+  --text-title--letter-spacing: -0.01em;
+  --text-title--font-weight: 600;
+  --text-wordmark: 44px;
+  --text-wordmark--line-height: 1;
+  --text-wordmark--letter-spacing: -0.02em;
+  --text-wordmark-compact: 32px;
+  --text-wordmark-compact--line-height: 1;
+  --text-wordmark-compact--letter-spacing: -0.02em;
+  --text-row-initial: 17px;
+  --text-row-initial--line-height: 1;
+  --text-count-row: 30px;
+  --text-count-row--line-height: 1;
+  --text-count-large: 76px;
+  --text-count-large--line-height: 0.8;
+  --text-drop-cap: 78px;
+  --text-drop-cap--line-height: 0.74;
+
+  --radius-cover: 4px;
+  --radius-sm: 5px;
+  --radius-initial: 6px;
+  --radius-chip: 13px;
+  --radius-row: 8px;
+  --radius-tile: 11px;
+  --radius-dock-item: 12px;
+  --radius-palette: 14px;
+  --radius-tray: 16px;
+
+  /* The two floating surfaces carry the only shadows (DESIGN.md#elevation--depth). */
+  --shadow-palette: 0 24px 60px rgb(0 0 0 / 0.18);
+  --shadow-dock: 0 8px 24px rgb(0 0 0 / 0.18);
+
+  --breakpoint-md: 768px;
+  --breakpoint-lg: 1024px;
+  --breakpoint-xl: 1200px;
+
+  /* One curve, one colour duration for every transition utility (INV-3). */
+  --default-transition-timing-function: var(--ease);
+  --default-transition-duration: var(--dur-colour);
+}
+
+html {
+  background-color: var(--background);
+  color: var(--text);
+}
+
+body {
+  @apply font-sans text-ui bg-background text-text;
+}
+
+::selection {
+  background-color: var(--selection);
+  color: var(--on-selection);
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
