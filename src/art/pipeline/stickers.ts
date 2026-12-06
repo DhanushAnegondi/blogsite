@@ -19,6 +19,7 @@
  * CPU class. If another machine's SIMD paths change the bytes, regenerate and commit all 140 files together.
  * The raw folder lives in the main checkout only. From a worktree, point at it:
  *   STICKERS_SRC=D:/Projects/WebDesign/Blogsite/assets/stickers npm run art:stickers
+ * STICKERS_OUT redirects the output folder (the tests run the script into a temp folder).
  * Relative imports with .ts extensions only, no enums (AD-9: Node type stripping).
  */
 import { mkdirSync, readdirSync, realpathSync } from 'node:fs';
@@ -70,10 +71,13 @@ export async function runStickers({ srcDir, outDir }: { srcDir: string; outDir: 
   const written: string[] = [];
   for (const png of pngs) {
     const id = basename(png, extname(png));
-    const { data, info } = await sharp(join(srcDir, png)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-    if (info.channels !== 4 || info.width !== info.height) {
-      throw new Error(`${png}: expected a square RGBA image, got ${info.width}x${info.height} with ${info.channels} channels`);
+    // Check the file as stored: ensureAlpha() would turn an RGB file into an opaque one, and resize(px, px) would crop a
+    // non-square one, both without a word.
+    const meta = await sharp(join(srcDir, png)).metadata();
+    if (meta.channels !== 4 || !meta.hasAlpha || meta.width !== meta.height) {
+      throw new Error(`${png}: expected a square RGBA image, got ${meta.width}x${meta.height} with ${meta.channels} channels`);
     }
+    const { data, info } = await sharp(join(srcDir, png)).raw().toBuffer({ resolveWithObject: true });
     const alpha = cleanAlpha(data.filter((_, i) => i % 4 === 3), info.width, info.height);
     const clean = withAlpha(data, alpha);
     for (const css of CSS_SIZES) {
@@ -98,6 +102,7 @@ export async function runStickers({ srcDir, outDir }: { srcDir: string; outDir: 
 // Run only as a script, not when a test imports it. realpath: argv[1] keeps junctions and drive-letter case.
 if (process.argv[1] && realpathSync.native(resolve(process.argv[1])) === realpathSync.native(fileURLToPath(import.meta.url))) {
   const srcDir = process.env.STICKERS_SRC ?? join(root, 'assets', 'stickers');
-  const files = await runStickers({ srcDir, outDir: join(root, 'public', 'stickers') });
-  console.log(`art:stickers wrote ${files.length} files from ${srcDir}`);
+  const outDir = process.env.STICKERS_OUT ?? join(root, 'public', 'stickers');
+  const files = await runStickers({ srcDir, outDir });
+  console.log(`art:stickers wrote ${files.length} files from ${srcDir} to ${outDir}`);
 }
