@@ -16,6 +16,8 @@
 !/public/
 # CI + the live dashboard script/workflow need this on purpose
 !/.github/
+# tests/ is tracked on purpose so CI can run the suite (user decision 2026-12-06, reverses OQ-12)
+!/tests/
 
 # Never tracked, even inside allowed folders
 node_modules/
@@ -24,3 +26,6 @@ out/
 .env*
 *.log
 .DS_Store
+# Inside tests/: private repo map and generated output stay local
+tests/**/*.local.json
+tests/**/out/

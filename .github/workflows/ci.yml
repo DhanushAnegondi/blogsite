@@ -1,0 +1,52 @@
+name: ci
+on:
+  push:
+    branches: ['story/**', 'feat/**']
+  pull_request:
+    branches: [main]
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  ci:
+    name: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Look for package.json
+        id: pkg
+        run: |
+          if [ -f package.json ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::no package.json on this commit, skipping lint, typecheck, test and build"
+          fi
+      - uses: actions/setup-node@v7
+        if: steps.pkg.outputs.present == 'true'
+        with:
+          node-version: 24.16.0
+          cache: npm
+      - name: Install
+        if: steps.pkg.outputs.present == 'true'
+        run: npm ci
+      - name: Lint
+        if: steps.pkg.outputs.present == 'true'
+        run: npm run lint
+      - name: Typecheck
+        if: steps.pkg.outputs.present == 'true'
+        run: npm run typecheck
+      - name: Test
+        if: steps.pkg.outputs.present == 'true'
+        run: |
+          if node -e 'process.exit(require("./package.json").scripts?.test ? 0 : 1)'; then
+            npm test
+          else
+            echo "::notice::no test script in package.json, skipping Vitest"
+          fi
+      - name: Build
+        if: steps.pkg.outputs.present == 'true'
+        run: npm run build
