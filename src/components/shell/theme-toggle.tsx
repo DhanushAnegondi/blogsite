@@ -31,22 +31,19 @@ function flip(shown: Theme) {
 }
 
 function ThemeButton({ theme, className }: { theme: Theme; className?: string }) {
-  const { ref, 'aria-label': _label, ...tooltip } = useTooltip({ label: LABEL });
+  const { 'aria-label': _label, ...tooltip } = useTooltip({ label: LABEL });
   return (
-    <span ref={ref} className="inline-flex">
-      <IconButton
-        {...tooltip}
-        icon="theme"
-        label={LABEL}
-        state={theme}
-        aria-pressed={theme === 'dark'}
-        data-press
-        data-theme-toggle
-        // The press lens owns the 0.97 scale; the icon button's CSS :active scale would stack on it.
-        className={`active:scale-100 ${className ?? ''}`}
-        onClick={() => flip(theme)}
-      />
-    </span>
+    <IconButton
+      {...tooltip}
+      icon="theme"
+      label={LABEL}
+      state={theme}
+      aria-pressed={theme === 'dark'}
+      data-press
+      data-theme-toggle
+      className={className}
+      onClick={() => flip(theme)}
+    />
   );
 }
 

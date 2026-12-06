@@ -1,22 +1,41 @@
 'use client';
 // A native button that owns the label; the SVG inside is decoration. Created once, updated in place: a state change
 // animates the same nodes and the same button keeps focus (lessons 2026-11-29).
-import { useLayoutEffect, useRef, type ButtonHTMLAttributes } from 'react';
+import { useLayoutEffect, useMemo, useRef, type ButtonHTMLAttributes, type ReactNode, type Ref } from 'react';
 import { cn } from '../../../lib/cn';
+import { mergeRefs } from '../../../lib/merge-refs';
 import { ICONS } from './icons';
 import { createIconMotion, type IconMotion } from './icon-motion';
 import { ICON_SPECS, type IconName } from './poses';
 
-export interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> {
+export interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   icon: IconName;
   /** Accessible name: the button owns it, the SVG is aria-hidden. */
   label: string;
   /** Current state (`dark`, `open`, `copied`...). Omit for stateless icons. */
   state?: string;
+  /** Visible text after the icon (a labelled button such as Search); the icon stays decorative. */
+  children?: ReactNode;
+  /** Reaches the `<button>`; merged with the one the icon motion reads, so a tooltip anchor can use it. */
+  ref?: Ref<HTMLButtonElement>;
 }
 
-export function IconButton({ icon, label, state, className, onClick, onPointerEnter, onPointerLeave, onFocus, onBlur, ...rest }: IconButtonProps) {
+export function IconButton({
+  icon,
+  label,
+  state,
+  className,
+  children,
+  ref: outerRef,
+  onClick,
+  onPointerEnter,
+  onPointerLeave,
+  onFocus,
+  onBlur,
+  ...rest
+}: IconButtonProps) {
   const ref = useRef<HTMLButtonElement>(null);
+  const merged = useMemo(() => mergeRefs(ref, outerRef), [outerRef]);
   const motion = useRef<IconMotion | null>(null);
   const over = useRef(false);
   const focused = useRef(false);
@@ -45,11 +64,11 @@ export function IconButton({ icon, label, state, className, onClick, onPointerEn
 
   return (
     <button
-      ref={ref}
+      ref={merged}
       type="button"
       aria-label={label}
       className={cn(
-        'inline-flex size-11 shrink-0 items-center justify-center rounded-sm text-gray-11 transition-[color,scale] duration-(--dur-colour) ease-(--ease) hover:text-gray-12 focus-visible:text-gray-12 active:scale-[0.97]',
+        'inline-flex size-11 shrink-0 items-center justify-center rounded-sm text-gray-11 transition-[color,scale] duration-(--dur-colour) ease-(--ease) hover:text-gray-12 focus-visible:text-gray-12 not-data-press:active:scale-[0.97]',
         className,
       )}
       onPointerEnter={(e) => {
@@ -81,6 +100,7 @@ export function IconButton({ icon, label, state, className, onClick, onPointerEn
       {...rest}
     >
       <Glyph state={current} />
+      {children}
     </button>
   );
 }
