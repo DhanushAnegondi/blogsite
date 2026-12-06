@@ -11,6 +11,7 @@
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run --config tests/vitest.config.ts",
+    "test:guard": "vitest run --config tests/vitest.config.ts tests/e05/raw-sticker-guard.test.ts",
     "art:stickers": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON src/art/pipeline/stickers.ts"
   },
   "dependencies": {
