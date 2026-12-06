@@ -48,7 +48,7 @@ export default function PreviewPane({ row, lit }: { row: IndexRowData; lit: bool
           <time dateTime={row.date}>{row.dateLabel}</time>
         </span>
       </p>
-      <h2 className="mt-1.5 line-clamp-2 min-h-[2lh] text-title font-semibold">{row.title}</h2>
+      <h2 className="mt-1.5 line-clamp-2 min-h-[2lh] text-title">{row.title}</h2>
       <p className="mt-2 text-ui text-gray-11">{row.summary}</p>
     </aside>
   );
