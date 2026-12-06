@@ -38,7 +38,10 @@ export const STICKER_TILT: Record<StickerSize, number> = {
   280: -4,
 };
 
-/** A square, pre-sized, decorative image. No shadow: the cream die-cut border is the edge (taste.md). */
+/**
+ * A square, pre-sized, decorative image. No shadow: the cream die-cut border is the edge (taste.md). `max-w-none`:
+ * preflight's `max-width: 100%` would shrink it inside a shrink-to-fit parent (the preview-pane corner), breaking the size.
+ */
 export default function Sticker({ id, size, alt = '', className }: StickerProps) {
   const file = (density: 1 | 2) => `/stickers/${id}-${size}@${density}x.webp`;
   return (
@@ -52,7 +55,7 @@ export default function Sticker({ id, size, alt = '', className }: StickerProps)
       decoding="async"
       draggable={false}
       style={{ rotate: `${STICKER_TILT[size]}deg` }}
-      className={`block shrink-0 select-none ${className ?? ''}`.trim()}
+      className={`block max-w-none shrink-0 select-none ${className ?? ''}`.trim()}
     />
   );
 }

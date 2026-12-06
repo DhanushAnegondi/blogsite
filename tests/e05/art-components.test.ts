@@ -44,6 +44,8 @@ describe('art', () => {
       expect(html).toMatch(/\brounded-cover\b/);
       expect(html).toContain('role="img"');
       expect(html).toContain('aria-label="Cover for A post"');
+      // A missing file paints this ::after over the broken-image icon (a loaded image paints no pseudo-element).
+      expect(img).toMatch(/class="[^"]*\bafter:absolute\b[^"]*\bafter:bg-gray-5\b/);
     });
   });
 
@@ -66,6 +68,9 @@ describe('art', () => {
       expect(Number.isFinite(deg)).toBe(true);
       expect(deg).not.toBe(0);
       expect(Math.abs(deg)).toBeLessThanOrEqual(10);
+    });
+    it('is not shrunk by preflight max-width inside a shrink-to-fit parent', () => {
+      expect(img).toMatch(/class="[^"]*\bmax-w-none\b/);
     });
     it('has no drop shadow', () => {
       expect(img).not.toMatch(/shadow/);

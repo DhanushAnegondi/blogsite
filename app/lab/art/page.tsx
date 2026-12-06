@@ -28,12 +28,16 @@ export default async function ArtLab({ searchParams }: { searchParams: Promise<{
                 <Cover slug="lab-cover" title="A lab cover" variant={v} priority={v === 'preview'} />
               </div>
             ))}
+            {/* No cover files are committed before E07, so one cover resolves (the browser folds `..`) to a committed sticker pair: a loaded image must not be hidden by the broken-image cover. */}
+            <div data-cover-loaded>
+              <Cover slug="../stickers/zoom-280" title="A loaded cover" variant="folder" />
+            </div>
           </div>
         )}
         {state === 'sizes' && (
           <div className="flex flex-wrap items-end gap-6">
             {SIZES.map((s) => (
-              <Sticker key={s} id="zoom" size={s} className="max-w-full" />
+              <Sticker key={s} id="zoom" size={s} />
             ))}
           </div>
         )}

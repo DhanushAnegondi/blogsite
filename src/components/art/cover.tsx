@@ -19,7 +19,8 @@ const COVER_SIZE: Record<CoverVariant, { width: number; height: number }> = {
 
 /**
  * The box has its final size before the image arrives (CLS 0) and a gray ground, so a cover that is not there yet
- * (or fails) leaves a quiet card, not a broken-image icon: the `img` has an empty alt and the box carries the label
+ * (or fails) leaves a quiet card, not a broken-image icon: a broken `img` paints its `::after`, which covers the icon with
+ * the same gray; a loaded one paints no pseudo-elements. The `img` has an empty alt and the box carries the label
  * (`role="img"`, EXPERIENCE.md#accessibility). The 4px corners are CSS; the file is a plain rectangle.
  */
 export default function Cover({ slug, title, variant, priority, className }: CoverProps) {
@@ -41,7 +42,7 @@ export default function Cover({ slug, title, variant, priority, className }: Cov
         decoding="async"
         loading={priority ? undefined : 'lazy'}
         fetchPriority={priority ? 'high' : undefined}
-        className="block"
+        className="relative block after:absolute after:inset-0 after:bg-gray-5"
       />
     </div>
   );
