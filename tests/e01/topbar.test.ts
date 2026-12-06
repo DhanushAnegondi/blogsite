@@ -83,4 +83,14 @@ describe('top bar (E01-REQ-07, E01-REQ-29)', () => {
     expect(sheet).toContain('Atlas');
     expect(sheet).toContain('About');
   });
+
+  it('ends the sheet with Search, after the nav and the theme slot, and nothing focusable after it (#156)', async () => {
+    const { html } = await render();
+    const sheet = html.slice(html.indexOf('id="menu-sheet"'));
+    const search = sheet.indexOf('data-search');
+    expect(search).toBeGreaterThan(sheet.lastIndexOf('About'));
+    expect(sheet.slice(search)).toContain('Search');
+    const after = sheet.slice(sheet.indexOf('</button>', search));
+    expect(after).not.toMatch(/<button|<a /);
+  }, 30_000);
 });
