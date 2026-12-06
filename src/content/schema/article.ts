@@ -45,9 +45,9 @@ const fact = z
 
 export const articleSchema = z
   .object({
-    title: z.string().min(1).max(120),
+    title: z.string().trim().min(1).max(120),
     date: isoDate,
-    summary: z.string().min(1).max(200),
+    summary: z.string().trim().min(1).max(200),
     series: z.string().min(1),
     status: z.enum(['draft', 'published']),
     humanized: isoDate.optional(),
