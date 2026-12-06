@@ -14,6 +14,8 @@
 !/src/
 !/content/
 !/public/
+# CI + the live dashboard script/workflow need this on purpose
+!/.github/
 
 # Never tracked, even inside allowed folders
 node_modules/
