@@ -1,0 +1,163 @@
+import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { ContentError, clearContentCache, getArticles, getSeries, readCollection } from '../../src/content/index';
+
+const fixtures = path.resolve(__dirname, '../fixtures/content');
+const tmpRoots: string[] = [];
+
+// A fresh copy of the fixture tree so a test can break one file without touching the shared fixtures.
+function copyOfFixtures(): string {
+  const root = mkdtempSync(path.join(tmpdir(), 'blogsite-content-'));
+  tmpRoots.push(root);
+  cpSync(fixtures, root, { recursive: true });
+  return root;
+}
+
+function editFile(root: string, rel: string, edit: (text: string) => string): void {
+  const file = path.join(root, rel);
+  writeFileSync(file, edit(readFileSync(file, 'utf8')));
+}
+
+function thrown(fn: () => unknown): ContentError {
+  try {
+    fn();
+  } catch (e) {
+    expect(e).toBeInstanceOf(ContentError);
+    return e as ContentError;
+  }
+  throw new Error('expected the loader to throw');
+}
+
+beforeEach(() => clearContentCache());
+afterAll(() => tmpRoots.forEach((r) => rmSync(r, { recursive: true, force: true })));
+
+describe('loader', () => {
+  it('returns one typed Article per file', () => {
+    const articles = getArticles(fixtures);
+    expect(articles.map((a) => a.slug)).toEqual(['third-post', 'second-post', 'first-post']); // newest first
+    const first = articles.find((a) => a.slug === 'first-post')!;
+    expect(first).toMatchObject({
+      title: 'First post',
+      slug: 'first-post',
+      date: '2026-11-01',
+      summary: 'Summary of First post.',
+      series: 'pipelines',
+      status: 'published',
+      humanized: '2026-11-02',
+      sticker: 'hello',
+      cover: 'sticker',
+      headline_fact: { id: 'rows', unit: 'rows/s' },
+    });
+    expect(first.sources).toHaveLength(2);
+    expect(first.sources[0]).toMatchObject({ id: 'main', visibility: 'public', ref: expect.any(String) });
+    expect(first.facts[0]).toMatchObject({ id: 'rows', source: 'main', path: 'src/main.py', lines: '10-12' });
+    expect(first.body).toContain('Body of First post.');
+  });
+
+  it('missing field names file and field', () => {
+    const root = copyOfFixtures();
+    editFile(root, 'writing/second-post.mdx', (t) => t.replace(/^date: .*\n/m, ''));
+    const err = thrown(() => getArticles(root));
+    expect(err.field).toBe('date');
+    expect(err.file).toMatch(/writing\/second-post\.mdx$/);
+    expect(err.message).toContain('second-post.mdx');
+    expect(err.message).toContain('date');
+  });
+
+  it('drafts and unhumanized are excluded', () => {
+    const slugs = getArticles(fixtures).map((a) => a.slug);
+    expect(slugs).not.toContain('wip-draft'); // status: draft
+    expect(slugs).not.toContain('not-humanized'); // published, no humanized date
+    expect(slugs).toHaveLength(3);
+  });
+
+  it('series members keep order and planned', () => {
+    const series = getSeries(fixtures);
+    const pipelines = series.find((s) => s.slug === 'pipelines')!;
+    expect(pipelines).toMatchObject({ title: 'Pipelines', call_letters: 'PIP', stock: 'orange' });
+    expect(pipelines.description).toContain('pipelines');
+    expect(pipelines.members).toEqual([{ slug: 'first-post' }, { slug: 'second-post' }, { planned: 'Idempotent loads' }]);
+    const papers = series.find((s) => s.slug === 'papers')!;
+    expect(papers.members[0]).toEqual({ planned: 'Attention revisited' });
+    expect('slug' in papers.members[0]).toBe(false);
+  });
+
+  it('orphan series fails', () => {
+    const root = copyOfFixtures();
+    rmSync(path.join(root, 'series/papers.md'));
+    const err = thrown(() => getArticles(root));
+    expect(err.field).toBe('series');
+    expect(err.message).toContain('papers');
+    expect(err.file).toMatch(/(not-humanized|third-post)\.mdx$/); // both articles of `papers`; the first by file name is reported
+  });
+
+  it('private source forbids url', () => {
+    const root = copyOfFixtures();
+    editFile(root, 'writing/first-post.mdx', (t) =>
+      t.replace('    ref: 89abcdef0123456789abcdef0123456789abcdef', '    ref: 89abcdef0123456789abcdef0123456789abcdef\n    url: https://github.com/dhanush/private-work'),
+    );
+    const err = thrown(() => getArticles(root));
+    expect(err.field).toBe('sources.1.url');
+    expect(err.file).toMatch(/first-post\.mdx$/);
+  });
+
+  it('one collection reader', () => {
+    const rows = readCollection('series', fixtures);
+    expect(rows.map((r) => r.slug).sort()).toEqual(['papers', 'pipelines']);
+    expect(rows.find((r) => r.slug === 'papers')!.data).toMatchObject({ call_letters: 'PPR', stock: 'cyan' });
+    expect(readCollection('writing', fixtures)).toHaveLength(5); // unfiltered: every file
+  });
+
+  it('one new file adds one Article', () => {
+    const root = copyOfFixtures();
+    expect(getArticles(root)).toHaveLength(3);
+    clearContentCache();
+    cpSync(path.join(root, 'writing/first-post.mdx'), path.join(root, 'writing/fourth-post.mdx'));
+    editFile(root, 'writing/fourth-post.mdx', (t) => t.replace('sticker: hello', 'sticker: sweet'));
+    const articles = getArticles(root);
+    expect(articles).toHaveLength(4);
+    expect(articles.map((a) => a.slug)).toContain('fourth-post');
+  });
+});
+
+describe('loader cross-file rules', () => {
+  it('a bad field value names the nested field', () => {
+    const root = copyOfFixtures();
+    editFile(root, 'writing/first-post.mdx', (t) => t.replace('sticker: hello', 'sticker: nope'));
+    const err = thrown(() => getArticles(root));
+    expect(err).toMatchObject({ field: 'sticker' });
+  });
+
+  it('headline_fact must name a fact', () => {
+    const root = copyOfFixtures();
+    editFile(root, 'writing/first-post.mdx', (t) => t.replace('  id: rows\n  unit', '  id: nothing\n  unit'));
+    expect(thrown(() => getArticles(root)).field).toBe('headline_fact.id');
+  });
+
+  it('two Articles of one series cannot share a sticker', () => {
+    const root = copyOfFixtures();
+    editFile(root, 'writing/second-post.mdx', (t) => t.replace('sticker: nice', 'sticker: hello'));
+    const err = thrown(() => getArticles(root));
+    expect(err.field).toBe('sticker');
+  });
+
+  it('call letters are unique across series', () => {
+    const root = copyOfFixtures();
+    editFile(root, 'series/papers.md', (t) => t.replace('PPR', 'PIP'));
+    expect(thrown(() => getSeries(root)).field).toBe('call_letters');
+  });
+
+  it('a series member must name an existing file', () => {
+    const root = copyOfFixtures();
+    editFile(root, 'series/pipelines.md', (t) => t.replace('slug: second-post', 'slug: ghost-post'));
+    const err = thrown(() => getSeries(root));
+    expect(err.field).toBe('members.1.slug');
+    expect(err.file).toMatch(/series\/pipelines\.md$/);
+  });
+
+  it('the fixture tree has no stray files', () => {
+    expect(readdirSync(path.join(fixtures, 'writing')).every((f) => f.endsWith('.mdx'))).toBe(true);
+  });
+});

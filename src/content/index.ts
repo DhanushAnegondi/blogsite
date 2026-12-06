@@ -1,0 +1,116 @@
+// The one module that reads files under `content/` (AD-2). Every other module goes through readCollection,
+// getArticles or getSeries, so drafts, slugs and missing fields follow one set of rules.
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import matter from 'gray-matter';
+import type { z } from 'zod';
+import { articleSchema, type ArticleFrontmatter } from './schema/article';
+import { seriesSchema, type SeriesFrontmatter } from './schema/series';
+
+export type Article = ArticleFrontmatter & { slug: string; file: string; body: string };
+export type Series = SeriesFrontmatter & { slug: string; file: string };
+export type CollectionEntry = { slug: string; file: string; data: Record<string, unknown>; body: string };
+
+/** A build-time content error. `file` is the path to the bad file, `field` the frontmatter key (dotted for nested). */
+export class ContentError extends Error {
+  constructor(
+    readonly file: string,
+    readonly field: string,
+    detail: string,
+  ) {
+    super(`${file}: field "${field}": ${detail}`);
+    this.name = 'ContentError';
+  }
+}
+
+export const contentRoot = (): string => path.resolve(process.env.CONTENT_DIR ?? 'content');
+
+function displayPath(abs: string): string {
+  const rel = path.relative(process.cwd(), abs);
+  return (rel.startsWith('..') || path.isAbsolute(rel) ? abs : rel).split(path.sep).join('/');
+}
+
+/** Every `.md` / `.mdx` file in `content/<dir>`, frontmatter parsed but not validated, sorted by file name. */
+export function readCollection(dir: string, root: string = contentRoot()): CollectionEntry[] {
+  const folder = path.join(root, dir);
+  if (!existsSync(folder)) return [];
+  return readdirSync(folder)
+    .filter((name) => /\.mdx?$/.test(name))
+    .sort()
+    .map((name) => {
+      const file = displayPath(path.join(folder, name));
+      let parsed: matter.GrayMatterFile<string>;
+      try {
+        parsed = matter(readFileSync(path.join(folder, name), 'utf8'));
+      } catch (e) {
+        throw new ContentError(file, 'frontmatter', e instanceof Error ? e.message : String(e));
+      }
+      return { slug: name.replace(/\.mdx?$/, ''), file, data: parsed.data, body: parsed.content };
+    });
+}
+
+function validate<S extends z.ZodType>(schema: S, entry: CollectionEntry): z.output<S> {
+  const result = schema.safeParse(entry.data);
+  if (result.success) return result.data;
+  const issue = result.error.issues[0];
+  const field = [...issue.path, ...(issue.code === 'unrecognized_keys' ? [issue.keys[0]] : [])].join('.') || 'frontmatter';
+  throw new ContentError(entry.file, field, issue.message);
+}
+
+type Loaded = { articles: Article[]; series: Series[] };
+const cache = new Map<string, Loaded>();
+
+export const clearContentCache = (): void => cache.clear();
+
+function load(root: string): Loaded {
+  const hit = cache.get(root);
+  if (hit) return hit;
+
+  const series: Series[] = readCollection('series', root).map((e) => ({ ...validate(seriesSchema, e), slug: e.slug, file: e.file }));
+  const bySlug = new Map(series.map((s) => [s.slug, s]));
+  const seenLetters = new Map<string, string>();
+  for (const s of series) {
+    const other = seenLetters.get(s.call_letters);
+    if (other) throw new ContentError(s.file, 'call_letters', `"${s.call_letters}" is already used by series "${other}"`);
+    seenLetters.set(s.call_letters, s.slug);
+  }
+
+  const articles: Article[] = readCollection('writing', root).map((e) => ({ ...validate(articleSchema, e), slug: e.slug, file: e.file, body: e.body }));
+  const stickerOwner = new Map<string, string>();
+  for (const a of articles) {
+    if (!bySlug.has(a.series)) {
+      throw new ContentError(a.file, 'series', `series "${a.series}" has no file content/series/${a.series}.md`);
+    }
+    const key = `${a.series}/${a.sticker}`;
+    const other = stickerOwner.get(key);
+    if (other) throw new ContentError(a.file, 'sticker', `"${a.sticker}" is already used by "${other}" in series "${a.series}"`);
+    stickerOwner.set(key, a.slug);
+  }
+
+  const slugs = new Set(articles.map((a) => a.slug));
+  for (const s of series) {
+    s.members.forEach((m, i) => {
+      if ('slug' in m && !slugs.has(m.slug)) {
+        throw new ContentError(s.file, `members.${i}.slug`, `names no file content/writing/${m.slug}.mdx (use { planned: title } for an unwritten piece)`);
+      }
+    });
+  }
+
+  const loaded = { articles, series };
+  cache.set(root, loaded);
+  return loaded;
+}
+
+const isPublic = (a: Article): boolean => a.status === 'published' && a.humanized !== undefined; // INV-15
+
+/** Published and humanized Articles, newest first. Throws ContentError on any bad file, drafts included. */
+export function getArticles(root: string = contentRoot()): Article[] {
+  return load(root)
+    .articles.filter(isPublic)
+    .sort((a, b) => b.date.localeCompare(a.date) || a.slug.localeCompare(b.slug));
+}
+
+/** Every Series with its members in metadata order, published or planned. */
+export function getSeries(root: string = contentRoot()): Series[] {
+  return load(root).series;
+}
