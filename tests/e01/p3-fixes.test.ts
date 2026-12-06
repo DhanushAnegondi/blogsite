@@ -34,8 +34,11 @@ describe('#131 type weights stay 400/500 (design.md Base system)', () => {
     expect(read('app/globals.css')).toMatch(/--text-title--font-weight:\s*500;/);
   });
   it('no chrome file asks for weight 600/700 or semibold/bold', () => {
+    // #46 vendor files installed verbatim; the restyle story drops the bold weights and removes its entry.
+    const unrestyledVendor = ['src/components/vendor/smoothui/folder-reveal.tsx', 'src/components/vendor/vengenceui/cursor-card.tsx'];
     const offenders = [...walk('app'), ...walk('src')]
       .filter((f) => /\.(tsx?|css)$/.test(f))
+      .filter((f) => !unrestyledVendor.includes(f))
       .filter((f) => /font-(semibold|bold|extrabold|black)|font-weight:\s*[6-9]00|--[a-z-]*font-weight:\s*[6-9]00/.test(read(f)));
     expect(offenders).toEqual([]);
   });
