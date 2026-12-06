@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import EndCardArt, { DEFAULT_QSL_BY, endFields, type EndCardData } from './end-card-art';
 import NoSignalArt, { noSignalCaption, noSignalLabel, type NoSignalData } from './no-signal';
-import ReceiptArt, { RECEIPT_H, receiptCaption, receiptHoles, receiptLabel, type ReceiptData } from './receipt';
+import ReceiptArt, { RECEIPT_H, RECEIPT_NARROW, receiptCaption, receiptHoles, receiptLabel, type ReceiptData } from './receipt';
 import { CARD_H, CARD_W, DIE_CUT, DIE_CUT_FILL, STOCKS, isStockName, type StockName } from './stock';
 
 /**
@@ -44,26 +44,53 @@ const rrect = (x: number, y: number, w: number, h: number, r: number) =>
 const punch = ({ cx, cy, r }: { cx: number; cy: number; r: number }) => `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
 
 type Hole = { cx: number; cy: number; r: number };
+interface Sheet {
+  width: number;
+  height: number;
+  holes?: Hole[];
+  children: ReactNode;
+}
 
-function Frame({ stock, label, caption, height = CARD_H, maxW = 'max-w-[620px]', holes, children }: { stock: StockName; label: string; caption: string; height?: number; maxW?: string; holes?: Hole[]; children: ReactNode }) {
-  const inner = { x: DIE_CUT, y: DIE_CUT, w: CARD_W - 2 * DIE_CUT, h: height - 2 * DIE_CUT };
+/** One drawn card: die-cut, stock, then the art. `className` is how the Frame shows or hides it. */
+function Drawing({ stock, label, className, width, height, holes, children }: Sheet & { stock: StockName; label: string; className: string }) {
+  const inner = { x: DIE_CUT, y: DIE_CUT, w: width - 2 * DIE_CUT, h: height - 2 * DIE_CUT };
   const cut = holes?.map(punch).join('') ?? '';
   return (
-    <figure className={`m-0 w-full min-w-[288px] ${maxW}`}>
-      <svg viewBox={`0 0 ${CARD_W} ${height}`} role="img" aria-label={label} className="block h-auto w-full">
-        {holes ? (
-          <>
-            <path data-qsl="die-cut" className={DIE_CUT_FILL} fillRule="evenodd" d={rrect(0, 0, CARD_W, height, 12) + cut} />
-            <path data-qsl="stock" className={STOCKS[stock].fill} fillRule="evenodd" d={rrect(inner.x, inner.y, inner.w, inner.h, 7) + cut} />
-          </>
-        ) : (
-          <>
-            <rect data-qsl="die-cut" className={DIE_CUT_FILL} width={CARD_W} height={height} rx={12} />
-            <rect data-qsl="stock" className={STOCKS[stock].fill} x={inner.x} y={inner.y} width={inner.w} height={inner.h} rx={7} />
-          </>
-        )}
+    <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label} className={className}>
+      {holes ? (
+        <>
+          <path data-qsl="die-cut" className={DIE_CUT_FILL} fillRule="evenodd" d={rrect(0, 0, width, height, 12) + cut} />
+          <path data-qsl="stock" className={STOCKS[stock].fill} fillRule="evenodd" d={rrect(inner.x, inner.y, inner.w, inner.h, 7) + cut} />
+        </>
+      ) : (
+        <>
+          <rect data-qsl="die-cut" className={DIE_CUT_FILL} width={width} height={height} rx={12} />
+          <rect data-qsl="stock" className={STOCKS[stock].fill} x={inner.x} y={inner.y} width={inner.w} height={inner.h} rx={7} />
+        </>
+      )}
+      {children}
+    </svg>
+  );
+}
+
+/**
+ * `narrow` is a second, taller drawing of the same card (the receipt, #172): the card is a size container, and under
+ * NARROW_BELOW px of its own width (508, written out in the class names below because Tailwind reads them as text; a test
+ * pins the two together) the wide drawing is hidden and this one shown. The hidden one is display:none, so
+ * only one role="img" is exposed and only one is measured.
+ */
+function Frame({ stock, label, caption, height = CARD_H, maxW = 'max-w-[620px]', holes, narrow, children }: { stock: StockName; label: string; caption: string; height?: number; maxW?: string; holes?: Hole[]; narrow?: Sheet; children: ReactNode }) {
+  const base = 'h-auto w-full';
+  return (
+    <figure className={`m-0 w-full min-w-[288px] ${maxW}${narrow ? ' @container' : ''}`}>
+      <Drawing stock={stock} label={label} width={CARD_W} height={height} holes={holes} className={narrow ? `block ${base} @max-[508px]:hidden` : `block ${base}`}>
         {children}
-      </svg>
+      </Drawing>
+      {narrow && (
+        <Drawing stock={stock} label={label} width={narrow.width} height={narrow.height} holes={narrow.holes} className={`hidden ${base} @max-[508px]:block`}>
+          {narrow.children}
+        </Drawing>
+      )}
       <figcaption className="mt-2 text-meta tabular-nums text-gray-11 [overflow-wrap:anywhere]">{caption}</figcaption>
     </figure>
   );
@@ -75,7 +102,7 @@ export default function QslCard(props: QslCardProps) {
   switch (props.variant) {
     case 'receipt': {
       return (
-        <Frame stock={stock} label={receiptLabel(props)} caption={receiptCaption(props)} height={RECEIPT_H} maxW="max-w-[560px]" holes={receiptHoles()}>
+        <Frame stock={stock} label={receiptLabel(props)} caption={receiptCaption(props)} height={RECEIPT_H} maxW="max-w-[560px]" holes={receiptHoles()} narrow={{ ...RECEIPT_NARROW, holes: receiptHoles(RECEIPT_NARROW.height), children: <ReceiptArt data={props} narrow /> }}>
           <ReceiptArt data={props} />
         </Frame>
       );

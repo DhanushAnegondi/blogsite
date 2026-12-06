@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import QslCard from '../../src/components/art/qsl/qsl-card';
 import { endCardLayout } from '../../src/components/art/qsl/end-card-art';
 import { FOLD_MAX, foldPath } from '../../src/components/art/qsl/fold-path';
-import { receiptCaption, receiptLabel, receiptLayout } from '../../src/components/art/qsl/receipt';
+import { NARROW_BELOW, RECEIPT_NARROW, receiptCaption, receiptHoles, receiptLabel, receiptLayout } from '../../src/components/art/qsl/receipt';
 import { noSignalCaption, noSignalLabel, noSignalLayout } from '../../src/components/art/qsl/no-signal';
 import { DIE_CUT_FILL, PEN_STROKE, PRINT_FILL, RULE_STROKE, STOCKS } from '../../src/components/art/qsl/stock';
 
@@ -18,6 +18,9 @@ const attr = (markup: string, name: string) => [...markup.matchAll(new RegExp(`$
 const text = (markup: string) => markup.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 const caption = (markup: string) => text(markup.match(/<figcaption[^>]*>(.*?)<\/figcaption>/s)?.[1] ?? '');
 const count = (markup: string, part: string) => attr(markup, 'data-qsl').filter((p) => p === part).length;
+// The receipt draws its card twice (a wide and a tall drawing, #172); the part counts below are per drawing.
+const drawings = (markup: string) => markup.match(/<svg\b[\s\S]*?<\/svg>/g) ?? [];
+const wide = (markup: string) => drawings(markup)[0];
 
 describe('qsl', () => {
   it('fold path upper-cases and folds', () => {
@@ -74,7 +77,7 @@ describe('qsl', () => {
   });
 
   it('receipt with no data draws every blank in the same frame and no pen', () => {
-    const markup = receipt({ rcvd: undefined, words: undefined, images: undefined });
+    const markup = wide(receipt({ rcvd: undefined, words: undefined, images: undefined }));
     expect(count(markup, 'label')).toBe(4);
     expect(count(markup, 'rule')).toBe(3);
     expect(count(markup, 'box')).toBe(1);
@@ -104,13 +107,74 @@ describe('qsl', () => {
     for (const r of l.rows) expect(r.rule.x2).toBeLessThanOrEqual(l.rightLimit);
   });
 
+  it('receipt tall layout keeps every printed label at 9px or more at the narrowest card, 288px (#172)', () => {
+    const W = RECEIPT_NARROW.width;
+    const px = (units: number, card: number) => (units * card) / W;
+    for (const data of [{ date: '2026-12-05' }, RECEIPT, { ...RECEIPT, failed: true }, { ...RECEIPT, sticker: '/stickers/nice-280@2x.webp' }]) {
+      const l = receiptLayout(data, true);
+      expect([l.width, l.height]).toEqual([RECEIPT_NARROW.width, RECEIPT_NARROW.height]);
+      const labels = [...l.rows.map((r) => r.label), l.logged.label];
+      expect(labels.map((p) => p.text)).toEqual(['RCVD', 'WORDS', 'IMAGES', 'LOGGED TO SUGGESTIONS.MD']);
+      for (const p of labels) expect(px(p.inkHeight, 288), p.text).toBeGreaterThanOrEqual(9);
+      // the pen values read at or above 9px too, and none is cut short
+      const shown = receiptLayout(data, true).rows.flatMap((r) => (r.value ? [r.value] : []));
+      for (const v of shown) expect(px(v.inkHeight, 288), v.text).toBeGreaterThanOrEqual(9);
+      expect(shown.map((v) => v.text)).toEqual(receiptLayout(data).rows.flatMap((r) => (r.value ? [r.value.text] : [])));
+      // blanks stacked: one baseline per row, top to bottom, rules lined up and inside the card
+      const ys = l.rows.map((r) => r.label.y);
+      expect(ys).toEqual([...ys].sort((a, b) => a - b));
+      expect(new Set(ys).size).toBe(3);
+      expect(new Set(l.rows.map((r) => r.rule.x1)).size).toBe(1);
+      for (const r of l.rows) expect(r.rule.x2).toBeLessThanOrEqual(l.rightLimit);
+      const parts = [l.callSign, l.credit, ...labels, ...shown];
+      for (const p of parts) {
+        expect(p.x).toBeGreaterThan(30);
+        expect(p.x + p.width, p.text).toBeLessThanOrEqual(l.rightLimit + 0.01);
+        expect(p.y, p.text).toBeLessThan(l.height - 6);
+      }
+      expect(l.credit.text).toBe('STATION COPY KEPT \u00b7 PRINTED IN-HOUSE');
+      // the box sits on its label's line, the call sign stays the biggest lettering and clear of the sticker
+      expect(l.logged.box.y + l.logged.box.size).toBeGreaterThan(l.logged.label.y - 6);
+      expect(l.callSign.inkHeight).toBeGreaterThan(Math.max(...labels.map((p) => p.inkHeight)));
+      if (l.sticker) expect(l.callSign.x + l.callSign.width).toBeLessThan(l.sticker.x);
+      for (const h of l.holes) expect(h.cy + h.r).toBeLessThan(l.height - 6);
+      expect(l.holes).toEqual(receiptHoles(l.height));
+    }
+  });
+
+  it('receipt wide layout is unchanged, and its labels fall under 9px only below the switch width (#172)', () => {
+    const l = receiptLayout(RECEIPT);
+    expect([l.width, l.height]).toEqual([616, 200]);
+    expect(receiptHoles()).toHaveLength(14);
+    const ink = l.rows[0].label.inkHeight;
+    expect((ink * NARROW_BELOW) / l.width, 'wide labels at the switch width').toBeGreaterThanOrEqual(9);
+    expect((ink * (NARROW_BELOW - 1)) / l.width, 'one px narrower is the tall layout').toBeLessThan(9.01);
+  });
+
+  it('receipt draws both layouts and the container query switches at NARROW_BELOW (#172)', () => {
+    const markup = receipt();
+    const [a, b] = drawings(markup);
+    expect(drawings(markup)).toHaveLength(2);
+    expect(a).toContain('viewBox="0 0 616 200"');
+    expect(b).toContain(`viewBox="0 0 ${RECEIPT_NARROW.width} ${RECEIPT_NARROW.height}"`);
+    expect(markup).toMatch(/<figure[^>]*class="[^"]*\s@container(?:\s|")/);
+    expect(a).toMatch(new RegExp(`class="block [^"]*@max-\\[${NARROW_BELOW}px\\]:hidden"`));
+    expect(b).toMatch(new RegExp(`class="hidden [^"]*@max-\\[${NARROW_BELOW}px\\]:block"`));
+    // same label on both, so whichever is shown reads the same to a screen reader
+    expect(attr(a, 'aria-label')).toEqual(attr(b, 'aria-label'));
+    // the other variants stay single-drawing, not containers
+    expect(drawings(noSignal())).toHaveLength(1);
+    expect(noSignal()).not.toContain('@container');
+  });
+
   it('receipt pen values fade in over 150ms and only when filled', () => {
-    const filled = receipt();
+    const filled = wide(receipt());
     expect(count(filled, 'pen')).toBe(3);
     expect(count(filled, 'mark')).toBe(1);
     const fading = [...filled.matchAll(/<(?:path|g)[^>]*class="[^"]*qsl-fade[^"]*"/g)].length;
     expect(fading).toBeGreaterThanOrEqual(4);
     expect(receipt({ rcvd: undefined })).not.toContain('qsl-fade');
+    for (const d of drawings(receipt())) expect(count(d, 'pen')).toBe(3);
     const css = readFileSync('app/globals.css', 'utf8');
     expect(css).toMatch(/@keyframes qsl-fade/);
     expect(css).toMatch(/\.qsl-fade\s*\{[^}]*animation:[^;}]*150ms/);
