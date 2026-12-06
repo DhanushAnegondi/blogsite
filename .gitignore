@@ -1,0 +1,24 @@
+# Allow-list: only files the site needs to build and run are tracked.
+# Planning, ledger, agent tooling, references and raw assets stay local.
+/*
+!/.gitignore
+!/README.md
+!/package.json
+!/package-lock.json
+!/next.config.*
+!/tsconfig.json
+!/postcss.config.*
+!/eslint.config.*
+!/next-env.d.ts
+!/app/
+!/src/
+!/content/
+!/public/
+
+# Never tracked, even inside allowed folders
+node_modules/
+.next/
+out/
+.env*
+*.log
+.DS_Store
