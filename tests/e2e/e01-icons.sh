@@ -145,6 +145,59 @@ IFS='|' read -r run mstate mtop <<<"$got"
 ok=0; [ "$run" = "menu>search" ] && [ "$mstate" = open ] && [ "$mtop" = "matrix(0.707107, 0.707107, -0.707107, 0.707107, 0, 6)" ] && ok=1
 [ $ok = 1 ] && echo "PASS AC-2 takeover: menu toggle snapped to its open pose when search started ($run)" || { echo "FAIL AC-2 takeover: got $got"; failed=1; }
 
+# --- #136: quick pointer crossings never strand a glyph in a hover pose. After any hover/leave sequence (and a click then
+# a cross), with the pointer on nothing, every icon's nudge group is the identity and no animation runs.
+rest_after() { # rest_after <label> ; reads the page: "<animations>|<non-rest icons>"
+  local label="$1" got
+  got="$(cat <<'JS' | ev
+await new Promise((r) => setTimeout(r, 1000));
+const bad = [...document.querySelectorAll('[data-icon]')].filter((b) => { const t = getComputedStyle(b.querySelector('[data-part=nudge]')).transform; return t !== 'none' && t !== 'matrix(1, 0, 0, 1, 0, 0)'; }).map((b) => b.dataset.icon + '=' + getComputedStyle(b.querySelector('[data-part=nudge]')).transform);
+return document.getAnimations().length + '|' + bad.join(';')
+JS
+)"
+  [ "$got" = "0|" ] && echo "PASS #136 $label: every glyph at rest, no animation" || { echo "FAIL #136 $label: got $got"; failed=1; }
+}
+CROSS='window.__x = { ev: (e, t) => e.dispatchEvent(new PointerEvent(t, { bubbles: true, pointerType: "mouse" })), wait: (ms) => new Promise((r) => setTimeout(r, ms)), el: (n) => window.__ic.sel(n) };'
+for gap in 10 60 140; do
+  open_page; echo "$HELPER" | ev >/dev/null; echo "$CROSS" | ev >/dev/null
+  cat <<JS | ev >/dev/null
+const { ev, wait, el } = window.__x;
+const order = ['theme', 'search', 'menu', 'search', 'theme'];
+for (let round = 0; round < 3; round++) {
+  for (const n of order) { ev(el(n), 'pointerover'); await wait($gap); ev(el(n), 'pointerout'); }
+}
+return 'done'
+JS
+  rest_after "cross theme>search>menu>search>theme x3, ${gap}ms gaps"
+done
+open_page; echo "$HELPER" | ev >/dev/null; echo "$CROSS" | ev >/dev/null
+cat <<'JS' | ev >/dev/null
+const { ev, wait, el } = window.__x;
+ev(el('search'), 'pointerover'); await wait(140);
+el('search').click(); await wait(20);
+ev(el('search'), 'pointerout'); ev(el('dockTop'), 'pointerover'); await wait(140);
+ev(el('dockTop'), 'pointerout');
+return 'done'
+JS
+rest_after "click then cross to a neighbour in the same tick"
+open_page; echo "$HELPER" | ev >/dev/null; echo "$CROSS" | ev >/dev/null
+cat <<'JS' | ev >/dev/null
+const { ev, wait, el } = window.__x;
+const names = ['theme', 'search', 'menu', 'copy', 'chevron', 'dockTop', 'dockList'];
+let seed = 7; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+let cur = null;
+for (let i = 0; i < 60; i++) {
+  const n = names[Math.floor(rnd() * names.length)];
+  if (cur) ev(el(cur), 'pointerout');
+  ev(el(n), 'pointerover'); cur = n;
+  if (rnd() < 0.2) el(n).click();
+  await wait(Math.floor(rnd() * 160));
+}
+ev(el(cur), 'pointerout');
+return 'done'
+JS
+rest_after "60 random hovers, clicks and 0-160ms gaps"
+
 # --- shots: rest, hover, toggled per icon (1280 and 375)
 shoot() { ab screenshot "[data-icon=$1]" "$SHOTS_DIR/icons-ours-$1-$2.png" >/dev/null 2>&1; }
 open_page; echo "$HELPER" | ev >/dev/null

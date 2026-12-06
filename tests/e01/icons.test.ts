@@ -1,4 +1,6 @@
 // #19 animated icons: pose table, one-at-a-time registry, markup contract. DOM behaviour is in tests/e2e/e01-icons.sh.
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
@@ -91,5 +93,13 @@ describe('icon markup contract', () => {
     const closed = renderToStaticMarkup(createElement(ICONS.menu, { state: 'closed' }));
     expect(open).not.toEqual(closed);
     expect(open).toContain('rotate(45deg)');
+  });
+});
+
+describe('icon motion driver (#136)', () => {
+  it('animates through motion/mini so no motion value re-renders a stale pose after end() (see tests/e2e/e01-icons.sh)', () => {
+    const src = readFileSync(path.join(__dirname, '../../src/components/ui/icons/icon-motion.ts'), 'utf8');
+    expect(src).toMatch(/import \{ animate \} from 'motion\/mini';/);
+    expect(src).not.toMatch(/from 'motion'/);
   });
 });
