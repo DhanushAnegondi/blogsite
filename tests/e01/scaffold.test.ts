@@ -87,7 +87,7 @@ describe('scaffold', () => {
     const p = pkg();
     expect(p.scripts).toMatchObject({
       lint: 'eslint .',
-      typecheck: 'tsc --noEmit',
+      typecheck: 'next typegen && tsc --noEmit',
       test: 'vitest run --config tests/vitest.config.ts',
       build: 'next build',
       dev: 'next dev',
