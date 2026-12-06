@@ -25,7 +25,7 @@ export default async function ArticlePage({ params }: Props) {
   const article = find((await params).slug);
   if (!article) notFound();
   // The loader's headings go in, so every h2/h3 id is the one the loader made (AD-4, E02-REQ-17).
-  const Content = await compileMdx(article.body, article.headings);
+  const Content = await compileMdx(article.body, article.headings, article.file);
   return (
     <ArticleLayout article={article} articles={getArticles()} series={getSeries()}>
       <Content />

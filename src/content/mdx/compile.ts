@@ -25,7 +25,7 @@ function CodeMorphPending({ steps }: { steps: CodeMorphStep[] }) {
 /**
  * Compiles an MDX body to a React component. Pass the Article's `headings` so the ids are the loader's; without
  * them the body is parsed here once (for a page such as /about that has no Article record). `file` names the source
- * in build errors (a bad code fence reports "<file>: code fence <n> (line <l>): ...").
+ * in build errors (a bad code fence reports "<file>: code fence <n> (body line <l>): ...").
  */
 export async function compileMdx(
   source: string,

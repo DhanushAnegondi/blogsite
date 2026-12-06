@@ -1,7 +1,7 @@
 // AD-4, INV-16: every fenced code block becomes a <CodeMorph steps={...}> node, so no `pre` reaches the page.
 // Consecutive sibling fences that carry `step` meta become one node with one step each. Code is tokenised here with
 // shiki and the grayscale theme; the component gets tokens with a role, never colours or a highlighter (INV-2).
-// Build errors (E02-REQ-26) name the file and the fence: "<file>: code fence <n> (line <l>): <what to fix>".
+// Build errors (E02-REQ-26) name the file and the fence: "<file>: code fence <n> (body line <l>): <what to fix>"; lines count from the end of the frontmatter.
 import type { Expression, Program } from 'estree';
 import type { Code, Parent, Root } from 'mdast';
 import type { MdxJsxFlowElement } from 'mdast-util-mdx-jsx';
@@ -40,7 +40,7 @@ const getHighlighter = () => (highlighter ??= createHighlighter({ themes: [grays
 
 export default function remarkCodeMorph() {
   return async (tree: Root, file: VFile): Promise<void> => {
-    const where = (f: Fence) => `${file.path ?? '<mdx>'}: code fence ${f.n} (line ${f.node.position?.start.line ?? '?'})`;
+    const where = (f: Fence) => `${file.path ?? '<mdx>'}: code fence ${f.n} (body line ${f.node.position?.start.line ?? '?'})`;
     const fail = (f: Fence, detail: string): never => {
       throw new Error(`${where(f)}: ${detail}`);
     };
@@ -49,7 +49,7 @@ export default function remarkCodeMorph() {
     visit(tree, (node, index, parent) => {
       if (node.type === 'code' && parent && index !== undefined) fences.push({ node, parent, index, n: fences.length + 1 });
       if ((node.type === 'mdxJsxFlowElement' || node.type === 'mdxJsxTextElement') && node.name === 'pre') {
-        throw new Error(`${file.path ?? '<mdx>'}: line ${node.position?.start.line ?? '?'}: a raw <pre> escapes code-morph (INV-16); write a fenced code block instead`);
+        throw new Error(`${file.path ?? '<mdx>'}: body line ${node.position?.start.line ?? '?'}: a raw <pre> escapes code-morph (INV-16); write a fenced code block instead`);
       }
     });
     if (fences.length === 0) return;

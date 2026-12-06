@@ -93,10 +93,10 @@ describe('code morph plugin', () => {
     await expect(compile(fence('ts', src(), nLines(25)))).resolves.toBeTruthy();
     // 26 lines fails, naming the file, the fence and the cap.
     const long = ['Intro.', fence('ts', src(), 'ok();'), fence('ts', `${src()} step`, nLines(26))].join('\n\n');
-    await expect(compileMdx(long, undefined, FILE)).rejects.toThrow(/content\/writing\/fixture\.mdx: code fence 2 \(line \d+\).*26 lines.*25/s);
+    await expect(compileMdx(long, undefined, FILE)).rejects.toThrow(/content\/writing\/fixture\.mdx: code fence 2 \(body line \d+\).*26 lines.*25/s);
     // No source meta fails, naming the file and the fence.
     const noSource = [fence('ts', src(), 'ok();'), fence('python', '', 'print(1)')].join('\n\n');
-    await expect(compileMdx(noSource, undefined, FILE)).rejects.toThrow(/content\/writing\/fixture\.mdx: code fence 2 \(line \d+\).*source/s);
+    await expect(compileMdx(noSource, undefined, FILE)).rejects.toThrow(/content\/writing\/fixture\.mdx: code fence 2 \(body line \d+\).*source/s);
     // A blank or malformed source fails the same way.
     await expect(compileMdx(fence('ts', 'source=""', 'x();'), undefined, FILE)).rejects.toThrow(/fixture\.mdx: code fence 1.*source/s);
     await expect(compileMdx(fence('ts', 'source="no-colon-here"', 'x();'), undefined, FILE)).rejects.toThrow(/fixture\.mdx: code fence 1.*source/s);
