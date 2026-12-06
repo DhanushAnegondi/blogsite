@@ -1,0 +1,55 @@
+import Link from 'next/link';
+import { useSyncExternalStore } from 'react';
+import Cover from '../art/cover';
+import Sticker from '../art/sticker';
+import type { IndexRowData } from './index-row';
+
+/** The wide tier (EXPERIENCE.md#responsive-and-breakpoints). Under it the pane is not rendered at all. */
+export const PREVIEW_QUERY = '(min-width: 1200px)';
+
+function subscribe(onChange: () => void) {
+  const m = window.matchMedia(PREVIEW_QUERY);
+  m.addEventListener('change', onChange);
+  return () => m.removeEventListener('change', onChange);
+}
+
+/** False on the server and on first hydration, so the pane never ships in the markup of a narrow viewport. */
+export function usePreviewTier(): boolean {
+  return useSyncExternalStore(
+    subscribe,
+    () => window.matchMedia(PREVIEW_QUERY).matches,
+    () => false,
+  );
+}
+
+/**
+ * Cover card, meta line, title, summary. Everything above the summary has a fixed size (cover 280x350, title two
+ * lines), so swapping the Article moves nothing (CLS 0). The corner sticker shows only while a row is hovered or
+ * focused (`lit`), so at rest the pane carries no sticker.
+ */
+export default function PreviewPane({ row, lit }: { row: IndexRowData; lit: boolean }) {
+  return (
+    <aside aria-label="Preview" data-preview className="w-70">
+      <div data-preview-cover className="relative w-fit">
+        <Cover slug={row.slug} title={row.title} variant="preview" />
+        {lit ? (
+          <span data-preview-sticker className="absolute -top-6 left-57 rotate-9">
+            <Sticker id={row.sticker} size={72} />
+          </span>
+        ) : null}
+      </div>
+      {/* Keyed: a new Article is a new subtree, not an edit, so the meta line (series and date change width) reports no layout shift. */}
+      <div key={row.slug}>
+        <p data-preview-meta className="mt-5 text-meta text-gray-11">
+          <Link href={`/series/${row.seriesSlug}`} className="rounded-sm underline-offset-2 hover:underline">
+            {row.series}
+          </Link>
+          {' · '}
+          <time dateTime={row.date}>{row.dateLabel}</time>
+        </p>
+        <h2 className="mt-1.5 line-clamp-2 min-h-[2lh] text-title font-semibold">{row.title}</h2>
+        <p className="mt-2 text-ui text-gray-11">{row.summary}</p>
+      </div>
+    </aside>
+  );
+}
