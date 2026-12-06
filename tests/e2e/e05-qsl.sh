@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# E05 QSL card flow (#35): the end variant on /lab/qsl: parts, colours, size, caption gap, reduced motion, 288px.
+# E05 QSL card flow (#35, #36): the end variant, receipt stub and no-signal card on /lab/qsl: parts, colours, size,
+# caption gap, reduced motion, 288px, the receipt fade, the folded path, no focusable parts.
 # Needs a running dev server: npm run dev -- -p 3103
 # Env: BASE_URL (default http://localhost:3103), SHOTS_DIR (default results/e05/shots).
 # No -e: every check prints PASS/FAIL. Each eval is an IIFE so top-level consts never clash. Waits are on conditions, never ms.
@@ -57,7 +58,7 @@ check "caption gap 8px, Inter 12px/16px" "got $got" eq "$got" "8,12px,16px,true"
 
 # Prägnanz / INV-2: stock, ink, pen and cream are the only colours; same in both themes.
 colours_js="(()=>{const s=$END;const q=(n,a)=>getComputedStyle(s.querySelector('[data-qsl=\"'+n+'\"]'))[a];return [q('stock','fill'),q('die-cut','fill'),q('call-sign','fill'),q('pen','stroke'),q('rule','stroke')].join('|')})()"
-want="rgb(255, 122, 26)|rgb(243, 230, 196)|rgb(43, 43, 43)|rgb(29, 42, 58)|rgb(43, 43, 43)"
+want="rgb(255, 122, 26)|rgb(243, 230, 196)|rgb(43, 43, 43)|rgb(0, 0, 143)|rgb(43, 43, 43)"
 got="$(ev "$colours_js")"
 check "colours are stock orange, cream, ink, pen (dark)" "got $got" eq "$got" "$want"
 ab screenshot "$SHOTS_DIR/i35-qsl-dark-1280.png" >/dev/null 2>&1
@@ -78,7 +79,7 @@ check "call sign is the biggest lettering" "got $got" eq "$got" true
 for m in "light" "light reduced-motion"; do
   ab set media $m >/dev/null 2>&1
   open_lab
-  got="$(ev "(()=>{const els=[...document.querySelectorAll('[data-lab=end] svg, [data-lab=end] svg *, [data-lab=end] figure')];const anim=document.getAnimations().length;const t=els.filter((e)=>{const s=getComputedStyle(e);return s.animationName!=='none'||parseFloat(s.transitionDuration)>0}).length;return anim+','+t})()")"
+  got="$(ev "(()=>{const els=[...document.querySelectorAll('[data-lab=end] svg, [data-lab=end] svg *, [data-lab=end] figure')];const anim=els.flatMap((e)=>e.getAnimations()).length;const t=els.filter((e)=>{const s=getComputedStyle(e);return s.animationName!=='none'||parseFloat(s.transitionDuration)>0}).length;return anim+','+t})()")"
   check "AC-4 card is static ($m)" "got $got" eq "$got" "0,0"
 done
 ab screenshot "$SHOTS_DIR/i35-qsl-reduced-1280.png" >/dev/null 2>&1
@@ -99,6 +100,100 @@ check "screenshot light 375" "" [ -s "$SHOTS_DIR/i35-qsl-light-375.png" ]
 set_theme dark
 ab screenshot "$SHOTS_DIR/i35-qsl-dark-375.png" >/dev/null 2>&1
 check "screenshot dark 375" "" [ -s "$SHOTS_DIR/i35-qsl-dark-375.png" ]
+
+
+# ---- #36: receipt stub and no-signal card -------------------------------------------------------------------------
+RCT_E='document.querySelector("[data-lab=receipt-empty] svg")'
+RCT_F='document.querySelector("[data-lab=receipt-filled] svg")'
+RCT_X='document.querySelector("[data-lab=receipt-failed] svg")'
+NOS='document.querySelector("[data-lab=no-signal] svg")'
+NOSL='document.querySelector("[data-lab=no-signal-long] svg")'
+part_counts() { # part_counts <svg expr>: call-sign,label,rule,box,pen,mark,credit,sticker,text nodes
+  ev "(()=>{const s=$1;const p=(n)=>s.querySelectorAll('[data-qsl=\"'+n+'\"]').length;return [p('call-sign'),p('label'),p('rule'),p('box'),p('pen'),p('mark'),p('credit'),p('sticker'),s.querySelectorAll('text').length].join(',')})()"
+}
+set_theme light
+ab set viewport 1280 800 >/dev/null 2>&1
+open_lab
+
+# AC-3 receipt states: empty blanks in the same frame, filled, failed.
+got="$(part_counts "$RCT_E")"
+check "AC-3 receipt, no data: call sign, 4 labels, 3 rules, 1 box, no pen, credit, no sticker" "got $got" eq "$got" "1,4,3,1,0,0,1,0,0"
+got="$(part_counts "$RCT_F")"
+check "AC-3 receipt, saved: 3 pen values, the box crossed, sticker" "got $got" eq "$got" "1,4,3,1,3,1,1,1,0"
+got="$(part_counts "$RCT_X")"
+check "AC-3 receipt, failed: 1 pen value (NOT LOGGED), box empty" "got $got" eq "$got" "1,4,3,1,1,0,1,0,0"
+for f in "SUG 1205" "Rcvd 2026-12-05 17:42" "Words 38" "Images 1" "Logged to suggestions.md"; do
+  check "AC-3 saved receipt caption reads '$f'" "" grep -qF -- "$f" <<<"$(ev "$RCT_F.closest('figure').querySelector('figcaption').textContent")"
+done
+check "AC-3 failed receipt label and caption say NOT LOGGED" "" grep -qF -- "NOT LOGGED" <<<"$(ev "$RCT_X.getAttribute('aria-label')+'|'+$RCT_X.closest('figure').querySelector('figcaption').textContent")"
+check "AC-3 empty receipt caption does not claim a save" "" bash -c '! grep -qF -- "Logged to suggestions.md" <<<"$1"' _ "$(ev "$RCT_E.closest('figure').querySelector('figcaption').textContent")"
+
+# AC-4 no signal: stock, Ch 404, Ur Sig 0, folded path in the label, the exact path in the caption, nine empty boxes.
+got="$(part_counts "$NOS")"
+check "AC-4 no signal: call sign, 5 labels, 5 rules, 9 boxes, 3 pen values, credit, sticker" "got $got" eq "$got" "1,5,5,9,3,0,1,1,0"
+label="$(ev "$NOS.getAttribute('aria-label')")"
+for f in "No signal" "Ch 404" "Ur Sig 0" "/WRITING/ATLAS·X·1"; do
+  check "AC-4 no-signal label reads '$f'" "label: $label" grep -qF -- "$f" <<<"$label"
+done
+cap="$(ev "$NOS.closest('figure').querySelector('figcaption').textContent")"
+check "AC-4 no-signal caption prints the path unchanged" "caption: $cap" grep -qF -- "/writing/atlas?x=1" <<<"$cap"
+got="$(ev "(()=>{const s=$NOSL;return s.getAttribute('aria-label').match(/Remarks: (\S+)\./)[1].length})()")"
+check "AC-4 a 100 character path folds to 40 in the label" "got $got" eq "$got" 40
+got="$(ev "(()=>{const f=$NOSL.closest('figure'),c=f.querySelector('figcaption');return [c.textContent.includes('/writing/data-modeling-atlas/chapter-three/the-grain-of-a-fact-table?ref=newsletter&utm=x'),c.scrollWidth<=c.clientWidth,document.documentElement.scrollWidth<=innerWidth].join(',')})()")"
+check "AC-4 long path: caption holds the whole path and wraps inside its box" "got $got" eq "$got" "true,true,true"
+
+# Prägnanz / INV-2: only stock, ink, pen, cream; pen is a second ink off the print ink; same in both themes.
+vcolours_js() { echo "(()=>{const q=(s,n,a)=>getComputedStyle(s.querySelector('[data-qsl=\"'+n+'\"]'))[a];return [q($1,'stock','fill'),q($1,'die-cut','fill'),q($1,'call-sign','fill'),q($1,'pen','stroke'),q($1,'rule','stroke')].join('|')})()"; }
+for theme in light dark; do
+  set_theme "$theme"
+  got="$(ev "$(vcolours_js "$RCT_F")")"
+  check "receipt colours are pink, cream, ink, pen blue ($theme)" "got $got" eq "$got" "rgb(255, 111, 154)|rgb(243, 230, 196)|rgb(43, 43, 43)|rgb(0, 0, 143)|rgb(43, 43, 43)"
+  got="$(ev "$(vcolours_js "$NOS")")"
+  check "no-signal colours are lilac, cream, ink, pen blue ($theme)" "got $got" eq "$got" "rgb(195, 166, 232)|rgb(243, 230, 196)|rgb(43, 43, 43)|rgb(0, 0, 143)|rgb(43, 43, 43)"
+done
+
+# Geometry: receipt 3.08:1 and max 560; no signal 1.54:1 and max 560; caption 8px under each; no focusable parts (nothing to miss at 44px).
+set_theme light
+got="$(ev "(()=>{const s=$RCT_F,b=s.getBoundingClientRect();return [Math.round(b.width),(b.width/b.height).toFixed(2)].join(',')})()")"
+check "receipt stub is 560 wide, 3.08:1 at 1280" "got $got" eq "$got" "560,3.08"
+got="$(ev "(()=>{const s=$NOS,b=s.getBoundingClientRect();return [Math.round(b.width),(b.width/b.height).toFixed(2)].join(',')})()")"
+check "no-signal card is 560 wide, 1.54:1 at 1280" "got $got" eq "$got" "560,1.54"
+got="$(ev "(()=>[...document.querySelectorAll('[data-lab=variants] figure')].map((f)=>Math.round(f.querySelector('figcaption').getBoundingClientRect().top-f.querySelector('svg').getBoundingClientRect().bottom)).join(','))()")"
+check "variant captions sit 8px under their card" "got $got" eq "$got" "8,8,8,8,8"
+got="$(ev "document.querySelectorAll('[data-lab=variants] a, [data-lab=variants] button, [data-lab=variants] [tabindex], [data-lab=variants] input').length")"
+check "variants have no focusable parts" "got $got" eq "$got" 0
+# The perforation is punched through (the page shows through): the stub is a path with holes, not dashes.
+got="$(ev "(()=>{const p=$RCT_F.querySelector('[data-qsl=stock]');return [p.tagName,p.getAttribute('fill-rule'),(p.getAttribute('d').match(/a2\.6/g)||[]).length].join(',')})()")"
+check "receipt stock is punched: 14 holes, evenodd" "got $got" eq "$got" "path,evenodd,28"
+ab screenshot '[data-lab=variants]' "$SHOTS_DIR/i36-qsl-variants-light-1280.png" >/dev/null 2>&1
+check "screenshot variants light 1280" "" [ -s "$SHOTS_DIR/i36-qsl-variants-light-1280.png" ]
+set_theme dark
+ab screenshot '[data-lab=variants]' "$SHOTS_DIR/i36-qsl-variants-dark-1280.png" >/dev/null 2>&1
+check "screenshot variants dark 1280" "" [ -s "$SHOTS_DIR/i36-qsl-variants-dark-1280.png" ]
+
+# AC-3 / INV-4: the pen values fade in over 150ms; no preference, no motion at all on the other variants; reduced motion: none.
+set_theme light
+fade_js="(()=>{const a=[...document.querySelectorAll('[data-lab=receipt-filled] [data-qsl=pen],[data-lab=receipt-filled] [data-qsl=mark]')].map((e)=>{const s=getComputedStyle(e);return s.animationName+' '+s.animationDuration});const other=[...document.querySelectorAll('[data-lab=receipt-empty] *,[data-lab=no-signal] *,[data-lab=no-signal-long] *,[data-lab=receipt-failed] svg')].filter((e)=>getComputedStyle(e).animationName!=='none'&&!e.matches('[data-qsl=pen]')).length;return [a.length,[...new Set(a)].join(';'),other].join('|')})()"
+got="$(ev "$fade_js")"
+check "receipt fade: 4 pen parts run qsl-fade 0.15s" "got $got" eq "$got" "4|qsl-fade 0.15s|0"
+ab set media light reduced-motion >/dev/null 2>&1
+open_lab
+got="$(ev "$fade_js")"
+check "reduced motion: receipt pen parts do not animate" "got $got" eq "$got" "4|none 0s|0"
+got="$(ev "document.getAnimations().length")"
+check "reduced motion: no running animation on the page" "got $got" eq "$got" 0
+ab set media light >/dev/null 2>&1
+
+# 375 wide: every variant fits, keeps its ratio, nothing scrolls sideways.
+ab set viewport 375 812 >/dev/null 2>&1
+set_theme light
+got="$(ev "(()=>{const gap=document.querySelector('[data-lab=variants]').getBoundingClientRect().width;const r=(s)=>{const b=s.getBoundingClientRect();return (Math.round(b.width)-gap)+'@'+(b.width/b.height).toFixed(2)};return [r($RCT_F),r($NOS),document.documentElement.scrollWidth<=innerWidth].join(',')})()")"
+check "375 wide: receipt and no signal fill their column, keep their ratios, no horizontal scroll" "got $got" eq "$got" "0@3.08,0@1.54,true"
+ab screenshot '[data-lab=variants]' "$SHOTS_DIR/i36-qsl-variants-light-375.png" >/dev/null 2>&1
+check "screenshot variants light 375" "" [ -s "$SHOTS_DIR/i36-qsl-variants-light-375.png" ]
+set_theme dark
+ab screenshot '[data-lab=variants]' "$SHOTS_DIR/i36-qsl-variants-dark-375.png" >/dev/null 2>&1
+check "screenshot variants dark 375" "" [ -s "$SHOTS_DIR/i36-qsl-variants-dark-375.png" ]
 
 ab storage local clear >/dev/null 2>&1
 exit "$failed"

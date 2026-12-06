@@ -93,7 +93,7 @@
 
   /* Object tier (INV-2): stickers, covers, dither art and QSL cards only. */
   --color-object-ink: #2b2b2b;
-  --color-object-pen: #1d2a3a;
+  --color-object-pen: #00008f; /* ballpoint blue: the card's second ink, 5.5:1 or more on every stock (#170) */
   --color-object-cream: #f3e6c4;
   --color-object-orange: #ff7a1a;
   --color-object-lime: #b4d353;
@@ -194,5 +194,20 @@
   [data-index-row] {
     opacity: 1 !important;
     transform: none !important;
+  }
+}
+
+/* The QSL receipt's pen values fade in over 150ms when the server confirms (E05-REQ-11); the card has no other motion. */
+@keyframes qsl-fade {
+  from {
+    opacity: 0;
+  }
+}
+.qsl-fade {
+  animation: qsl-fade 150ms var(--ease) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .qsl-fade {
+    animation: none;
   }
 }

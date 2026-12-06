@@ -100,8 +100,8 @@ const ROW_YS = [196, 232, 268, 304, 340] as const;
 /** letter() keeps two decimals; one is plenty at card sizes and cuts the path text by a fifth (a card sits on every article). */
 const oneDecimal = (d: string) => d.replace(/-?\d+\.\d+/g, (n) => String(Math.round(Number(n) * 10) / 10 + 0));
 
-/** Letter `text`, shrinking from `emMax` to `emMin` to fit `maxWidth`, then cutting the end and ending on a middle dot. */
-function place(face: GlyphTable, text: string, x: number, y: number, emMax: number, emMin: number, maxWidth: number, rot = 0): Placed {
+/** Letter `text`, shrinking from `emMax` to `emMin` to fit `maxWidth`, then cutting the end at a word and ending on a middle dot. */
+export function place(face: GlyphTable, text: string, x: number, y: number, emMax: number, emMin: number, maxWidth: number, rot = 0): Placed {
   let t = text.toUpperCase();
   let em = emMax;
   let lettering = letter(t, face, em);
@@ -110,7 +110,10 @@ function place(face: GlyphTable, text: string, x: number, y: number, emMax: numb
     lettering = letter(t, face, em);
   }
   while (lettering.width > maxWidth && t.length > 1) {
-    t = `${t.replace(/\u00b7$/, '').slice(0, -1).trimEnd()}\u00b7`;
+    // Cut at the last space so a title never ends mid-word (#169); one long word has no space and is cut by letter.
+    const kept = t.replace(/\u00b7$/, '');
+    const atWord = kept.replace(/\s+\S*$/, '');
+    t = `${(atWord && atWord !== kept ? atWord : kept.slice(0, -1)).trimEnd()}\u00b7`;
     lettering = letter(t, face, em);
   }
   const hand = face.style === 'stroke';
@@ -118,7 +121,7 @@ function place(face: GlyphTable, text: string, x: number, y: number, emMax: numb
 }
 
 /** A small fixed spread from the field name: the same card prints the same hand on the server and in the browser. */
-function penTilt(key: string): { rot: number; dy: number } {
+export function penTilt(key: string): { rot: number; dy: number } {
   let h = 0;
   for (const c of key) h = (h * 31 + c.charCodeAt(0)) % 997;
   return { rot: ((h % 7) - 3) * 0.55, dy: (Math.floor(h / 7) % 3) - 1 };
@@ -211,9 +214,9 @@ export function endCardLayout(p: EndCardData): EndCardLayout {
   };
 }
 
-const at = (p: Placed) => `translate(${p.x} ${p.y})${p.rot ? ` rotate(${p.rot})` : ''}`;
+export const at = (p: Placed) => `translate(${p.x} ${p.y})${p.rot ? ` rotate(${p.rot})` : ''}`;
 
-function Printed({ p, part }: { p: Placed; part: string }) {
+export function Printed({ p, part }: { p: Placed; part: string }) {
   return <path data-qsl={part} className={PRINT_FILL} d={p.d} transform={at(p)} />;
 }
 
