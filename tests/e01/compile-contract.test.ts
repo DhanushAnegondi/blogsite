@@ -68,6 +68,20 @@ describe('compile', () => {
     await expect(compileMdx('## One', [{ depth: 3, id: 'one', text: 'One' }])).rejects.toThrow(/heading/i);
   });
 
+  it('a GFM footnote compiles: its hidden h2 keeps its own id and is not a loader heading', async () => {
+    const body = 'Text[^1]\n\n## A\n\n[^1]: note';
+    const loaderIds = deriveFromBody(body).headings.map((h) => h.id);
+    expect(loaderIds).toEqual(['a']);
+    const markup = await html(body);
+    expect(htmlIds(markup).filter((id) => id !== 'footnote-label')).toEqual(loaderIds);
+    expect(markup).toMatch(/<h2[^>]*id="footnote-label"/);
+    expect(markup).toContain('aria-describedby="footnote-label"'); // the footnote links still point at the label
+  });
+
+  it('a footnote does not hide a missing real heading', async () => {
+    await expect(compileMdx('Text[^1]\n\n## A\n\n[^1]: note', [])).rejects.toThrow(/heading/i);
+  });
+
   it('component map is the single map', async () => {
     expect(Object.keys(mdxComponents).sort()).toEqual(['Diagram', 'Figure', 'Inspect', 'a', 'img']);
     expect(['mdx-components.tsx', 'src/mdx-components.tsx', 'app/mdx-components.tsx'].some((f) => existsSync(path.join(root, f)))).toBe(false);
