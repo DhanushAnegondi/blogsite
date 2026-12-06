@@ -1,15 +1,98 @@
-// Stub: story 1.17 replaces this with the full top bar and its Menu sheet. Until then, under 1024px the bar holds the
-// compact wordmark and Search (last, E01-REQ-40); nav and Theme arrive with the Menu.
+'use client';
+
+// The top bar under 1024px (E01-REQ-07, E01-REQ-29, E01-REQ-39): 56px, the compact wordmark left, Menu then Search right
+// (Search last, E01-REQ-40). It scrolls away with the page. Menu opens the sheet (menu-sheet.tsx); while it is open the
+// page behind is locked (lockScroll, AD-19) and inert, Tab stays in the bar and the sheet, Esc or a second Menu press
+// closes it and focus goes back to Menu. At most one overlay: opening the palette closes the sheet.
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { onPaletteOpen } from '../../lib/palette-bus';
+import { lockScroll, unlockScroll } from '../../motion/scroll';
+import { IconButton } from '../ui/icons';
+import { MENU_SHEET_ID, MenuSheet } from './menu-sheet';
+import { wrapTab } from './menu-sheet-logic';
+import type { NavItem } from './nav-items';
 import { SearchButton } from './search-button';
 
-export default function TopBar() {
+const FOCUSABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+export default function TopBar({ items }: { items: NavItem[] }) {
+  const pathname = usePathname();
+  // The sheet belongs to the route it was opened on: a route change closes it with no effect.
+  const [openedOn, setOpenedOn] = useState<string | null>(null);
+  const [top, setTop] = useState(56);
+  const open = openedOn !== null && openedOn === pathname;
+  const header = useRef<HTMLElement>(null);
+  const menu = useRef<HTMLButtonElement>(null);
+
+  const close = useCallback((returnFocus = true) => {
+    setOpenedOn(null);
+    if (returnFocus) menu.current?.focus();
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    const bar = header.current;
+    const page = document.querySelector('[data-page]');
+    lockScroll();
+    page?.setAttribute('inert', '');
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        close();
+      } else if (event.key === 'Tab' && bar) {
+        const loop = [...bar.querySelectorAll<HTMLElement>(FOCUSABLE)];
+        const to = wrapTab(loop.indexOf(document.activeElement as HTMLElement), loop.length, event.shiftKey);
+        if (to !== null) {
+          event.preventDefault();
+          loop[to].focus();
+        }
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    const offPalette = onPaletteOpen(() => close(false));
+    const wide = matchMedia('(min-width: 1024px)');
+    const onWide = () => wide.matches && close(false);
+    wide.addEventListener('change', onWide);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      offPalette();
+      wide.removeEventListener('change', onWide);
+      page?.removeAttribute('inert');
+      unlockScroll();
+    };
+  }, [open, close]);
+
+  const toggle = () => {
+    if (open) return close();
+    setTop(Math.max(0, Math.round(header.current?.getBoundingClientRect().bottom ?? 56)));
+    setOpenedOn(pathname);
+  };
+
   return (
-    <header data-top-bar className="flex h-14 items-center justify-between px-4 md:px-6 lg:hidden">
+    <header ref={header} data-top-bar className="flex h-14 items-center justify-between px-4 md:px-6 lg:hidden">
       <Link href="/" data-wordmark className="inline-flex min-h-11 items-center rounded-sm font-display text-wordmark-compact text-gray-12">
         dhanush
       </Link>
-      <SearchButton />
+      <div className="flex items-center gap-1">
+        <IconButton
+          ref={menu}
+          icon="menu"
+          label="Menu"
+          state={open ? 'open' : 'closed'}
+          aria-expanded={open}
+          aria-controls={MENU_SHEET_ID}
+          data-press
+          data-menu-button
+          className="w-auto gap-2 px-2.5 text-ui"
+          onClick={toggle}
+        >
+          Menu
+        </IconButton>
+        <SearchButton />
+      </div>
+      <MenuSheet open={open} top={top} items={items} onClose={close} />
     </header>
   );
 }

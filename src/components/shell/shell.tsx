@@ -28,9 +28,9 @@ export default function Shell({ nav, children }: { nav: NavItem[]; children: Rea
   return (
     <TooltipGroup>
       <SkipLink />
-      <TopBar />
+      <TopBar items={nav} />
       {/* 24px margins; rail 220, gap 40, then the page. A page's own <main> sits at the column's left edge. */}
-      <div className="mx-auto lg:grid lg:max-w-[1280px] lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-x-10 lg:px-6">
+      <div data-page className="mx-auto lg:grid lg:max-w-[1280px] lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-x-10 lg:px-6">
         <Rail items={nav} />
         <div className="min-w-0 lg:[&>main]:mx-0 [&>main:focus]:outline-none">{children}</div>
       </div>
