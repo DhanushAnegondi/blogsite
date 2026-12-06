@@ -1,0 +1,105 @@
+// DOM side of the icons: Motion `animate` on transform and opacity (AD-7, AD-19), the one site curve (INV-3).
+// Transform and opacity are accelerated, so each animation is a real Web Animation (`getAnimations()` shows it).
+// Every run ends by writing its final pose to the element's style and releasing the stage, so a run that is cut
+// short (another icon claims the stage, or the pointer leaves mid-nudge) leaves the glyph at a true pose.
+import { animate } from 'motion';
+import { EASE } from '../../../motion/tokens';
+import { prefersReducedMotion } from '../../../motion/reduced';
+import { claimStage } from './registry';
+import { NUDGE_MS, PULSE_MS, type IconSpec, type Pose } from './poses';
+
+export interface IconMotion {
+  /** Pointer or focus-visible arrived: nudge. */
+  enter(): void;
+  /** Pointer and focus left: back to rest. */
+  leave(): void;
+  /** The icon's state changed: toggle the parts. Under reduced motion the final pose is already painted. */
+  setState(next: string): void;
+  /** A stateless icon was activated: scale pulse. */
+  press(): void;
+  /** Stop everything and snap to the final pose (unmount). */
+  dispose(): void;
+}
+
+interface Job {
+  el: SVGElement | HTMLElement;
+  keyframes: Pose[]; // first is the start, last is the final pose
+}
+
+const toProps = (keyframes: Pose[]) => {
+  const props: Record<string, (string | number)[]> = {};
+  for (const key of ['transform', 'opacity'] as const) {
+    const values = keyframes.map((k) => k[key]);
+    if (values.every((v) => v !== undefined)) props[key] = values as (string | number)[];
+  }
+  return props;
+};
+
+export function createIconMotion(svg: SVGSVGElement, spec: IconSpec, initial: string): IconMotion {
+  const nudgeEl = svg.querySelector<SVGElement>('[data-part="nudge"]')!;
+  const partEl = (name: string) => svg.querySelector<SVGElement>(`[data-part="${name}"]`);
+  let state = initial;
+  let hot = false;
+  let stopRun: (() => void) | null = null;
+
+  const current = (el: Element): Pose => {
+    const cs = getComputedStyle(el);
+    return { transform: cs.transform, opacity: Number(cs.opacity) };
+  };
+
+  function run(jobs: Job[], ms: number) {
+    const controls = jobs.map(({ el, keyframes }) => animate(el, toProps(keyframes), { duration: ms / 1000, ease: EASE }));
+    let release = () => {};
+    let ended = false;
+    const end = () => {
+      if (ended) return;
+      ended = true;
+      controls.forEach((c) => c.cancel());
+      for (const { el, keyframes } of jobs) {
+        const final = keyframes[keyframes.length - 1];
+        if (final.transform !== undefined) (el as SVGElement).style.transform = final.transform;
+        if (final.opacity !== undefined) (el as SVGElement).style.opacity = String(final.opacity);
+      }
+      release();
+      if (stopRun === end) stopRun = null;
+    };
+    release = claimStage(end);
+    stopRun = end;
+    Promise.all(controls.map((c) => c.finished)).then(end, end);
+  }
+
+  const nudgeTo = (transform: string): Job => ({ el: nudgeEl, keyframes: [current(nudgeEl), { transform }] });
+
+  return {
+    enter() {
+      if (hot) return;
+      hot = true;
+      if (!prefersReducedMotion()) run([nudgeTo(spec.nudge(state))], NUDGE_MS);
+    },
+    leave() {
+      if (!hot) return;
+      hot = false;
+      if (!prefersReducedMotion()) run([nudgeTo('none')], NUDGE_MS);
+    },
+    setState(next) {
+      if (next === state) return;
+      const prev = state;
+      state = next;
+      if (prefersReducedMotion()) return;
+      const jobs: Job[] = [];
+      for (const [name, poses] of Object.entries(spec.parts)) {
+        const el = partEl(name);
+        if (el) jobs.push({ el, keyframes: [poses[prev], poses[next]] });
+      }
+      if (hot) jobs.push(nudgeTo(spec.nudge(next)));
+      if (jobs.length) run(jobs, spec.toggleMs);
+    },
+    press() {
+      if (prefersReducedMotion()) return;
+      run([{ el: nudgeEl, keyframes: [current(nudgeEl), { transform: 'scale(0.9)' }, { transform: hot ? spec.nudge(state) : 'none' }] }], PULSE_MS);
+    },
+    dispose() {
+      stopRun?.();
+    },
+  };
+}
