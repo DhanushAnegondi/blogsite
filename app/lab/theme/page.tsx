@@ -5,6 +5,9 @@ import { TooltipGroup } from '../../../src/components/ui/tooltip';
 
 // Dev-only harness for tests/e2e/e01-theme.sh (#21): the theme control, the press lens and a few rows, until the rail
 // exists. A production build answers 404 unless ENABLE_E2E_ROUTES=1.
+// Read per request: a static page would run the guard once at build time, so `ENABLE_E2E_ROUTES=1 next start` alone still gave 404.
+export const dynamic = 'force-dynamic';
+
 export default function ThemeLab() {
   if (process.env.NODE_ENV === 'production' && process.env.ENABLE_E2E_ROUTES !== '1') notFound();
   return (

@@ -82,3 +82,26 @@ describe('#151 rail current-route bar and colour transition (E01-REQ-31)', () =>
   });
 });
 
+describe('#140 harness routes read ENABLE_E2E_ROUTES per request', () => {
+  const guarded = walk('app').filter((f) => f.endsWith('/page.tsx') && read(f).includes('ENABLE_E2E_ROUTES'));
+  it('finds the harness pages', () => {
+    expect(guarded.sort()).toEqual([
+      'app/e2e-tooltip/page.tsx',
+      'app/icons-lab/page.tsx',
+      'app/lab/error/page.tsx',
+      'app/lab/rise/page.tsx',
+      'app/lab/theme/page.tsx',
+    ]);
+  });
+  it.each(guarded)('%s is force-dynamic, so a production start reads the env', (f) => {
+    expect(read(f)).toMatch(/export const dynamic = 'force-dynamic';/);
+  });
+  it('the shell renders every guarded route bare', () => {
+    const list = read('src/components/shell/shell.tsx').match(/const HARNESS = \[([^\]]+)\]/)![1];
+    const bare = [...list.matchAll(/'([^']+)'/g)].map((m) => m[1]);
+    for (const f of guarded) {
+      const route = '/' + f.replace(/^app\//, '').replace(/\/page\.tsx$/, '');
+      expect(bare.some((p) => route === p || route.startsWith(`${p}/`)), route).toBe(true);
+    }
+  });
+});
