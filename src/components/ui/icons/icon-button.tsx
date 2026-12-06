@@ -2,7 +2,9 @@
 // A native button that owns the label; the SVG inside is decoration. Created once, updated in place: a state change
 // animates the same nodes and the same button keeps focus (lessons 2026-11-29).
 import { useLayoutEffect, useMemo, useRef, type ButtonHTMLAttributes, type ReactNode, type Ref } from 'react';
-import { cn } from '../../../lib/cn';
+// clsx, not lib/cn: the shell renders this on every page and tailwind-merge would add 12.6 KB gzip to each first load
+// (issue 160). Callers append classes that do not fight the base ones (width, gap, padding, text size).
+import { clsx } from 'clsx';
 import { mergeRefs } from '../../../lib/merge-refs';
 import { ICONS } from './icons';
 import { createIconMotion, type IconMotion } from './icon-motion';
@@ -67,7 +69,7 @@ export function IconButton({
       ref={merged}
       type="button"
       aria-label={label}
-      className={cn(
+      className={clsx(
         'inline-flex size-11 shrink-0 items-center justify-center rounded-sm text-gray-11 transition-[color,scale] duration-(--dur-colour) ease-(--ease) hover:text-gray-12 focus-visible:text-gray-12 not-data-press:active:scale-[0.97]',
         className,
       )}

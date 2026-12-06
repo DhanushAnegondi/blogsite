@@ -3,7 +3,8 @@
 // Rebuilt from docs/components/tooltip.md (skiper43 behaviour, measured; no source used). One shared surface per
 // group, always mounted. It holds a strip of label cells; a window over the strip slides and resizes to the active
 // cell, so moving between controls hands the tooltip over instead of closing and reopening (AD-7, AD-19, INV-3/4/5).
-import { animate, motion, useMotionValue, useTransform } from 'motion/react';
+// The surface is plain DOM driven by Motion's `animate` on numbers; Motion itself loads off the first load (issue 160).
+import type { AnimationPlaybackControls } from 'motion';
 import {
   createContext,
   useCallback,
@@ -22,6 +23,7 @@ import {
 import { flushSync } from 'react-dom';
 import { DUR, EASE } from '../../../motion/tokens';
 import { prefersReducedMotion } from '../../../motion/reduced';
+import { loadedAnimate, loadMotion, preloadMotion } from '../../../motion/load-animate';
 import { guardScroll, onScrollStart } from '../../../motion/scroll';
 import { createTooltipController, inputAllowsTooltip, placeLeft, placeTop } from './logic';
 
@@ -43,6 +45,11 @@ const slide = { duration: seconds(DUR.reflow), ease: EASE };
 const fadeIn = { duration: seconds(DUR.colour), ease: EASE };
 const fadeOut = { duration: seconds(DUR.plate), ease: EASE };
 
+type Channel = 'x' | 'y' | 'width' | 'stripX' | 'opacity';
+type Tween = { duration: number; ease: typeof EASE };
+/** Server render and first paint only; after mount `paint()` owns these properties. */
+const AT_REST = { width: 0, opacity: 0, visibility: 'hidden' } as const;
+
 const hoverNone = () => typeof window !== 'undefined' && window.matchMedia('(hover: none), (pointer: coarse)').matches;
 
 export function TooltipGroup({ children }: { children: ReactNode }) {
@@ -54,12 +61,53 @@ export function TooltipGroup({ children }: { children: ReactNode }) {
   const cells = useRef(new Map<string, HTMLElement>());
   const placed = useRef(false); // the window has a position to slide from (the demo fades in place on first open only)
 
-  const x = useMotionValue(0);
-  const y = useMotionValue(0);
-  const width = useMotionValue(0);
-  const stripX = useMotionValue(0);
-  const opacity = useMotionValue(0);
-  const visibility = useTransform(opacity, (o) => (o <= 0.001 ? 'hidden' : 'visible'));
+  const surface = useRef<HTMLDivElement>(null);
+  const strip = useRef<HTMLDivElement>(null);
+  const values = useRef<Record<Channel, number>>({ x: 0, y: 0, width: 0, stripX: 0, opacity: 0 });
+  const runs = useRef(new Map<Channel, AnimationPlaybackControls>());
+
+  const paint = useCallback(() => {
+    const s = surface.current;
+    const v = values.current;
+    if (!s || !strip.current) return;
+    s.style.transform = `translateX(${v.x}px) translateY(${v.y}px)`;
+    s.style.width = `${v.width}px`;
+    s.style.opacity = String(v.opacity);
+    s.style.visibility = v.opacity <= 0.001 ? 'hidden' : 'visible';
+    strip.current.style.transform = `translateX(${v.stripX}px)`;
+  }, []);
+
+  // Tween one channel from where it is now; jump under reduced motion, on first placement, or before Motion has loaded
+  // (opening is never held back by the import).
+  const set = useCallback(
+    (channel: Channel, to: number, tween?: Tween) => {
+      runs.current.get(channel)?.stop();
+      runs.current.delete(channel);
+      const wanted = tween && !prefersReducedMotion();
+      const animate = wanted ? loadedAnimate() : null;
+      if (wanted && !animate) loadMotion().catch(() => {}); // still loading, or failed once: ask again (cached)
+      if (!animate) {
+        values.current[channel] = to;
+        paint();
+        return;
+      }
+      const onUpdate = (v: number) => {
+        values.current[channel] = v;
+        paint();
+      };
+      runs.current.set(channel, animate(values.current[channel], to, { ...tween, onUpdate }));
+    },
+    [paint],
+  );
+
+  useEffect(() => {
+    preloadMotion();
+    const live = runs.current;
+    return () => {
+      for (const run of live.values()) run.stop();
+      live.clear();
+    };
+  }, []);
 
   const moveTo = useCallback(
     (id: string) => {
@@ -70,19 +118,14 @@ export function TooltipGroup({ children }: { children: ReactNode }) {
       const w = cell.offsetWidth;
       const left = placeLeft(box.left + box.width / 2, w, window.innerWidth);
       const { top } = placeTop(box.top, box.bottom, cell.offsetHeight);
-      const targets: Array<[typeof x, number]> = [
-        [x, left],
-        [y, top],
-        [width, w],
-        [stripX, -cell.offsetLeft],
-      ];
-      for (const [value, to] of targets) {
-        if (placed.current && !prefersReducedMotion()) animate(value, to, slide);
-        else value.jump(to);
-      }
+      const tween = placed.current ? slide : undefined;
+      set('x', left, tween);
+      set('y', top, tween);
+      set('width', w, tween);
+      set('stripX', -cell.offsetLeft, tween);
       placed.current = true;
     },
-    [stripX, width, x, y],
+    [set],
   );
 
   useEffect(() => {
@@ -91,21 +134,18 @@ export function TooltipGroup({ children }: { children: ReactNode }) {
       // Before the motion runtime loads onScrollStart hears nothing: hold a scroll guard while a tooltip is open.
       disarm();
       disarm = id ? guardScroll(() => controller.close()) : () => {};
-      const reduced = prefersReducedMotion();
       // Pointer events render at low priority; flush so the state attribute and aria wiring land in the same frame.
       flushSync(() => setOpen(id));
       if (id) {
         moveTo(id);
-        if (reduced) opacity.jump(1);
-        else animate(opacity, 1, fadeIn);
-      } else if (reduced) opacity.jump(0);
-      else animate(opacity, 0, fadeOut);
+        set('opacity', 1, fadeIn);
+      } else set('opacity', 0, fadeOut);
     });
     return () => {
       off();
       disarm();
     };
-  }, [controller, moveTo, opacity]);
+  }, [controller, moveTo, set]);
 
   // Esc closes and focus stays where it is (Jakob's law). A scroll or resize moves the control from under the surface.
   useEffect(() => {
@@ -153,16 +193,17 @@ export function TooltipGroup({ children }: { children: ReactNode }) {
   return (
     <GroupContext.Provider value={group}>
       {children}
-      <motion.div
+      <div
+        ref={surface}
         id={surfaceId}
         role="tooltip"
         data-tooltip-surface
         data-state={open ? 'open' : 'closed'}
         data-active={open ?? ''}
-        style={{ x, y, width, opacity, visibility }}
+        style={AT_REST}
         className="pointer-events-none fixed top-0 left-0 z-50 overflow-hidden rounded-sm bg-gray-12 text-meta text-gray-1"
       >
-        <motion.div style={{ x: stripX }} className="flex w-max">
+        <div ref={strip} className="flex w-max">
           {items.map((item) => (
             <div
               key={item.id}
@@ -181,8 +222,8 @@ export function TooltipGroup({ children }: { children: ReactNode }) {
               ) : null}
             </div>
           ))}
-        </motion.div>
-      </motion.div>
+        </div>
+      </div>
     </GroupContext.Provider>
   );
 }

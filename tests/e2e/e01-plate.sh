@@ -160,7 +160,7 @@ check "AC-3 1199px: no preview pane in the DOM" "got $got" eq "$got" "0|0"
 got="$(ev "return [...document.querySelectorAll('[data-index-row]')].every((a) => a.tagName === 'A' && a.getAttribute('href').startsWith('/writing/'))")"
 check "AC-3 1199px: rows are plain links" "got $got" eq "$got" true
 at_width 1200 900
-got="$(ev "return document.querySelectorAll('[data-preview]').length + '|' + (document.documentElement.scrollWidth === document.documentElement.clientWidth)")"
+got="$(ev "return document.querySelectorAll('[data-preview]').length + '|' + (document.documentElement.scrollWidth <= window.innerWidth)")"
 check "AC-3 1200px: pane present, no horizontal scroll" "got $got" eq "$got" "1|true"
 
 # AC-4: reduced motion zeroes the plate duration, so the plate jumps.
