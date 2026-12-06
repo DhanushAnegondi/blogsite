@@ -91,6 +91,7 @@ describe('#140 harness routes read ENABLE_E2E_ROUTES per request', () => {
     expect(guarded.sort()).toEqual([
       'app/e2e-tooltip/page.tsx',
       'app/icons-lab/page.tsx',
+      'app/lab/art/page.tsx',
       'app/lab/error/page.tsx',
       'app/lab/qsl/page.tsx',
       'app/lab/rise/page.tsx',
