@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Inter, JetBrains_Mono, Pirata_One } from 'next/font/google';
 import type { ReactNode } from 'react';
+import SmoothScroll from '../src/motion/smooth-scroll';
 import './globals.css';
 
 const inter = Inter({ subsets: ['latin'], display: 'swap', variable: '--font-inter' });
@@ -32,6 +33,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body>
         <a href="#main">Skip to content</a>
         {children}
+        <SmoothScroll />
       </body>
     </html>
   );
