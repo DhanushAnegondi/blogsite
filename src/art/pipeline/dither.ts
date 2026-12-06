@@ -26,11 +26,13 @@ export const FILL_HEX = {
 
 export const rgb = (hex: string): Rgb => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
 
+const CREAM_TOO_CLOSE = 60;
 const dist2 = (r: number, g: number, b: number, c: Rgb) => (r - c[0]) ** 2 + (g - c[1]) ** 2 + (b - c[2]) ** 2;
 
 /**
  * The one fill a sticker's cover uses: the taste.md fill most of its saturated pixels are nearest to, never the stock
- * (a fill the colour of the ground would melt into it). Ties go to the earlier name. null when nothing is saturated.
+ * (a fill the colour of the ground would melt into it). Ties go to the earlier name. null when nothing is saturated, or when
+ * the winner is butter: it sits 28 away from cream, so the two would speckle each other at every edge; cream carries it.
  * `rgba` is 4 bytes per pixel; only opaque pixels count.
  */
 export function pickFill(rgba: Uint8Array, stockHex: string): string | null {
@@ -54,6 +56,7 @@ export function pickFill(rgba: Uint8Array, stockHex: string): string | null {
     const c = counts.get(n) ?? 0;
     if (hex !== stockHex && c > most) [pick, most] = [hex, c];
   }
+  if (pick && dist2(...rgb(pick), rgb(CREAM)) < CREAM_TOO_CLOSE ** 2) return null;
   return pick;
 }
 

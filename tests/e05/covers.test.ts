@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { afterAll, describe, expect, it } from 'vitest';
 import { runCovers } from '../../src/art/pipeline/covers.ts';
-import { halftoneShadow } from '../../src/art/pipeline/dither.ts';
+import { halftoneShadow, pickFill } from '../../src/art/pipeline/dither.ts';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const fx = join(root, 'tests', 'fixtures', 'covers');
@@ -178,6 +178,16 @@ describe('covers', () => {
       expect(alpha[y * w + x], `dot ${x},${y} sits on the object`).toBe(0);
       expect(x >= 7 && y >= 7, `dot ${x},${y} is on the lit side`).toBe(true);
     }
+  });
+
+  it('picks one fill, never the stock, and none that speckles with cream', () => {
+    const px = (colors: [number, number, number][]) => Uint8Array.from(colors.flatMap(([r, g, b]) => [r, g, b, 255]));
+    const red: [number, number, number][] = [[239, 75, 75], [239, 75, 75], [239, 75, 75]];
+    const pink: [number, number, number][] = [[255, 111, 154], [255, 111, 154]];
+    expect(pickFill(px([...red, ...pink]), '#ff7a1a')).toBe('#ef4b4b');
+    expect(pickFill(px([...red, ...pink]), '#ef4b4b')).toBe('#ff6f9a'); // red is the stock here
+    expect(pickFill(px([[43, 43, 43], [243, 230, 196]]), '#ff7a1a')).toBeNull(); // ink and cream are not fills
+    expect(pickFill(px([[241, 231, 168], [241, 231, 168]]), '#ff7a1a')).toBeNull(); // butter is 28 from cream
   });
 
   it('series stock hexes match the design tokens', () => {
