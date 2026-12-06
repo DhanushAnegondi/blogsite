@@ -186,3 +186,11 @@
     outline-offset: 2px;
   }
 }
+
+/* Print and "Save as PDF" never scroll, so index rows the rise left hidden below the fold print at their end state. */
+@media print {
+  [data-index-row] {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}

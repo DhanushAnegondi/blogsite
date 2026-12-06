@@ -177,6 +177,15 @@ got="$(ev "$HELPERS
 await sleep(700); return rows().every((a) => getComputedStyle(a).opacity === '1')")"
 check "#148 window shrunk back: risen rows stay at opacity 1" "got $got" eq "$got" true
 
+# ---- #149: print and "Save as PDF" never scroll, so below-fold rows must print at their end state.
+open_lab 1280 800
+ev "$HELPERS
+return await ready()" >/dev/null
+mkdir -p "$SHOTS_DIR"
+ab pdf "$SHOTS_DIR/rise-print.pdf" >/dev/null 2>&1
+printed="$(pdftotext "$SHOTS_DIR/rise-print.pdf" - 2>/dev/null | grep -c 'Row [0-9]*: a long enough title')"
+check "#149 print: all 40 rows are in the PDF although the page never scrolled" "got $printed rows" eq "$printed" 40
+
 # ---- AC-4: Tab onto a row below the fold ---------------------------------------------------------------------------
 open_lab 1280 800
 ev "$HELPERS
