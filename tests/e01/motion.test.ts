@@ -5,7 +5,7 @@ import { CustomEase } from 'gsap/CustomEase';
 import { cubicBezier } from 'motion';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { registerSiteEase, SITE_EASE } from '../../src/motion/ease';
-import { lockScroll, setLenis, unlockScroll } from '../../src/motion/scroll';
+import { lockScroll, scrollToId, setLenis, unlockScroll } from '../../src/motion/scroll';
 import { EASE } from '../../src/motion/tokens';
 
 const root = path.resolve(__dirname, '../..');
@@ -79,6 +79,16 @@ describe('motion', () => {
     expect(style.overflow).toBe('hidden');
     unlockScroll();
     expect(style.overflow).toBe('');
+  });
+
+  it('scrollToId reads a fresh Lenis limit before it scrolls (#147)', () => {
+    const calls: string[] = [];
+    const lenis = { ...fakeLenis(), resize: () => void calls.push('resize'), scrollTo: () => void calls.push('scrollTo') };
+    setLenis(lenis);
+    vi.stubGlobal('document', { getElementById: () => ({}) });
+    vi.stubGlobal('location', { hash: '#probe' });
+    expect(scrollToId('probe')).toBe(true);
+    expect(calls, 'resize first: the cached limit is up to 250ms stale').toEqual(['resize', 'scrollTo']);
   });
 
   it('a lock survives Lenis arriving or leaving (reduced motion switched live)', () => {

@@ -205,6 +205,20 @@ wait_ms 600
 got="$(y)"
 check "lock released: the wheel scrolls again" "before $y0, got $got" near "$got" "$((y0 + 300))" 2
 
+# --- #147 scrollToId right after a layout change: Lenis's cached limit is stale for ~250ms, so the jump must resize first.
+# The block with the target is inserted and scrollToId runs in the same task (no frame, no resize observer in between).
+open_page
+got="$(ev "
+document.getElementById('fx147')?.remove();
+const b=document.createElement('div');b.id='fx147';
+b.innerHTML='<div style=\"height:30000px\"></div><h2 id=\"probe147\">Probe 147</h2><div style=\"height:2000px\"></div>';
+document.body.prepend(b);
+__motion.scrollToId('probe147');
+await new Promise(r=>setTimeout(r,1300));
+return Math.round(document.getElementById('probe147').getBoundingClientRect().top)+'/'+parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--anchor-offset'))")"
+check "#147 scrollToId in the same task as a layout change lands at --anchor-offset (+-2)" "got top/offset $got" near "${got%%/*}" "${got#*/}" 2
+ab screenshot "$SHOTS_DIR/scroll-147-1280.png" >/dev/null 2>&1
+
 # --- screenshot: desktop, scrolled, sticky box visible ----------------------------------------------------------------
 frame_shot "$SHOTS_DIR/scroll-1280.png"
 
