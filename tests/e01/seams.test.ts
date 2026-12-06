@@ -44,7 +44,8 @@ describe('seams', () => {
 
     expect(renderToStaticMarkup(createElement(Sticker, { id: 'zoom', size: 120, alt: 'zoom' }))).toBe('');
     expect(renderToStaticMarkup(createElement(RouteLoader, { routeTitle: 'Writing' }))).toBe('');
-    expect(renderToStaticMarkup(createElement(ImageTrailMount, { images: ['/a.webp'], disabled: false }))).toBe('');
+    expect(ImageTrailMount.length).toBe(0);
+    expect(renderToStaticMarkup(createElement(ImageTrailMount))).toBe('');
     expect(renderToStaticMarkup(createElement(PaletteRoot, {}))).toBe('');
   });
 });

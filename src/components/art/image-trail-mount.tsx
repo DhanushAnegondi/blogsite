@@ -1,10 +1,5 @@
-// Stub (AD-17): E05 replaces this with the image trail mount (vendor/vengenceui/image-trail).
-export interface ImageTrailMountProps {
-  images: readonly string[];
-  disabled?: boolean;
-}
-
-export default function ImageTrailMount(props: ImageTrailMountProps): null {
-  void props;
+// Stub (AD-17): zero props. E05 #37 replaces the body; it owns the sticker list and the
+// touch / reduced-motion switch. Pages mount it (index #20, 404 #39), not the root layout.
+export default function ImageTrailMount(): null {
   return null;
 }
