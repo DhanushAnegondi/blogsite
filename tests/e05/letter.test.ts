@@ -123,6 +123,18 @@ describe('letter', () => {
     expect(letter('', alfa)).toMatchObject({ d: '', width: 0 });
   });
 
+  it('rejects a size that cannot be drawn (#168)', () => {
+    for (const bad of [0, -5, Number.NaN, Infinity, -Infinity]) {
+      expect(() => letter('A', alfa, bad), `alfa ${bad}`).toThrow(RangeError);
+      expect(() => letter('A', ems, bad), `ems ${bad}`).toThrow(RangeError);
+    }
+    expect(() => letter('A', alfa, 0)).toThrow(/size.*0/);
+    // the callers' sizes are unchanged: the default em, 48, and a small positive fraction
+    expect(letter('A', alfa).width).toBe(alfa.glyphs.A.adv);
+    expect(letter('A', alfa, 48).width).toBeCloseTo((alfa.glyphs.A.adv * 48) / alfa.unitsPerEm, 6);
+    expect(letter('A', alfa, 0.5).d).toMatch(/^M/);
+  });
+
   it('keeps the middle dot (the fold glyph) inside its own advance in both faces', () => {
     for (const face of [alfa, ems]) {
       const xs = face.glyphs['·'].d.match(/-?\d+/g)!.map(Number).filter((_, i) => i % 2 === 0);

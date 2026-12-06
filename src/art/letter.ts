@@ -36,8 +36,10 @@ const NUMBER = /[MLQCZ]|-?\d+(?:\.\d+)?/g;
 // Two decimals keep the path small and the same string on every engine.
 const round = (n: number) => String(Math.round(n * 100) / 100 + 0);
 
-/** `size` is the em height in output units; the default is the face's own units, so width is the raw advance sum. */
+/** `size` is the em height in output units (finite, above 0, else RangeError); the default is the face's own units, so width is the raw advance sum. */
 export function letter(text: string, face: GlyphTable, size: number = face.unitsPerEm): Lettering {
+  // Zero, negative, NaN or infinite sizes give a path nothing can draw; a computed ratio gone wrong must not go blank unseen.
+  if (!Number.isFinite(size) || size <= 0) throw new RangeError(`letter(): size must be a finite number above 0, got ${size}`);
   const k = size / face.unitsPerEm;
   let pen = 0;
   let d = '';
