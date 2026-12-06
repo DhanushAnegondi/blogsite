@@ -264,6 +264,12 @@ describe('loader missing content root (#128)', () => {
     expect(getSeries(root)).toEqual([]);
   });
 
+  it('the repository content/ is a valid site (CI builds it by default)', () => {
+    const repoContent = path.resolve(__dirname, '../../content');
+    expect(() => getArticles(repoContent)).not.toThrow();
+    expect(() => getSeries(repoContent)).not.toThrow();
+  });
+
   it('a root with only writing/ still loads (one required folder is enough to be a site)', () => {
     const root = mkdtempSync(path.join(tmpdir(), 'blogsite-half-'));
     tmpRoots.push(root);
