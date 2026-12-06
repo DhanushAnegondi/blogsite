@@ -3,6 +3,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import matter from 'gray-matter';
+import yaml from 'js-yaml';
 import type { z } from 'zod';
 import { deriveFromBody, type Derived } from './headings';
 import { readMinutes } from './readtime';
@@ -26,6 +27,10 @@ export class ContentError extends Error {
   }
 }
 
+// gray-matter's own YAML engine resolves `2026-11-01` to a Date and rolls `2026-02-30` over to March 2. The core schema
+// has no timestamp type, so dates stay strings and the schema judges them as written.
+const matterOptions = { engines: { yaml: (text: string) => yaml.load(text, { schema: yaml.CORE_SCHEMA }) as object } };
+
 export const contentRoot = (): string => path.resolve(process.env.CONTENT_DIR ?? 'content');
 
 function displayPath(abs: string): string {
@@ -44,7 +49,7 @@ export function readCollection(dir: string, root: string = contentRoot()): Colle
       const file = displayPath(path.join(folder, name));
       let parsed: matter.GrayMatterFile<string>;
       try {
-        parsed = matter(readFileSync(path.join(folder, name), 'utf8'));
+        parsed = matter(readFileSync(path.join(folder, name), 'utf8'), matterOptions);
       } catch (e) {
         throw new ContentError(file, 'frontmatter', e instanceof Error ? e.message : String(e));
       }

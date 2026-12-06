@@ -122,6 +122,40 @@ describe('loader', () => {
   });
 });
 
+describe('loader dates', () => {
+  const setDate = (root: string, key: 'date' | 'humanized', value: string) =>
+    editFile(root, 'writing/first-post.mdx', (t) => t.replace(new RegExp(`^${key}: .*$`, 'm'), `${key}: ${value}`));
+
+  it('an impossible unquoted date fails instead of rolling over', () => {
+    const root = copyOfFixtures();
+    setDate(root, 'date', '2026-02-30');
+    const err = thrown(() => getArticles(root));
+    expect(err.field).toBe('date');
+    expect(err.file).toMatch(/first-post\.mdx$/);
+  });
+
+  it('an impossible quoted date and an impossible humanized date fail the same way', () => {
+    const root = copyOfFixtures();
+    setDate(root, 'date', '"2026-02-30"');
+    expect(thrown(() => getArticles(root)).field).toBe('date');
+    clearContentCache();
+    setDate(root, 'date', '2026-11-01');
+    setDate(root, 'humanized', '2026-04-31');
+    expect(thrown(() => getArticles(root)).field).toBe('humanized');
+  });
+
+  it('a valid date reads the same quoted or not, leap day included', () => {
+    const root = copyOfFixtures();
+    for (const [raw, iso] of [['2026-11-01', '2026-11-01'], ['"2026-11-01"', '2026-11-01'], ['2028-02-29', '2028-02-29']] as const) {
+      clearContentCache();
+      setDate(root, 'date', raw);
+      setDate(root, 'humanized', raw);
+      const first = getArticles(root).find((a) => a.slug === 'first-post')!;
+      expect([first.date, first.humanized]).toEqual([iso, iso]);
+    }
+  });
+});
+
 describe('loader cross-file rules', () => {
   it('a bad field value names the nested field', () => {
     const root = copyOfFixtures();

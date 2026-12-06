@@ -3,8 +3,9 @@ import { z } from 'zod';
 // The 10 die-cut stickers (assets/stickers/<id>.png). E05 owns the art; the ids are the contract.
 export const STICKER_IDS = ['bloom', 'click-go', 'gogo', 'hello', 'move-it', 'nice', 'sweet', 'wow', 'yay', 'zoom'] as const;
 
-// gray-matter turns an unquoted `2026-11-01` into a Date at UTC midnight; the schema wants the plain string.
-const isoDate = z.preprocess((v) => (v instanceof Date ? v.toISOString().slice(0, 10) : v), z.iso.date());
+// Frontmatter is parsed with YAML's core schema (see readCollection), so an unquoted `2026-11-01` stays a string and
+// `2026-02-30` reaches this check as written instead of rolling over to 2026-03-02.
+const isoDate = z.iso.date();
 
 const source = z
   .object({

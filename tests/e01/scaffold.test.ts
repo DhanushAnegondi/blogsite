@@ -23,6 +23,7 @@ const dependencies: Record<string, string> = {
   'github-slugger': '2.0.0',
   shiki: '4.6.0',
   'gray-matter': '4.0.3',
+  'js-yaml': '4.3.2', // the loader's YAML core schema (#127)
   zod: '4.6.7',
   clsx: '2.1.1',
   'tailwind-merge': '3.7.3',
@@ -35,6 +36,7 @@ const devDependencies: Record<string, string> = {
   tailwindcss: '4.3.5',
   '@tailwindcss/postcss': '4.3.5',
   '@types/mdx': '2.0.14',
+  '@types/js-yaml': '4.0.9',
   sharp: '0.35.6',
   'opentype.js': '2.0.0',
   'fast-xml-parser': '5.12.1',
