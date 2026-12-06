@@ -128,10 +128,16 @@ export function emsTable(svg: string, charset = CHARSET): GlyphTable {
   return { face: 'EMS Casual Hand', style: 'stroke', source: 'gitlab.com/oskay/svg-fonts fonts/EMS/EMSCasualHand.svg', unitsPerEm, ascent, descent: Math.abs(descent), glyphs };
 }
 
-/** Licence text kept beside each table. The EMS file is OFL's blank template, so the real notice goes on top. */
-const emsNotice = (svg: string, ofl: string) => {
+/** The upstream notice, as in google/fonts ofl/coveredbyyourgrace/OFL.txt (no Reserved Font Name). EMS Casual Hand is a derivative of it. */
+const EMS_COPYRIGHT = 'Copyright (c) 2010, Kimberly Geswein (kimberlygeswein.com)';
+
+/** Licence text kept beside each table. The EMS file is OFL's blank template: the real copyright line replaces its placeholders, then the credits go on top. */
+export const emsNotice = (svg: string, ofl: string) => {
   const meta = /<metadata>([\s\S]*?)<\/metadata>/.exec(svg)?.[1].trim().replace(/[ \t]+/g, ' ');
-  return `EMS Casual Hand, SVG font conversion of Covered By Your Grace, licensed under the SIL Open Font License 1.1.\n\n${meta}\n\n${'-'.repeat(59)}\n${ofl}`;
+  const template = /^Copyright \(c\) <dates>[\s\S]*?(?=\n\nThis Font Software is licensed)/m;
+  const text = ofl.replace(/\r\n/g, '\n');
+  if (!template.test(text)) throw new Error('OFL-ems.txt: the template copyright block (Copyright (c) <dates>, ...) was not found, so no real notice can replace it');
+  return `EMS Casual Hand, SVG font conversion of Covered By Your Grace, licensed under the SIL Open Font License 1.1.\n\n${meta}\n\n${'-'.repeat(59)}\n${text.replace(template, EMS_COPYRIGHT)}`;
 };
 
 export async function runGlyphs({ fontsDir, outDir }: { fontsDir: string; outDir: string }): Promise<string[]> {
