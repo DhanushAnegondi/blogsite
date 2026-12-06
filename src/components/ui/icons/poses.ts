@@ -1,7 +1,7 @@
 // Pose table for the animated icons (E01-REQ-16, INV-3, AD-7). Data only: no DOM, so Vitest can check it.
 // Rebuilt from the behaviour measured in docs/components/animated-icons.md (skiper42, paid, never sourced):
 // small stroke transforms (translate 2px, rotate, scale 0.9, opacity fade) on the SVG parts, nothing but transform
-// and opacity. The demo toggles on click only; ours also nudges on hover/focus (decision on bug #106).
+// and opacity. The demo toggles on click only; ours also nudges on hover/focus (decision on bug 106).
 import { DUR } from '../../../motion/tokens';
 
 export type Pose = { transform?: string; opacity?: number };
