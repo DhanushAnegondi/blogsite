@@ -63,20 +63,23 @@ const withAlpha = (rgba: Uint8Array, alpha: Uint8Array) => {
   return out;
 };
 
-/** Clean every PNG in srcDir and write its sizes into outDir. Returns the file names written. */
+/** Clean every PNG in srcDir and write its sizes into outDir. Returns the file names written. Every PNG is checked before
+ *  anything is written, so a bad file leaves outDir untouched. */
 export async function runStickers({ srcDir, outDir }: { srcDir: string; outDir: string }): Promise<string[]> {
   const pngs = readdirSync(srcDir).filter((f) => /\.png$/i.test(f)).sort();
   if (!pngs.length) throw new Error(`no sticker PNGs in ${srcDir}`);
-  mkdirSync(outDir, { recursive: true });
-  const written: string[] = [];
   for (const png of pngs) {
-    const id = basename(png, extname(png));
     // Check the file as stored: ensureAlpha() would turn an RGB file into an opaque one, and resize(px, px) would crop a
     // non-square one, both without a word.
     const meta = await sharp(join(srcDir, png)).metadata();
     if (meta.channels !== 4 || !meta.hasAlpha || meta.width !== meta.height) {
       throw new Error(`${png}: expected a square RGBA image, got ${meta.width}x${meta.height} with ${meta.channels} channels`);
     }
+  }
+  mkdirSync(outDir, { recursive: true });
+  const written: string[] = [];
+  for (const png of pngs) {
+    const id = basename(png, extname(png));
     const { data, info } = await sharp(join(srcDir, png)).raw().toBuffer({ resolveWithObject: true });
     const alpha = cleanAlpha(data.filter((_, i) => i % 4 === 3), info.width, info.height);
     const clean = withAlpha(data, alpha);
