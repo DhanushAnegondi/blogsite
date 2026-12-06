@@ -150,6 +150,8 @@ check "phone: rail is gone, top bar is 56px with Search" "got $got" eq "$got" "n
 check "phone: no horizontal scroll" "" eq "$(ev "$SCROLLFIT")" true
 got="$(ev "const r=document.querySelector('[data-top-bar] [data-search]').getBoundingClientRect();const w=document.querySelector('[data-top-bar] [data-wordmark]').getBoundingClientRect();return (r.height>=44&&r.width>=44)+'|'+(w.height>=44)+'|'+(w.right<=r.left)")"
 check "phone: top bar controls are >=44px, Search is right of the wordmark" "got $got" eq "$got" "true|true|true"
+got="$(ev "const b=document.querySelector('[data-top-bar] [data-search]'),k=b.querySelector('[data-key-hint]');return (k?getComputedStyle(k).display:'none')+'|'+b.getAttribute('aria-label')+'|'+(b.getBoundingClientRect().height>=44)")"
+check "#150 phone: the key hint is hidden, Search keeps its name and 44px" "got $got" eq "$got" "none|Search|true"
 ab press Tab >/dev/null 2>&1
 check "phone: first Tab is the skip link" "" eq "$(ev "return document.activeElement.textContent")" "Skip to content"
 ab screenshot "$SHOTS_DIR/shell-375.png" >/dev/null 2>&1
