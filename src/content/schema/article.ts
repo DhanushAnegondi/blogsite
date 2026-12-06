@@ -3,8 +3,9 @@ import { z } from 'zod';
 // The 10 die-cut stickers (assets/stickers/<id>.png). E05 owns the art; the ids are the contract.
 export const STICKER_IDS = ['bloom', 'click-go', 'gogo', 'hello', 'move-it', 'nice', 'sweet', 'wow', 'yay', 'zoom'] as const;
 
-// gray-matter turns an unquoted `2026-11-01` into a Date at UTC midnight; the schema wants the plain string.
-const isoDate = z.preprocess((v) => (v instanceof Date ? v.toISOString().slice(0, 10) : v), z.iso.date());
+// Frontmatter is parsed with YAML's core schema (see readCollection), so an unquoted `2026-11-01` stays a string and
+// `2026-02-30` reaches this check as written instead of rolling over to 2026-03-02.
+const isoDate = z.iso.date();
 
 const source = z
   .object({
@@ -44,7 +45,15 @@ export const articleSchema = z
     cover: z.string().min(1), // `sticker` builds the fallback cover; anything else is a cover manifest id (E05)
     sources: z.array(source),
     facts: z.array(fact),
-    headline_fact: z.object({ id: z.string().min(1), unit: z.string().min(1) }).strict().optional(),
+    // `value` is the number the index row shows next to `unit`; it must appear in the named fact's text (checked below).
+    headline_fact: z
+      .object({
+        id: z.string().min(1),
+        value: z.preprocess((v) => (typeof v === 'number' ? String(v) : v), z.string().min(1)),
+        unit: z.string().min(1),
+      })
+      .strict()
+      .optional(),
   })
   .strict() // frontmatter carries no `slug`: the file name is the slug (AD-2)
   .superRefine((a, ctx) => {
@@ -54,8 +63,14 @@ export const articleSchema = z
         ctx.addIssue({ code: 'custom', path: ['facts', i, 'source'], message: `names no entry of sources: "${f.source}" (INV-17)` });
       }
     });
-    if (a.headline_fact && !a.facts.some((f) => f.id === a.headline_fact!.id)) {
-      ctx.addIssue({ code: 'custom', path: ['headline_fact', 'id'], message: `names no entry of facts: "${a.headline_fact.id}" (INV-17)` });
+    const headline = a.headline_fact;
+    if (headline) {
+      const named = a.facts.find((f) => f.id === headline.id);
+      if (!named) {
+        ctx.addIssue({ code: 'custom', path: ['headline_fact', 'id'], message: `names no entry of facts: "${headline.id}" (INV-17)` });
+      } else if (!named.text.includes(headline.value)) {
+        ctx.addIssue({ code: 'custom', path: ['headline_fact', 'value'], message: `"${headline.value}" does not appear in the text of fact "${named.id}" (INV-17)` });
+      }
     }
   });
 

@@ -48,7 +48,7 @@ describe('loader', () => {
       humanized: '2026-11-02',
       sticker: 'hello',
       cover: 'sticker',
-      headline_fact: { id: 'rows', unit: 'rows/s' },
+      headline_fact: { id: 'rows', value: '4,200', unit: 'rows/s' },
     });
     expect(first.sources).toHaveLength(2);
     expect(first.sources[0]).toMatchObject({ id: 'main', visibility: 'public', ref: expect.any(String) });
@@ -122,6 +122,40 @@ describe('loader', () => {
   });
 });
 
+describe('loader dates', () => {
+  const setDate = (root: string, key: 'date' | 'humanized', value: string) =>
+    editFile(root, 'writing/first-post.mdx', (t) => t.replace(new RegExp(`^${key}: .*$`, 'm'), `${key}: ${value}`));
+
+  it('an impossible unquoted date fails instead of rolling over', () => {
+    const root = copyOfFixtures();
+    setDate(root, 'date', '2026-02-30');
+    const err = thrown(() => getArticles(root));
+    expect(err.field).toBe('date');
+    expect(err.file).toMatch(/first-post\.mdx$/);
+  });
+
+  it('an impossible quoted date and an impossible humanized date fail the same way', () => {
+    const root = copyOfFixtures();
+    setDate(root, 'date', '"2026-02-30"');
+    expect(thrown(() => getArticles(root)).field).toBe('date');
+    clearContentCache();
+    setDate(root, 'date', '2026-11-01');
+    setDate(root, 'humanized', '2026-04-31');
+    expect(thrown(() => getArticles(root)).field).toBe('humanized');
+  });
+
+  it('a valid date reads the same quoted or not, leap day included', () => {
+    const root = copyOfFixtures();
+    for (const [raw, iso] of [['2026-11-01', '2026-11-01'], ['"2026-11-01"', '2026-11-01'], ['2028-02-29', '2028-02-29']] as const) {
+      clearContentCache();
+      setDate(root, 'date', raw);
+      setDate(root, 'humanized', raw);
+      const first = getArticles(root).find((a) => a.slug === 'first-post')!;
+      expect([first.date, first.humanized]).toEqual([iso, iso]);
+    }
+  });
+});
+
 describe('loader cross-file rules', () => {
   it('a bad field value names the nested field', () => {
     const root = copyOfFixtures();
@@ -132,8 +166,25 @@ describe('loader cross-file rules', () => {
 
   it('headline_fact must name a fact', () => {
     const root = copyOfFixtures();
-    editFile(root, 'writing/first-post.mdx', (t) => t.replace('  id: rows\n  unit', '  id: nothing\n  unit'));
+    editFile(root, 'writing/first-post.mdx', (t) => t.replace(/^( {2}id: )rows$(?=\r?\n {2}value)/m, '$1nothing'));
     expect(thrown(() => getArticles(root)).field).toBe('headline_fact.id');
+  });
+
+  it('headline_fact value must appear in the text of the fact it names', () => {
+    const root = copyOfFixtures();
+    editFile(root, 'writing/first-post.mdx', (t) => t.replace(/^ {2}value: .*$/m, '  value: "9,999"'));
+    const err = thrown(() => getArticles(root));
+    expect(err.field).toBe('headline_fact.value');
+    expect(err.file).toMatch(/first-post\.mdx$/);
+    clearContentCache();
+    editFile(root, 'writing/first-post.mdx', (t) => t.replace(/^ {2}value: .*$/m, '  value: "4,200"'));
+    expect(getArticles(root).find((a) => a.slug === 'first-post')!.headline_fact).toEqual({ id: 'rows', value: '4,200', unit: 'rows/s' });
+  });
+
+  it('headline_fact needs a value', () => {
+    const root = copyOfFixtures();
+    editFile(root, 'writing/first-post.mdx', (t) => t.replace(/^ {2}value: .*\r?\n/m, ''));
+    expect(thrown(() => getArticles(root)).field).toBe('headline_fact.value');
   });
 
   it('two Articles of one series cannot share a sticker', () => {
