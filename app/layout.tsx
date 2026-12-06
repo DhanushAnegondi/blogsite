@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Inter, JetBrains_Mono, Pirata_One } from 'next/font/google';
 import type { ReactNode } from 'react';
 import { getSeries } from '../src/content';
+import RouteLoader from '../src/components/art/route-loader';
 import { buildNavItems } from '../src/components/shell/nav-items';
 import Shell from '../src/components/shell/shell';
 import { THEME_SCRIPT } from '../src/components/shell/theme-script';
@@ -33,6 +34,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body>
         <Shell nav={buildNavItems(getSeries(), suggestionsEnabled())}>{children}</Shell>
         <SmoothScroll />
+        <RouteLoader />
       </body>
     </html>
   );
