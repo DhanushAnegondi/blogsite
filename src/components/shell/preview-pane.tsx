@@ -38,18 +38,18 @@ export default function PreviewPane({ row, lit }: { row: IndexRowData; lit: bool
           </span>
         ) : null}
       </div>
-      {/* Keyed: a new Article is a new subtree, not an edit, so the meta line (series and date change width) reports no layout shift. */}
-      <div key={row.slug}>
-        <p data-preview-meta className="mt-5 text-meta text-gray-11">
-          <Link href={`/series/${row.seriesSlug}`} className="rounded-sm underline-offset-2 hover:underline">
-            {row.series}
-          </Link>
+      <p data-preview-meta className="mt-5 text-meta text-gray-11">
+        <Link href={`/series/${row.seriesSlug}`} className="rounded-sm underline-offset-2 hover:underline">
+          {row.series}
+        </Link>
+        {/* Keyed: the series link keeps keyboard focus across Articles, while the part after it (its start moves when the series name changes width) is a new node, so it reports no layout shift. */}
+        <span key={row.slug}>
           {' · '}
           <time dateTime={row.date}>{row.dateLabel}</time>
-        </p>
-        <h2 className="mt-1.5 line-clamp-2 min-h-[2lh] text-title font-semibold">{row.title}</h2>
-        <p className="mt-2 text-ui text-gray-11">{row.summary}</p>
-      </div>
+        </span>
+      </p>
+      <h2 className="mt-1.5 line-clamp-2 min-h-[2lh] text-title font-semibold">{row.title}</h2>
+      <p className="mt-2 text-ui text-gray-11">{row.summary}</p>
     </aside>
   );
 }

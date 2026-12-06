@@ -101,6 +101,8 @@ got="$(ev "const m = document.querySelector('[data-preview-meta]').getBoundingCl
 check "Proximity: meta is <= 8px from the title" "got $got" le "$got" 8
 got="$(ev "const l = window.__lag; return l.length ? l[0] : 99999")"
 check "Doherty: plate moved < 400ms after hover" "got ${got}ms" le "$got" 400
+got="$(ev "return window.__cls")"
+check "AC-5 CLS contribution is 0 after hover" "got $got" eq "$got" 0
 ab screenshot "$SHOTS_DIR/plate-1440-hover.png" >/dev/null 2>&1
 
 # AC-1 / INV-5: keyboard focus moves the same node, and the preview follows. Tab skip link, Tab row 1, Down twice.
@@ -141,7 +143,7 @@ ab press Tab >/dev/null 2>&1
 got="$(ev "return ${PLATE}.hasAttribute('data-shown') + '|' + document.querySelector('[data-preview] h2').textContent")"
 check "focus leaves the list: plate hides, preview keeps the last Article" "got $got" eq "$got" "false|Idempotent loads"
 
-# AC-5: the CLS of everything above (hover, focus, pane swaps) is 0.
+# AC-5: the CLS of this keyboard and pointer pass (focus, pane swaps) is 0; the hover pass is checked above.
 got="$(ev "return window.__cls")"
 check "AC-5 CLS contribution is 0" "got $got" eq "$got" 0
 

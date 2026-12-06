@@ -75,9 +75,11 @@ export default function IndexList({ rows }: { rows: IndexRowData[] }) {
   };
   const focusIn = (e: FocusEvent) => {
     const row = rowAt(e.target);
-    if (!row || !row.matches(':focus-visible')) return;
-    input.current.focus = row;
-    input.current.last = 'focus';
+    if (!row) return;
+    // Only keyboard-style focus counts; a click-focused row must not leave an older focused row behind.
+    const visible = row.matches(':focus-visible');
+    input.current.focus = visible ? row : null;
+    if (visible) input.current.last = 'focus';
     sync();
   };
   const focusOut = (e: FocusEvent) => {
