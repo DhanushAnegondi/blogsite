@@ -1,0 +1,176 @@
+#!/usr/bin/env bash
+# E02 article route (#47): AC-3 unknown slug is a 404, AC-4 column and type at 1440, AC-5 fixed-size cover and CLS 0,
+# AC-6 source list links, plus the story's UX laws (text LCP, no animation on prose while scrolling) and INV-9.
+# Needs a PRODUCTION server on the fixtures (AC-3 says `next start`):
+#   CONTENT_DIR=tests/fixtures/content npm run build && CONTENT_DIR=tests/fixtures/content npx next start -p 3104
+# Env: BASE_URL (default http://localhost:3104), SHOTS_DIR (default results/e02/shots).
+# No -e: every check prints PASS/FAIL; exit 1 when one fails. Every wait is on a condition, never a fixed delay.
+set -uo pipefail
+
+BASE_URL="${BASE_URL:-http://localhost:3104}"
+SHOTS_DIR="${SHOTS_DIR:-results/e02/shots}"
+SESSION="$(agent-browser session id --scope worktree --prefix e02-article)"
+ARTICLE=/writing/uj1-fixture
+failed=0
+mkdir -p "$SHOTS_DIR"
+
+check() { # check <name> <detail on failure> <test command...>
+  local name="$1" detail="$2"
+  shift 2
+  if "$@"; then echo "PASS $name"; else echo "FAIL $name${detail:+: $detail}"; failed=1; fi
+}
+ab() { agent-browser --session "$SESSION" "$@"; }
+ev() { { printf '(async () => {\n'; if [ $# -gt 0 ]; then printf '%s' "$*"; else cat; fi; printf '\n})()'; } | ab eval --stdin 2>/dev/null | tr -d '"' | tr -d '\r'; }
+eq() { [ "$1" = "$2" ]; }
+ge() { awk -v a="$1" -v b="$2" 'BEGIN{exit !(a>=b)}'; }
+near() { awk -v a="$1" -v b="$2" -v t="$3" 'BEGIN{d=a-b;if(d<0)d=-d;exit !(d<=t)}'; } # near <got> <want> <tolerance>
+status() { curl -s -o /dev/null -w '%{http_code}' "$BASE_URL$1"; }
+trap 'ab close >/dev/null 2>&1 || true' EXIT
+
+fresh() { # fresh <path> <width> <height> [reduced]: a new page load at that size, waiting for the article (or load)
+  ab open about:blank >/dev/null 2>&1
+  ab set viewport "$2" "$3" >/dev/null 2>&1
+  if [ "${4:-}" = reduced ]; then ab set media light reduced-motion >/dev/null 2>&1; else ab set media light >/dev/null 2>&1; fi
+  ab console --clear >/dev/null 2>&1
+  ab errors --clear >/dev/null 2>&1
+  ab open "$BASE_URL$1" >/dev/null 2>&1 || ab open "$BASE_URL$1" >/dev/null 2>&1
+  ab wait --load load >/dev/null 2>&1
+}
+console_errors() {
+  local c e
+  c="$(ab console 2>/dev/null | grep -c '^\[error\]')"
+  e="$(ab errors --json 2>/dev/null | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{process.stdout.write(String(JSON.parse(s).data.errors.length))}catch(e){process.stdout.write('0')}})")"
+  echo $((c + e))
+}
+
+# --- preflight: a production build on the fixtures ------------------------------------------------------------------
+headers="$(curl -s -D - -o /dev/null "$BASE_URL$ARTICLE" 2>/dev/null | tr -d '\r')"
+if ! printf '%s' "$headers" | grep -qi '^HTTP/.* 200'; then echo "FAIL preflight: $BASE_URL$ARTICLE is not 200. Build and start on CONTENT_DIR=tests/fixtures/content (header of this file)."; exit 1; fi
+if ! printf '%s' "$headers" | grep -qi '^cache-control:.*s-maxage'; then echo "FAIL preflight: not a production build (dev server). Run next build, then next start."; exit 1; fi
+echo "PASS preflight: production build on $BASE_URL"
+
+# --- AC-1 / AC-3: every published fixture is a static page; anything else is a 404 ---------------------------------------
+for slug in uj1-fixture third-post second-post first-post; do
+  check "AC-1 /writing/$slug answers 200" "got $(status "/writing/$slug")" eq "$(status "/writing/$slug")" 200
+done
+for slug in nope wip-draft not-humanized; do
+  check "AC-3 /writing/$slug answers 404 (unknown, draft, not humanized)" "got $(status "/writing/$slug")" eq "$(status "/writing/$slug")" 404
+done
+fresh /writing/nope 1280 800
+check "AC-3 /writing/nope renders the 404 page, not an article" "" eq "$(ev "return document.querySelectorAll('[data-article-body]').length+'|'+/404/.test(document.body.innerText)")" "0|true"
+
+# --- AC-4: column and type at 1440 ------------------------------------------------------------------------------------
+fresh "$ARTICLE" 1440 900
+ab wait "[data-article-body] p" >/dev/null 2>&1
+read -r -d '' TYPE <<'JS'
+const body = document.querySelector('[data-article-body]');
+const col = body.closest('article').getBoundingClientRect().width;
+const ps = [...body.querySelectorAll(':scope > p')];
+const cs = getComputedStyle(ps[0]);
+const fl = getComputedStyle(ps[0], '::first-letter');
+const gaps = ps.slice(1).map((p, i) => p.previousElementSibling === ps[i] ? Math.round(p.getBoundingClientRect().top - ps[i].getBoundingClientRect().bottom) : null).filter((g) => g !== null);
+const above = (sel) => [...body.querySelectorAll(sel)].map((h) => Math.round(h.getBoundingClientRect().top - h.previousElementSibling.getBoundingClientRect().bottom));
+return [
+  'col=' + Math.round(col), 'size=' + cs.fontSize, 'lh=' + cs.lineHeight, 'font=' + (/Inter/i.test(cs.fontFamily) ? 'inter' : cs.fontFamily),
+  'capFont=' + (/Pirata/i.test(fl.fontFamily) ? 'pirata' : fl.fontFamily), 'capSize=' + fl.fontSize, 'capFloat=' + fl.float,
+  'gaps=' + [...new Set(gaps)].join(','), 'h2=' + [...new Set(above(':scope > h2'))].join(','), 'h3=' + [...new Set(above(':scope > h3'))].join(','),
+  'h2w=' + getComputedStyle(body.querySelector('h2')).fontWeight, 'pirataElsewhere=' + [...document.querySelectorAll('main *')].filter((e) => /Pirata/i.test(getComputedStyle(e).fontFamily)).length,
+].join(';');
+JS
+got="$(printf '%s' "$TYPE" | ev)"
+echo "info  1440 type: $got"
+kv() { printf '%s' "$got" | tr ';' '\n' | awk -F= -v k="$1" '$1==k{print $2}'; }
+check "AC-4 column is 620px wide" "col $(kv col)" eq "$(kv col)" 620
+check "AC-4 body is Inter 17/28" "$(kv font) $(kv size)/$(kv lh)" eq "$(kv font) $(kv size)/$(kv lh)" "inter 17px/28px"
+check "AC-4 ::first-letter is a Pirata One 78px drop cap, floated" "$(kv capFont) $(kv capSize) $(kv capFloat)" eq "$(kv capFont) $(kv capSize) $(kv capFloat)" "pirata 78px left"
+check "AC-4 20px between paragraphs" "gaps $(kv gaps)" eq "$(kv gaps)" 20
+check "AC-4 48px above every h2" "got $(kv h2)" eq "$(kv h2)" 48
+check "DESIGN.md 32px above every h3" "got $(kv h3)" eq "$(kv h3)" 32
+check "design.md h2 weight 500" "got $(kv h2w)" eq "$(kv h2w)" 500
+check "INV-13 Pirata One on no element in main (the drop cap is a pseudo-element)" "got $(kv pirataElsewhere)" eq "$(kv pirataElsewhere)" 0
+
+# --- AC-6: source list ------------------------------------------------------------------------------------------------
+read -r -d '' SOURCES <<'JS'
+const items = [...document.querySelectorAll('section[aria-label="Sources"] li')];
+const priv = items.find((li) => li.textContent.includes('streaming-platform'));
+const pub = items.find((li) => li.textContent.includes('pipeline-patterns'));
+const a = pub && pub.querySelector('a');
+const r = a ? a.getBoundingClientRect() : { width: 0, height: 0 };
+return [
+  'n=' + items.length, 'privLinks=' + (priv ? priv.querySelectorAll('a,[href]').length : -1), 'privText=' + (priv ? /private repo/.test(priv.textContent) : false),
+  'pubHref=' + (a ? a.getAttribute('href') : 'none'), 'pubBox=' + Math.round(r.width) + 'x' + Math.round(r.height),
+  'last=' + (document.querySelector('section[aria-label="Sources"]').compareDocumentPosition(document.querySelector('[data-article-body]')) & Node.DOCUMENT_POSITION_PRECEDING ? 'after-body' : 'before-body'),
+].join(';');
+JS
+got="$(printf '%s' "$SOURCES" | ev)"
+echo "info  sources: $got"
+check "AC-6 two sources, as in the frontmatter" "n $(kv n)" eq "$(kv n)" 2
+check "AC-6 private repo named with no link (INV-18)" "links $(kv privLinks), text $(kv privText)" eq "$(kv privLinks)|$(kv privText)" "0|true"
+check "AC-6 public source links its frontmatter url" "href $(kv pubHref)" eq "$(kv pubHref)" "https://github.com/dhanush/pipeline-patterns/blob/0a1b2c3/streaming/bars.py"
+check "AC-6 source list sits after the body" "" eq "$(kv last)" after-body
+h="$(kv pubBox)"; h="${h#*x}"
+check "INV-6 source link is at least 44px tall" "box $(kv pubBox)" ge "$h" 44
+
+# --- AC-5 + UX laws: cover box, CLS, LCP, no animation on prose while scrolling, per tier ----------------------------------
+read -r -d '' VITALS <<'JS'
+const grab = (type) => new Promise((res) => { const out = []; try { const o = new PerformanceObserver((l) => out.push(...l.getEntries())); o.observe({ type, buffered: true }); setTimeout(() => { out.push(...o.takeRecords()); o.disconnect(); res(out); }, 150); } catch (e) { res([]); } });
+await document.fonts.ready;
+// LCP first: a programmatic scroll does not end LCP observation, so paragraphs painted later would count.
+const lcps = await grab('largest-contentful-paint');
+const cover = [...document.querySelectorAll('[aria-label^="Cover for"]')].find((c) => c.getBoundingClientRect().width > 0);
+const cr = cover.getBoundingClientRect();
+const img = cover.querySelector('img');
+const h1 = document.querySelector('h1');
+// Watch the prose while the page scrolls top to bottom: no WAAPI animation and no inline style change inside the body.
+const body = document.querySelector('[data-article-body]');
+let styleMutations = 0;
+const mo = new MutationObserver((ms) => { styleMutations += ms.length; });
+mo.observe(body, { attributes: true, attributeFilter: ['style', 'class'], subtree: true });
+let bodyAnims = 0;
+const step = Math.max(200, innerHeight / 2);
+for (let y = 0; y <= document.documentElement.scrollHeight; y += step) {
+  window.scrollTo(0, y);
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  bodyAnims += document.getAnimations().filter((a) => a.effect && a.effect.target && body.contains(a.effect.target)).length;
+}
+mo.disconnect();
+const shifts = (await grab('layout-shift')).filter((s) => !s.hadRecentInput);
+const lcp = lcps[lcps.length - 1];
+const el = lcp && lcp.element;
+const what = !el ? 'none' : el === h1 ? 'h1' : el.closest('[aria-label^="Cover for"]') ? 'cover' : el.tagName.toLowerCase() + (body.contains(el) ? '-in-body' : '');
+return [
+  'cover=' + Math.round(cr.width) + 'x' + Math.round(cr.height), 'img=' + img.getAttribute('width') + 'x' + img.getAttribute('height'), 'lazy=' + img.loading,
+  'cls=' + shifts.reduce((t, s) => t + s.value, 0).toFixed(4), 'lcp=' + what, 'lcpMs=' + (lcp ? Math.round(lcp.startTime) : -1),
+  'lcpArea=' + (lcp ? lcp.size : 0), 'h1Area=' + Math.round(h1.getBoundingClientRect().width * h1.getBoundingClientRect().height), 'coverArea=' + Math.round(cr.width * cr.height),
+  'anims=' + bodyAnims, 'styleMutations=' + styleMutations, 'wide=' + (document.documentElement.scrollWidth > innerWidth),
+].join(';');
+JS
+for tier in "1440 900 180x225" "1280 800 180x225" "768 1024 180x225" "375 812 96x120" "320 640 96x120"; do
+  set -- $tier
+  w="$1" hgt="$2" box="$3"
+  fresh "$ARTICLE" "$w" "$hgt"
+  ab wait "[data-article-body] p" >/dev/null 2>&1
+  got="$(printf '%s' "$VITALS" | ev)"
+  echo "info  ${w}x${hgt}: $got"
+  check "AC-5 ${w}px cover box is fixed at $box (img $(kv img))" "got $(kv cover)" eq "$(kv cover)" "$box"
+  check "AC-5 ${w}px CLS is 0 through a full scroll" "got $(kv cls)" eq "$(kv cls)" 0.0000
+  check "OKR-1 ${w}px LCP is text, never the cover" "got $(kv lcp) at $(kv lcpMs)ms" eq "$([ "$(kv lcp)" = cover ] || [ "$(kv lcp)" = none ] && echo bad || echo ok)" ok
+  check "Cognitive load ${w}px: zero animation frames on the prose while scrolling" "anims $(kv anims), style changes $(kv styleMutations)" eq "$(kv anims)|$(kv styleMutations)" "0|0"
+  check "INV-9 ${w}px no horizontal scroll" "" eq "$(kv wide)" false
+  errs="$(console_errors)"
+  check "design.md ${w}px zero console errors" "got $errs" eq "$errs" 0
+  [ "$(kv lcp)" = h1 ] || echo "info  ${w}px LCP element is $(kv lcp) (area $(kv lcpArea)), not the h1 (area $(kv h1Area)); see the end comment of #47"
+done
+
+# --- evidence ---------------------------------------------------------------------------------------------------------
+fresh "$ARTICLE" 1280 800
+ab wait "[data-article-body] p" >/dev/null 2>&1
+ab screenshot "$SHOTS_DIR/article-1280.png" >/dev/null 2>&1
+fresh "$ARTICLE" 375 812
+ab wait "[data-article-body] p" >/dev/null 2>&1
+ab screenshot "$SHOTS_DIR/article-375.png" >/dev/null 2>&1
+echo "info  shots: $SHOTS_DIR/article-1280.png $SHOTS_DIR/article-375.png"
+
+echo "---"
+if [ "$failed" = 0 ]; then echo "E02 article: all checks PASS"; else echo "E02 article: FAIL"; fi
+exit "$failed"
