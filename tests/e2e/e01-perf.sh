@@ -112,7 +112,7 @@ if want jsweight; then
   for route in $ROUTES; do
     html="$(curl -s --compressed "$BASE_URL$route")"
     # <script noModule> is the legacy-browser polyfill: no browser that can run the site's ES modules fetches it, so it is skipped (lead decision, #160)
-    srcs="$(printf '%s' "$html" | grep -o '<script[^>]*src="[^"]*"' | grep -iv 'nomodule' | sed 's/.*src="//; s/"$//' | sort -u)"
+    srcs="$(printf '%s' "$html" | grep -o '<script[^>]*src="[^"]*"[^>]*>' | grep -iv 'nomodule' | sed 's/.*src="//; s/".*//' | sort -u)"
     total=0 n=0
     for s in $srcs; do
       b="$(curl -s -o /dev/null -H 'Accept-Encoding: gzip' -w '%{size_download}' "$BASE_URL$s")"
