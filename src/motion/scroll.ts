@@ -8,6 +8,11 @@
 //   Mark the overlay's own scroll box `data-lenis-prevent`.
 // - onScrollStart(cb): the only way a component hears that the page started to scroll (ScrollTrigger's `scrollStart`
 //   event; works under Lenis and native scroll). No component adds its own `scroll` listener.
+// - guardScroll(cb): the same event for the span before the runtime has loaded (or when it never loads, INV-11).
+//   Pair it with onScrollStart: arm it when a tooltip opens or a press starts, dispose it when that ends. Inside the
+//   span it holds one passive `scroll` listener that removes itself at the first event; once the runtime is up it adds
+//   nothing. This is the one exception to "no window scroll listener" (#115 AC-3): that ban is on a listener the
+//   provider keeps for good, and this one only exists while a control is open.
 // - whenScrollMotion(setup): every ScrollTrigger animation. Waits for the runtime, then runs
 //   `setup({ gsap, ScrollTrigger, reduced })` inside `gsap.matchMedia()`, once per motion-preference branch. With
 //   `reduced: true` setup must `gsap.set` the end state, no tween. Return a cleanup if needed; the returned disposer
@@ -25,6 +30,7 @@ export type ScrollMotionSetup = (runtime: ScrollRuntime & { reduced: boolean }) 
 
 let lenis: Lenis | null = null;
 let locks = 0;
+let runtimeUp = false;
 let publishRuntime: (runtime: ScrollRuntime) => void = () => {};
 const runtimeReady = new Promise<ScrollRuntime>((resolve) => {
   publishRuntime = resolve;
@@ -32,6 +38,7 @@ const runtimeReady = new Promise<ScrollRuntime>((resolve) => {
 
 /** Called once by the provider when gsap and ScrollTrigger are loaded and registered. */
 export function setScrollRuntime(runtime: ScrollRuntime): void {
+  runtimeUp = true;
   publishRuntime(runtime);
 }
 
@@ -85,7 +92,23 @@ export function scrollToId(id: string, { immediate = false }: { immediate?: bool
   return true;
 }
 
-/** Calls `cb` when the page starts to scroll (wheel, keys, touch, a jump). Returns the disposer. */
+/**
+ * Calls `cb` on the first scroll while armed, until the runtime is up (onScrollStart takes over then). Arm it only for
+ * as long as the thing that needs it is open; the returned disposer removes the listener, and it removes itself on the
+ * first event. A no-op once the runtime is loaded.
+ */
+export function guardScroll(cb: () => void): () => void {
+  if (runtimeUp) return () => {};
+  const off = () => window.removeEventListener('scroll', onScroll);
+  const onScroll = () => {
+    off();
+    cb();
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  return off;
+}
+
+/** Calls `cb` when the page starts to scroll (wheel, keys, touch, a jump). Returns the disposer. Needs the runtime. */
 export function onScrollStart(cb: () => void): () => void {
   let disposed = false;
   let off = () => {};

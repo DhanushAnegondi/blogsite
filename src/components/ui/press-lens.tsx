@@ -10,7 +10,7 @@ import { animate, type AnimationPlaybackControls } from 'motion/react';
 import { useEffect, useRef } from 'react';
 import { EASE } from '../../motion/tokens';
 import { prefersReducedMotion } from '../../motion/reduced';
-import { onScrollStart } from '../../motion/scroll';
+import { guardScroll, onScrollStart } from '../../motion/scroll';
 import { PRESS, pressAllowed, step, type PressEffect, type PressEvent, type PressPhase } from './press-lens-logic';
 
 const FILTER_ID = 'press-lens-filter';
@@ -98,6 +98,7 @@ export function PressLens() {
       }
     };
 
+    let disarmGuard = () => {};
     const onDown = (e: PointerEvent) => {
       const from = e.target instanceof Element ? e.target : null;
       const el = from?.closest<HTMLElement>('[data-press]');
@@ -107,8 +108,13 @@ export function PressLens() {
       target = el;
       lens.style.transform = `translate3d(${e.clientX - PRESS.lens / 2}px, ${e.clientY - PRESS.lens / 2}px, 0)`;
       run('down');
+      disarmGuard();
+      disarmGuard = guardScroll(onUp); // before the motion runtime loads onScrollStart hears nothing; held while pressed
     };
-    const onUp = () => run('up');
+    const onUp = () => {
+      disarmGuard();
+      run('up');
+    };
     const onSelection = () => {
       const s = document.getSelection();
       if (s && !s.isCollapsed) run('selection');
@@ -124,6 +130,7 @@ export function PressLens() {
       document.removeEventListener('pointerup', onUp);
       document.removeEventListener('pointercancel', onUp);
       offScroll();
+      disarmGuard();
       document.removeEventListener('selectionchange', onSelection);
       lensAnim?.stop();
       scaleAnim?.stop();
