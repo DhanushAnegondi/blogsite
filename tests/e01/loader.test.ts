@@ -286,3 +286,65 @@ describe('loader messages say the one fix (#129)', () => {
     expect(thrown(() => getArticles(root)).fields).toEqual(['sticker']);
   });
 });
+
+describe('headline_fact.value is a whole number token of the fact text (#134)', () => {
+  const setValue = (root: string, value: string) => editFile(root, 'writing/first-post.mdx', (t) => t.replace(/^ {2}value: .*$/m, `  value: ${value}`));
+  const loads = (root: string) => getArticles(root).find((a) => a.slug === 'first-post')!.headline_fact;
+  const fails = (root: string) => {
+    clearContentCache();
+    const err = thrown(() => getArticles(root));
+    expect(err.field).toBe('headline_fact.value');
+    expect(err.file).toMatch(/first-post\.mdx$/);
+    return err;
+  };
+
+  it('a piece of the number is rejected', () => {
+    for (const v of ['"4"', '"200"', '"20"', '"42"']) {
+      const root = copyOfFixtures();
+      setValue(root, v);
+      fails(root);
+    }
+  });
+
+  it('whitespace and punctuation only are rejected, and so are words', () => {
+    for (const v of ['" "', '","', '"rows"']) {
+      const root = copyOfFixtures();
+      setValue(root, v);
+      fails(root);
+    }
+  });
+
+  it('the whole number passes', () => {
+    const root = copyOfFixtures();
+    setValue(root, '"4,200"');
+    expect(loads(root)).toEqual({ id: 'rows', value: '4,200', unit: 'rows/s' });
+  });
+
+  it('a value must not start or end inside a longer number', () => {
+    const root = copyOfFixtures();
+    editFile(root, 'writing/first-post.mdx', (t) => t.replace('text: 4,200 rows per second', 'text: 14,200 rows per second'));
+    fails(root);
+    const other = copyOfFixtures();
+    editFile(other, 'writing/first-post.mdx', (t) => t.replace('text: 4,200 rows per second', 'text: 112 rows per second').replace(/^ {2}value: .*$/m, '  value: "12"'));
+    fails(other);
+    const decimal = copyOfFixtures();
+    editFile(decimal, 'writing/first-post.mdx', (t) => t.replace('text: 4,200 rows per second', 'text: 1.2 s median').replace(/^ {2}value: .*$/m, '  value: "12"'));
+    fails(decimal);
+  });
+
+  it('a number next to a sentence point or a unit still matches', () => {
+    for (const [text, value] of [['Median 12.', '12'], ['12ms median', '12'], ['(1.2) ratio', '1.2'], ['up 30% in 2026', '30'], ['4.50 s median', '4.50']] as const) {
+      const root = copyOfFixtures();
+      editFile(root, 'writing/first-post.mdx', (t) => t.replace('text: 4,200 rows per second', `text: ${JSON.stringify(text)}`).replace(/^ {2}value: .*$/m, `  value: ${JSON.stringify(value)}`));
+      expect(loads(root)!.value).toBe(value);
+      clearContentCache();
+    }
+  });
+
+  it('a bare YAML number that does not round-trip fails and says to quote it', () => {
+    const root = copyOfFixtures();
+    editFile(root, 'writing/first-post.mdx', (t) => t.replace('text: 4,200 rows per second', 'text: 4.50 s median').replace(/^ {2}value: .*$/m, '  value: 4.50'));
+    const err = fails(root);
+    expect(err.message).toMatch(/quote/i);
+  });
+});

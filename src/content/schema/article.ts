@@ -1,5 +1,15 @@
 import { z } from 'zod';
 
+/** True when `value` is a number the text writes whole: it holds a digit and starts and ends on a number boundary, so
+ *  "12" is not found in "112", "1.2" or "12,5", and "4" or "200" are not found in "4,200". Punctuation and words fail. */
+export function appearsAsNumber(text: string, value: string): boolean {
+  if (!/\d/.test(value)) return false;
+  const escaped = value.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
+  const before = /^\d/.test(value) ? String.raw`(?<!\d)(?<!\d[.,])` : '';
+  const after = /\d$/.test(value) ? String.raw`(?!\d)(?![.,]\d)` : '';
+  return new RegExp(before + escaped + after).test(text);
+}
+
 // The 10 die-cut stickers (assets/stickers/<id>.png). E05 owns the art; the ids are the contract.
 export const STICKER_IDS = ['bloom', 'click-go', 'gogo', 'hello', 'move-it', 'nice', 'sweet', 'wow', 'yay', 'zoom'] as const;
 
@@ -45,7 +55,7 @@ export const articleSchema = z
     cover: z.string().min(1), // `sticker` builds the fallback cover; anything else is a cover manifest id (E05)
     sources: z.array(source),
     facts: z.array(fact),
-    // `value` is the number the index row shows next to `unit`; it must appear in the named fact's text (checked below).
+    // `value` is the number the index row shows next to `unit`; it must appear as a whole number in the named fact's text (checked below).
     headline_fact: z
       .object({
         id: z.string().min(1),
@@ -68,8 +78,12 @@ export const articleSchema = z
       const named = a.facts.find((f) => f.id === headline.id);
       if (!named) {
         ctx.addIssue({ code: 'custom', path: ['headline_fact', 'id'], message: `names no entry of facts: "${headline.id}" (INV-17)` });
-      } else if (!named.text.includes(headline.value)) {
-        ctx.addIssue({ code: 'custom', path: ['headline_fact', 'value'], message: `"${headline.value}" does not appear in the text of fact "${named.id}" (INV-17)` });
+      } else if (!appearsAsNumber(named.text, headline.value)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['headline_fact', 'value'],
+          message: `"${headline.value}" is not a whole number in the text of fact "${named.id}" (INV-17); copy it as the fact writes it and quote it in YAML (value: "4.50")`,
+        });
       }
     }
   });
