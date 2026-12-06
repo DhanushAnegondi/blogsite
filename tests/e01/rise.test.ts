@@ -42,9 +42,15 @@ const runtime = () => {
     to: (...a: unknown[]) => void log.to.push(a),
     killTweensOf: (t: unknown) => void log.kill.push(t),
   };
-  const ScrollTrigger = { batch: (...a: unknown[]) => (log.batch.push(a), []) };
-  return { log, gsap, ScrollTrigger } as unknown as {
+  const refresh: Listener[] = [];
+  const ScrollTrigger = {
+    batch: (...a: unknown[]) => (log.batch.push(a), []),
+    addEventListener: (type: string, fn: Listener) => void (type === 'refresh' && refresh.push(fn)),
+    removeEventListener: (type: string, fn: Listener) => void (type === 'refresh' && refresh.splice(refresh.indexOf(fn), 1)),
+  };
+  return { log, gsap, ScrollTrigger, refresh } as unknown as {
     log: typeof log;
+    refresh: Listener[];
     gsap: Parameters<typeof riseRows>[0]['gsap'];
     ScrollTrigger: Parameters<typeof riseRows>[0]['ScrollTrigger'];
   };
@@ -52,8 +58,22 @@ const runtime = () => {
 const vars = (call: unknown[]) => call[1] as Record<string, unknown>;
 
 describe('rise on enter', () => {
+  let resize: Listener[];
+  let docHeight: number;
   beforeEach(() => {
+    resize = [];
+    docHeight = 800;
     vi.stubGlobal('innerHeight', 800);
+    vi.stubGlobal('scrollY', 0);
+    vi.stubGlobal('document', {
+      documentElement: {
+        get scrollHeight() {
+          return docHeight;
+        },
+      },
+    });
+    vi.stubGlobal('addEventListener', (type: string, fn: Listener) => void (type === 'resize' && resize.push(fn)));
+    vi.stubGlobal('removeEventListener', (type: string, fn: Listener) => void (type === 'resize' && resize.splice(resize.indexOf(fn), 1)));
   });
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -163,6 +183,58 @@ describe('rise on enter', () => {
     riseRows({ ...again, reduced: false }, asEls([a, b]));
     expect(again.log.set[0][0]).toEqual([b]);
     expect(again.log.batch[0][0]).toEqual([b]);
+  });
+
+  describe('window grows taller (#148)', () => {
+    const grow = (_rows: Row[], to: number) => {
+      vi.stubGlobal('innerHeight', to);
+      resize.forEach((fn) => fn({}));
+    };
+
+    it('rows that are in view after a resize rise together, and the batch skips them later', () => {
+      const rt = runtime();
+      const [a, b, far] = [row(900), row(1500), row(3000)];
+      riseRows({ ...rt, reduced: false }, asEls([a, b, far]));
+      docHeight = 2000;
+      grow([a, b, far], 2000);
+      expect(rt.log.to).toHaveLength(1);
+      expect(rt.log.to[0][0]).toEqual([a, b]);
+      expect(vars(rt.log.to[0]).delay).toBeUndefined();
+      (vars(rt.log.batch[0]).onEnter as (els: Row[]) => void)([a, b, far]);
+      expect(rt.log.to).toHaveLength(2);
+      expect(rt.log.to[1][0]).toEqual([far]);
+    });
+
+    it('the same check runs on a ScrollTrigger refresh', () => {
+      const rt = runtime();
+      const hidden = row(900);
+      riseRows({ ...rt, reduced: false }, asEls([hidden]));
+      vi.stubGlobal('innerHeight', 1600);
+      rt.refresh.forEach((fn) => fn({}));
+      expect(rt.log.to[0][0]).toEqual([hidden]);
+    });
+
+    it('a row inside the 48px margin rises only when the page cannot scroll to it', () => {
+      const rt = runtime();
+      const edge = row(1980);
+      riseRows({ ...rt, reduced: false }, asEls([edge]));
+      docHeight = 3000;
+      grow([edge], 2000);
+      expect(rt.log.to).toHaveLength(0);
+      docHeight = 2000;
+      grow([edge], 2000);
+      expect(rt.log.to[0][0]).toEqual([edge]);
+    });
+
+    it('cleanup removes the resize and refresh listeners', () => {
+      const rt = runtime();
+      const cleanup = riseRows({ ...rt, reduced: false }, asEls([row(900)]));
+      expect(resize).toHaveLength(1);
+      expect(rt.refresh).toHaveLength(1);
+      cleanup?.();
+      expect(resize).toHaveLength(0);
+      expect(rt.refresh).toHaveLength(0);
+    });
   });
 
   it('cleanup removes the focus listeners', () => {

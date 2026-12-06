@@ -157,6 +157,26 @@ const plate = document.querySelector('[data-plate]');
 return (mid > 0 && mid < 1 ? 'mid' : 'not-mid:' + mid) + '|' + (row.offsetTop === new DOMMatrix(getComputedStyle(plate).transform).m42)")"
 check "plate follows a hover that lands mid-rise and ends on the row" "got $got" eq "$got" "mid|true"
 
+# ---- #148: the window grows taller after load. The page can no longer scroll, so rows now in view must show on their
+# own (resize handler / ScrollTrigger refresh), within 600ms of the resize, and stay shown when the window shrinks back.
+open_lab 1280 800
+ev "$HELPERS
+return await ready()" >/dev/null
+ab set viewport 1280 2200 >/dev/null 2>&1
+got="$(ev "$HELPERS
+const t0 = performance.now(); let n = 99;
+while (performance.now() - t0 < 600) { n = rows().filter((a) => a.getBoundingClientRect().top < innerHeight && getComputedStyle(a).opacity !== '1').length; if (n === 0) break; await sleep(25); }
+return n + '|' + (document.documentElement.scrollHeight <= innerHeight)")"
+check "#148 window grown to 1280x2200: every row in view is at opacity 1 within 600ms (page cannot scroll)" "hidden|noscroll $got" eq "$got" "0|true"
+got="$(ev "$HELPERS
+await sleep(600); return rows().filter((a) => a.style.opacity === '0' || a.style.transform !== '').length")"
+check "#148 grown window: no row keeps an inline from state after 1s" "got $got" eq "$got" 0
+ab screenshot "$SHOTS_DIR/rise-1280x2200-grown.png" >/dev/null 2>&1
+ab set viewport 1280 800 >/dev/null 2>&1
+got="$(ev "$HELPERS
+await sleep(700); return rows().every((a) => getComputedStyle(a).opacity === '1')")"
+check "#148 window shrunk back: risen rows stay at opacity 1" "got $got" eq "$got" true
+
 # ---- AC-4: Tab onto a row below the fold ---------------------------------------------------------------------------
 open_lab 1280 800
 ev "$HELPERS

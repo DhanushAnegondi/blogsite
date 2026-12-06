@@ -53,29 +53,44 @@ export function riseRows(
   };
   for (const el of below) el.addEventListener('focusin', reveal);
   gsap.set(below, { opacity: 0, y: RISE.y });
-  ScrollTrigger.batch(below, {
-    start: RISE.start,
-    once: true,
-    onEnter: (batch) => {
-      const fresh = (batch as HTMLElement[]).filter((el) => !risen.has(el));
-      fresh.forEach(done);
-      // Rows a jump scrolled past are never seen rising: they take their end state and do not hold up the visible ones.
-      const [rising, passed] = partition(fresh, (el) => el.getBoundingClientRect().bottom > 0);
-      if (passed.length) gsap.set(passed, { clearProps: END_STATE });
-      if (rising.length === 0) return;
-      gsap.to(rising, {
-        opacity: 1,
-        y: 0,
-        duration: RISE.duration,
-        ease: RISE.ease,
-        delay: (i: number) => Math.min(i, RISE.staggered - 1) * RISE.stagger,
-        clearProps: END_STATE,
-      });
-    },
-  });
+  // One path for rows that come in: a batch from a scroll (staggered), or rows a resize left in view (together).
+  const enter = (candidates: HTMLElement[], stagger: boolean) => {
+    const fresh = candidates.filter((el) => !risen.has(el));
+    fresh.forEach(done);
+    // Rows a jump scrolled past are never seen rising: they take their end state and do not hold up the visible ones.
+    const [rising, passed] = partition(fresh, (el) => el.getBoundingClientRect().bottom > 0);
+    if (passed.length) gsap.set(passed, { clearProps: END_STATE });
+    if (rising.length === 0) return;
+    gsap.to(rising, {
+      opacity: 1,
+      y: 0,
+      duration: RISE.duration,
+      ease: RISE.ease,
+      ...(stagger && { delay: (i: number) => Math.min(i, RISE.staggered - 1) * RISE.stagger }),
+      clearProps: END_STATE,
+    });
+  };
+  ScrollTrigger.batch(below, { start: RISE.start, once: true, onEnter: (batch) => enter(batch as HTMLElement[], true) });
+  // A taller window (resize, rotation, maximise) brings hidden rows into view with no scroll to trigger them, and on a
+  // page that no longer scrolls never will. Resize shows them at once, refresh catches layout changes without a resize.
+  const showReachable = () => {
+    const reachable = below.filter((el) => !risen.has(el) && inReach(el.getBoundingClientRect().top));
+    if (reachable.length) enter(reachable, false);
+  };
+  globalThis.addEventListener('resize', showReachable);
+  ScrollTrigger.addEventListener('refresh', showReachable);
   return () => {
     for (const el of below) el.removeEventListener('focusin', reveal);
+    globalThis.removeEventListener('resize', showReachable);
+    ScrollTrigger.removeEventListener('refresh', showReachable);
   };
+}
+
+/** Where the batch trigger fires (48px inside the bottom edge), or anywhere on screen once the page cannot scroll more. */
+function inReach(top: number): boolean {
+  if (top < globalThis.innerHeight - 48) return true;
+  const page = globalThis.document.documentElement;
+  return top < globalThis.innerHeight && page.scrollHeight - globalThis.innerHeight - globalThis.scrollY < 1;
 }
 
 // Rows mount in one commit; a microtask later they become one batch, so the stagger runs across them in DOM order.
