@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { CHARSET, emsTable, runGlyphs } from '../../src/art/pipeline/glyphs.ts';
+import { CHARSET, emsNotice, emsTable, runGlyphs } from '../../src/art/pipeline/glyphs.ts';
 import { alfa, ems, letter } from '../../src/art/letter.ts';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
@@ -36,6 +36,31 @@ describe('glyphs', () => {
     }
     expect(readFileSync(join(glyphDir, 'OFL-alfa-slab.txt'), 'utf8')).toContain('Alfa Slab One Project Authors');
     expect(readFileSync(join(glyphDir, 'OFL-ems-casual-hand.txt'), 'utf8')).toContain('Kimberly Geswein');
+  });
+
+  it('the EMS licence file names the real copyright holder and keeps no template placeholders (#167)', () => {
+    const ems = readFileSync(join(glyphDir, 'OFL-ems-casual-hand.txt'), 'utf8');
+    // google/fonts ofl/coveredbyyourgrace/OFL.txt: no Reserved Font Name, so none is claimed here either
+    expect(ems).toContain('Copyright (c) 2010, Kimberly Geswein (kimberlygeswein.com)');
+    expect(ems).not.toMatch(/[<>]/);
+    expect(ems).not.toContain('with Reserved Font Name');
+  });
+
+  it('emsNotice swaps the template copyright block for the upstream line, and refuses a file without one (#167)', () => {
+    const tail = ['This Font Software is licensed under the SIL Open Font License, Version 1.1.', 'BODY', ''].join('\n');
+    const template = [
+      'Copyright (c) <dates>, <Copyright Holder> (<URL|email>),',
+      'with Reserved Font Name <Reserved Font Name>.',
+      'Copyright (c) <dates>, <additional Copyright Holder> (<URL|email>).',
+      '',
+      tail,
+    ].join('\n');
+    const svg = '<svg><metadata>\nDesigner:   Kimberly Geswein\n</metadata></svg>';
+    const out = emsNotice(svg, template);
+    expect(out).toContain('Designer: Kimberly Geswein');
+    expect(out).toContain(`Copyright (c) 2010, Kimberly Geswein (kimberlygeswein.com)\n\n${tail}`);
+    expect(out).not.toMatch(/[<>]/);
+    expect(() => emsNotice(svg, `No template block here\n${tail}`)).toThrow(/template/);
   });
 
   it('keeps the JSON small', () => {
@@ -121,6 +146,18 @@ describe('letter', () => {
       expect(r.d).toMatch(/^[MLQCZ\d\s,.-]*$/);
     }
     expect(letter('', alfa)).toMatchObject({ d: '', width: 0 });
+  });
+
+  it('rejects a size that cannot be drawn (#168)', () => {
+    for (const bad of [0, -5, Number.NaN, Infinity, -Infinity]) {
+      expect(() => letter('A', alfa, bad), `alfa ${bad}`).toThrow(RangeError);
+      expect(() => letter('A', ems, bad), `ems ${bad}`).toThrow(RangeError);
+    }
+    expect(() => letter('A', alfa, 0)).toThrow(/size.*0/);
+    // the callers' sizes are unchanged: the default em, 48, and a small positive fraction
+    expect(letter('A', alfa).width).toBe(alfa.glyphs.A.adv);
+    expect(letter('A', alfa, 48).width).toBeCloseTo((alfa.glyphs.A.adv * 48) / alfa.unitsPerEm, 6);
+    expect(letter('A', alfa, 0.5).d).toMatch(/^M/);
   });
 
   it('keeps the middle dot (the fold glyph) inside its own advance in both faces', () => {

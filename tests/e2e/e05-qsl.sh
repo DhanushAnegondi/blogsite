@@ -103,9 +103,11 @@ check "screenshot dark 375" "" [ -s "$SHOTS_DIR/i35-qsl-dark-375.png" ]
 
 
 # ---- #36: receipt stub and no-signal card -------------------------------------------------------------------------
-RCT_E='document.querySelector("[data-lab=receipt-empty] svg")'
-RCT_F='document.querySelector("[data-lab=receipt-filled] svg")'
-RCT_X='document.querySelector("[data-lab=receipt-failed] svg")'
+# The receipt draws two layouts and shows one by a container query (#172): these pick the one on screen.
+vis() { echo "[...document.querySelectorAll(\"[data-lab=$1] svg\")].find((s)=>s.getClientRects().length)"; }
+RCT_E="$(vis receipt-empty)"
+RCT_F="$(vis receipt-filled)"
+RCT_X="$(vis receipt-failed)"
 NOS='document.querySelector("[data-lab=no-signal] svg")'
 NOSL='document.querySelector("[data-lab=no-signal-long] svg")'
 part_counts() { # part_counts <svg expr>: call-sign,label,rule,box,pen,mark,credit,sticker,text nodes
@@ -173,7 +175,7 @@ check "screenshot variants dark 1280" "" [ -s "$SHOTS_DIR/i36-qsl-variants-dark-
 
 # AC-3 / INV-4: the pen values fade in over 150ms; no preference, no motion at all on the other variants; reduced motion: none.
 set_theme light
-fade_js="(()=>{const a=[...document.querySelectorAll('[data-lab=receipt-filled] [data-qsl=pen],[data-lab=receipt-filled] [data-qsl=mark]')].map((e)=>{const s=getComputedStyle(e);return s.animationName+' '+s.animationDuration});const other=[...document.querySelectorAll('[data-lab=receipt-empty] *,[data-lab=no-signal] *,[data-lab=no-signal-long] *,[data-lab=receipt-failed] svg')].filter((e)=>getComputedStyle(e).animationName!=='none'&&!e.matches('[data-qsl=pen]')).length;return [a.length,[...new Set(a)].join(';'),other].join('|')})()"
+fade_js="(()=>{const a=[...$RCT_F.querySelectorAll('[data-qsl=pen],[data-qsl=mark]')].map((e)=>{const s=getComputedStyle(e);return s.animationName+' '+s.animationDuration});const other=[...document.querySelectorAll('[data-lab=receipt-empty] *,[data-lab=no-signal] *,[data-lab=no-signal-long] *,[data-lab=receipt-failed] svg')].filter((e)=>getComputedStyle(e).animationName!=='none'&&!e.matches('[data-qsl=pen]')).length;return [a.length,[...new Set(a)].join(';'),other].join('|')})()"
 got="$(ev "$fade_js")"
 check "receipt fade: 4 pen parts run qsl-fade 0.15s" "got $got" eq "$got" "4|qsl-fade 0.15s|0"
 ab set media light reduced-motion >/dev/null 2>&1
@@ -188,12 +190,37 @@ ab set media light >/dev/null 2>&1
 ab set viewport 375 812 >/dev/null 2>&1
 set_theme light
 got="$(ev "(()=>{const gap=document.querySelector('[data-lab=variants]').getBoundingClientRect().width;const r=(s)=>{const b=s.getBoundingClientRect();return (Math.round(b.width)-gap)+'@'+(b.width/b.height).toFixed(2)};return [r($RCT_F),r($NOS),document.documentElement.scrollWidth<=innerWidth].join(',')})()")"
-check "375 wide: receipt and no signal fill their column, keep their ratios, no horizontal scroll" "got $got" eq "$got" "0@3.08,0@1.54,true"
+check "375 wide: receipt (tall layout, 1.44:1) and no signal (1.54:1) fill their column, no horizontal scroll" "got $got" eq "$got" "0@1.44,0@1.54,true"
 ab screenshot '[data-lab=variants]' "$SHOTS_DIR/i36-qsl-variants-light-375.png" >/dev/null 2>&1
 check "screenshot variants light 375" "" [ -s "$SHOTS_DIR/i36-qsl-variants-light-375.png" ]
 set_theme dark
 ab screenshot '[data-lab=variants]' "$SHOTS_DIR/i36-qsl-variants-dark-375.png" >/dev/null 2>&1
 check "screenshot variants dark 375" "" [ -s "$SHOTS_DIR/i36-qsl-variants-dark-375.png" ]
+
+
+# #172: a narrow card shows the tall receipt layout: every printed label and pen value measures at least 9px on screen at
+# 320x640 (a 288px card), in the saved, failed and empty states; wide cards keep the 616x200 drawing; one drawing shows.
+ab set viewport 320 640 >/dev/null 2>&1
+set_theme light
+for st in "saved:$RCT_F:receipt-filled" "failed:$RCT_X:receipt-failed" "empty:$RCT_E:receipt-empty"; do
+  name="${st%%:*}"; rest="${st#*:}"; expr="${rest%:*}"; lab="${rest##*:}"
+  got="$(ev "(()=>{const s=$expr,b=s.getBoundingClientRect();const h=(q)=>{const v=[...s.querySelectorAll(q)].map((p)=>p.getBoundingClientRect().height);return v.length?Math.min(...v).toFixed(1):'0'};return [Math.round(b.width),s.getAttribute('viewBox'),h('[data-qsl=label]'),h('[data-qsl=pen]'),[...document.querySelectorAll('[data-lab=$lab] svg')].filter((x)=>x.getClientRects().length).length,document.documentElement.scrollWidth<=innerWidth].join('|')})()")"
+  IFS='|' read -r w vb lh ph n noscroll <<<"$got"
+  check "#172 $name receipt at 320: 288 wide, tall layout, one drawing shown, no horizontal scroll" "got $got" eq "$w|$vb|$n|$noscroll" "288|0 0 360 250|1|true"
+  check "#172 $name receipt at 320: printed labels are at least 9px high on screen" "got $got" num_in "$lh" 9 40
+  if [ "$name" != empty ]; then check "#172 $name receipt at 320: pen values are at least 9px high on screen" "got $got" num_in "$ph" 9 60; fi
+  got="$(ev "$expr.closest('figure').querySelector('figcaption').textContent.length>20")"
+  check "#172 $name receipt at 320: the caption still carries the fields" "got $got" eq "$got" true
+done
+ab scrollintoview '[data-lab=receipt-filled]' >/dev/null 2>&1
+ab screenshot '[data-lab=receipt-filled]' "$SHOTS_DIR/i172-saved-320.png" >/dev/null 2>&1
+check "screenshot saved receipt 320" "" [ -s "$SHOTS_DIR/i172-saved-320.png" ]
+ab screenshot '[data-lab=receipt-failed]' "$SHOTS_DIR/i172-failed-320.png" >/dev/null 2>&1
+check "screenshot failed receipt 320" "" [ -s "$SHOTS_DIR/i172-failed-320.png" ]
+ab set viewport 1280 800 >/dev/null 2>&1
+open_lab
+got="$(ev "(()=>{const s=$RCT_F,b=s.getBoundingClientRect();return [Math.round(b.width),s.getAttribute('viewBox'),[...document.querySelectorAll('[data-lab=receipt-filled] svg')].filter((x)=>x.getClientRects().length).length,[...s.querySelectorAll('[data-qsl=label]')].map((p)=>p.getBoundingClientRect().height).every((v)=>v>=9)].join('|')})()")"
+check "#172 receipt at 1280 is unchanged: 560 wide, 616x200 drawing, one drawing shown" "got $got" eq "$got" "560|0 0 616 200|1|true"
 
 ab storage local clear >/dev/null 2>&1
 exit "$failed"

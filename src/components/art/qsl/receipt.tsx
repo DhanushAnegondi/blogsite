@@ -16,6 +16,12 @@ import { CARD_W, DIE_CUT, PEN_STROKE, RULE_STROKE } from './stock';
  * the sentence is a tick box like the end card's channel boxes: the pen cross IS the confirmation, so empty = pending,
  * crossed = saved, empty with NOT LOGGED = failed, from one drawing. Why: the stub is a receipt, and a receipt is
  * proof you can see, not a claim printed on it.
+ *
+ * Two layouts (#172): the 616 x 200 stub above, and a taller 360 x 250 one that stacks the three blanks. The card
+ * shows the tall one when its own width is under NARROW_BELOW px, by a container query in qsl-card.tsx (the card sits in
+ * columns of any width, so the viewport is the wrong thing to ask). 508 is where the wide layout's printed labels
+ * (ink 14 x 0.78 = 10.9 units of 616) fall under 9px on screen; the tall layout keeps them at 15 x 0.78 = 11.7 units of
+ * 360, which is 9.4px at the narrowest card (288px) and grows from there.
  */
 
 export interface ReceiptData {
@@ -32,6 +38,9 @@ export interface ReceiptData {
 }
 
 export const RECEIPT_H = 200;
+/** The tall layout's canvas, and the card width (px) under which the card shows it instead of the wide one. */
+export const RECEIPT_NARROW = { width: 360, height: 250 } as const;
+export const NARROW_BELOW = 508;
 const MARGIN = 44;
 const RIGHT_LIMIT = CARD_W - 30;
 const ROW_Y = 112;
@@ -108,11 +117,40 @@ export function receiptCaption(d: ReceiptData): string {
   return [callSign(d), ...given.map((f) => `${f.name} ${f.value}`), tail].join(' \u00b7 ');
 }
 
-/** Punched holes down the torn edge. */
-export const receiptHoles = () => Array.from({ length: 14 }, (_, i) => ({ cx: 20, cy: 22 + i * 12, r: 2.6 }));
+/** Punched holes down the torn edge: 12 units apart, 22 from the top, as many as fit above the same margin. */
+export const receiptHoles = (height = RECEIPT_H) => Array.from({ length: Math.floor((height - 44) / 12) + 1 }, (_, i) => ({ cx: 20, cy: 22 + i * 12, r: 2.6 }));
 
-export function receiptLayout(d: ReceiptData): ReceiptLayout {
+/** The tall layout: call sign on top, the three blanks stacked with their rules lined up, then the Logged box. */
+function narrowLayout(d: ReceiptData): ReceiptLayout {
+  const { width, height } = RECEIPT_NARROW;
+  const left = 34;
+  const right = width - 26;
+  const sign = place(alfa, callSign(d), left, 60, 46, 30, 250);
+  const text = Object.fromEntries(fields(d).map((f) => [f.key, f.value])) as Record<Key, string | undefined>;
+  const spec: { key: Key; label: string; y: number }[] = [
+    { key: 'rcvd', label: 'RCVD', y: 106 },
+    { key: 'words', label: 'WORDS', y: 142 },
+    { key: 'images', label: 'IMAGES', y: 178 },
+  ];
+  const labels = spec.map((s) => place(alfa, s.label, left, s.y, 15, 15, 120));
+  const x1 = left + Math.max(...labels.map((l) => l.width)) + 8;
+  const rows = spec.map((s, i): ReceiptRow => {
+    const rule = { x1, x2: right, y: s.y + 2 };
+    const { rot, dy } = penTilt(s.key);
+    const value = text[s.key] ? place(ems, text[s.key]!, x1 + 8, s.y - 3 + dy, 24, 16, rule.x2 - x1 - 12, rot) : undefined;
+    return { key: s.key, label: labels[i], rule, value };
+  });
+  const box = { x: left, y: 201, size: 15 };
+  const logged = { box, marked: filled(d), label: place(alfa, 'LOGGED TO SUGGESTIONS.MD', left + box.size + 10, 214, 15, 15, right - left - box.size - 10) };
+  const credit = place(alfa, 'STATION COPY KEPT \u00b7 PRINTED IN-HOUSE', left, 239, 10, 10, right - left);
+  const size = 64;
+  const sticker = d.sticker ? { href: d.sticker, x: width - size, y: 2, size, rot: 8, cx: width - size / 2, cy: 2 + size / 2 } : undefined;
+  return { width, height, rightLimit: right, callSign: sign, rows, logged, credit, holes: receiptHoles(height), sticker };
+}
+
+export function receiptLayout(d: ReceiptData, narrow = false): ReceiptLayout {
   validate(d);
+  if (narrow) return narrowLayout(d);
   const sign = place(alfa, callSign(d), MARGIN, 64, 59, 36, 380);
   const text = Object.fromEntries(fields(d).map((f) => [f.key, f.value])) as Record<Key, string | undefined>;
   const spec: { key: Key; label: string; x: number; right: number; max: number }[] = [
@@ -135,15 +173,15 @@ export function receiptLayout(d: ReceiptData): ReceiptLayout {
   return { width: CARD_W, height: RECEIPT_H, rightLimit: RIGHT_LIMIT, callSign: sign, rows, logged, credit, holes: receiptHoles(), sticker };
 }
 
-export default function ReceiptArt({ data }: { data: ReceiptData }) {
+export default function ReceiptArt({ data, narrow = false }: { data: ReceiptData; narrow?: boolean }) {
   const clip = useId();
-  const l = receiptLayout(data);
+  const l = receiptLayout(data, narrow);
   const { box } = l.logged;
   return (
     <>
       <defs>
         <clipPath id={clip}>
-          <rect x={DIE_CUT} y={DIE_CUT} width={CARD_W - 2 * DIE_CUT} height={RECEIPT_H - 2 * DIE_CUT} rx={7} />
+          <rect x={DIE_CUT} y={DIE_CUT} width={l.width - 2 * DIE_CUT} height={l.height - 2 * DIE_CUT} rx={7} />
         </clipPath>
       </defs>
       <Printed p={l.callSign} part="call-sign" />

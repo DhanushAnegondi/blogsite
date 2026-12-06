@@ -144,11 +144,19 @@ const opaqueOf = async (file: string) => {
 describe('runStickers on a synthetic sticker (runs in CI)', () => {
   const tmp = mkdtempSync(join(tmpdir(), 'synth-'));
   afterAll(() => tidy(tmp));
+  const sha = (p: string) => createHash('sha256').update(readFileSync(p)).digest('hex');
+
+  /** A source folder holding one disc under `file`. Every test builds its own, so each runs alone and in any order. */
+  const discDir = async (name: string, file = 'disc.png', alpha = 255, rim = true) => {
+    mkdirSync(join(tmp, name), { recursive: true });
+    await writeDisc(join(tmp, name, file), alpha, rim);
+    return join(tmp, name);
+  };
+  const filesIn = (dir: string) => (existsSync(dir) ? readdirSync(dir).sort() : []);
 
   it('writes every size and density as a WebP with alpha, hard-edged, rim eroded', async () => {
-    mkdirSync(join(tmp, 'a'), { recursive: true });
-    await writeDisc(join(tmp, 'a', 'disc.png'));
-    const files = await runStickers({ srcDir: join(tmp, 'a'), outDir: join(tmp, 'a-out') });
+    const src = await discDir('a');
+    const files = await runStickers({ srcDir: src, outDir: join(tmp, 'a-out') });
     expect([...files].sort()).toEqual(names('disc'));
     expect(readdirSync(join(tmp, 'a-out')).sort()).toEqual(names('disc'));
     for (const css of CSS) {
@@ -166,9 +174,8 @@ describe('runStickers on a synthetic sticker (runs in CI)', () => {
 
   it('the threshold: alpha 128 survives, alpha 127 is gone, at every size', async () => {
     for (const [dir, alpha] of [['keep', 128], ['drop', 127]] as const) {
-      mkdirSync(join(tmp, dir), { recursive: true });
-      await writeDisc(join(tmp, dir, 'disc.png'), alpha, false);
-      const files = await runStickers({ srcDir: join(tmp, dir), outDir: join(tmp, `${dir}-out`) });
+      const src = await discDir(dir, 'disc.png', alpha, false);
+      const files = await runStickers({ srcDir: src, outDir: join(tmp, `${dir}-out`) });
       for (const f of files) {
         const { opaque } = await opaqueOf(join(tmp, `${dir}-out`, f));
         if (alpha >= ALPHA_THRESHOLD) expect(opaque, `${dir}/${f}`).toBeGreaterThan(0);
@@ -178,12 +185,12 @@ describe('runStickers on a synthetic sticker (runs in CI)', () => {
   }, 60_000);
 
   it('takes .PNG sources and is deterministic', async () => {
-    mkdirSync(join(tmp, 'up'), { recursive: true });
-    await writeDisc(join(tmp, 'up', 'DISC.PNG'));
-    await runStickers({ srcDir: join(tmp, 'up'), outDir: join(tmp, 'up-out') });
-    const sha = (p: string) => createHash('sha256').update(readFileSync(p)).digest('hex');
+    const lower = await discDir('low', 'disc.png');
+    const upper = await discDir('up', 'DISC.PNG');
+    await runStickers({ srcDir: lower, outDir: join(tmp, 'low-out') });
+    await runStickers({ srcDir: upper, outDir: join(tmp, 'up-out') });
     expect(readdirSync(join(tmp, 'up-out')).sort()).toEqual(names('DISC'));
-    expect(sha(join(tmp, 'up-out', 'DISC-96@2x.webp'))).toBe(sha(join(tmp, 'a-out', 'disc-96@2x.webp')));
+    expect(sha(join(tmp, 'up-out', 'DISC-96@2x.webp'))).toBe(sha(join(tmp, 'low-out', 'disc-96@2x.webp')));
   }, 60_000);
 
   it('rejects inputs that are not square RGBA, naming the file, and writes nothing', async () => {
@@ -193,10 +200,24 @@ describe('runStickers on a synthetic sticker (runs in CI)', () => {
     mkdirSync(join(tmp, 'wide'), { recursive: true });
     await sharp({ create: { width: 80, height: 40, channels: 4, background: { r: 1, g: 2, b: 3, alpha: 1 } } }).png().toFile(join(tmp, 'wide', 'wide.png'));
     await expect(runStickers({ srcDir: join(tmp, 'wide'), outDir: join(tmp, 'wide-out') })).rejects.toThrow(/wide\.png.*80x40/);
-    expect(existsSync(join(tmp, 'rgb-out')) ? readdirSync(join(tmp, 'rgb-out')) : []).toEqual([]);
+    expect(filesIn(join(tmp, 'rgb-out'))).toEqual([]);
+    expect(filesIn(join(tmp, 'wide-out'))).toEqual([]);
     mkdirSync(join(tmp, 'empty'), { recursive: true });
     await expect(runStickers({ srcDir: join(tmp, 'empty'), outDir: join(tmp, 'empty-out') })).rejects.toThrow(/no sticker PNGs/);
   });
+
+  /** A good RGBA disc `a.png` and a flat RGB `b.png`: the good one sorts first, so it would be written before `b` is read. */
+  const mixedDir = async (name: string) => {
+    const src = await discDir(name, 'a.png');
+    await sharp({ create: { width: 64, height: 64, channels: 3, background: '#f3e6c4' } }).png().toFile(join(src, 'b.png'));
+    return src;
+  };
+
+  it('a folder with one good and one bad PNG writes no file at all (#166)', async () => {
+    const src = await mixedDir('mixed');
+    await expect(runStickers({ srcDir: src, outDir: join(tmp, 'mixed-out') })).rejects.toThrow(/b\.png.*RGBA.*3 channels/);
+    expect(filesIn(join(tmp, 'mixed-out'))).toEqual([]);
+  }, 60_000);
 
   describe('the art:stickers script', () => {
     const run = (script: string, srcDir: string, outDir: string) =>
@@ -207,17 +228,19 @@ describe('runStickers on a synthetic sticker (runs in CI)', () => {
       });
     const pipeline = join(root, 'src', 'art', 'pipeline');
 
-    it('writes its files when started through a junction', () => {
+    it('writes its files when started through a junction', async () => {
+      const src = await discDir('cli-src-link');
       const link = join(tmp, 'link');
       symlinkSync(pipeline, link, 'junction');
-      const out = run(join(link, 'stickers.ts'), join(tmp, 'a'), join(tmp, 'cli-out'));
+      const out = run(join(link, 'stickers.ts'), src, join(tmp, 'cli-out'));
       expect(out).toContain(`wrote ${CSS.length * DENSITIES.length} files`);
       expect(readdirSync(join(tmp, 'cli-out')).sort()).toEqual(names('disc'));
     }, 60_000);
 
-    it.skipIf(process.platform !== 'win32')('writes its files when the drive letter is lower case', () => {
+    it.skipIf(process.platform !== 'win32')('writes its files when the drive letter is lower case', async () => {
+      const src = await discDir('cli-src-drive');
       const script = join(pipeline, 'stickers.ts').replace(/^[A-Z]:/, (d) => d.toLowerCase());
-      run(script, join(tmp, 'a'), join(tmp, 'cli-out2'));
+      run(script, src, join(tmp, 'cli-out2'));
       expect(readdirSync(join(tmp, 'cli-out2')).sort()).toEqual(names('disc'));
     }, 60_000);
 
@@ -225,6 +248,11 @@ describe('runStickers on a synthetic sticker (runs in CI)', () => {
       mkdirSync(join(tmp, 'none'), { recursive: true });
       expect(() => run(join(pipeline, 'stickers.ts'), join(tmp, 'none'), join(tmp, 'none-out'))).toThrow(/no sticker PNGs/);
     }, 60_000);
+
+    it('exits non-zero on a bad PNG and leaves the output folder empty (#166)', async () => {
+      const src = await mixedDir('cli-mixed');
+      expect(() => run(join(pipeline, 'stickers.ts'), src, join(tmp, 'cli-mixed-out'))).toThrow(/b\.png/);
+      expect(filesIn(join(tmp, 'cli-mixed-out'))).toEqual([]);
+    }, 60_000);
   });
 });
-
