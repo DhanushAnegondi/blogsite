@@ -1,0 +1,2 @@
+# Shell scripts run under bash in CI and Git Bash: keep LF on every checkout
+*.sh text eol=lf
