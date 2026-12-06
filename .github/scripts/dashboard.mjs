@@ -43,12 +43,8 @@ const bar = (done, total) => {
   const n = 6, f = total ? Math.round((done / total) * n) : 0;
   return `${'▓'.repeat(f)}${'░'.repeat(n - f)} ${done}/${total}`;
 };
-function age(iso) {
-  const s = Math.max(0, (Date.now() - new Date(iso)) / 1000);
-  if (s < 3600) return `${Math.floor(s / 60)}m`;
-  if (s < 86400) return `${Math.floor(s / 3600)}h`;
-  return `${Math.floor(s / 86400)}d`;
-}
+// Absolute UTC stamp: identical data gives an identical body, so the unchanged check can skip the write (#113).
+const stamp = (iso) => new Date(iso).toISOString().slice(0, 16).replace('T', ' ');
 const list = (items, empty = '_none_') => (items.length ? items.map((i) => `- ${link(i)}`).join('\n') : empty);
 
 async function ensureLabel() {
@@ -116,7 +112,7 @@ async function build() {
   parts.push(
     '## Pull requests\n' +
       `**Open (${openPrs.length})**\n${openPrs.length ? openPrs.map(pr).join('\n') : '_none_'}\n\n` +
-      details(`Recently merged (${merged.length})`, merged.length ? merged.map((p) => `${pr(p)} · ${age(p.merged_at)}`).join('\n') : '_none_'),
+      details(`Recently merged (${merged.length})`, merged.length ? merged.map((p) => `${pr(p)} · ${stamp(p.merged_at)}`).join('\n') : '_none_'),
   );
 
   const wanted = branches.map((b) => b.name).filter((n) => n === 'main' || n.startsWith('feat/') || n.startsWith('story/'));
@@ -124,7 +120,7 @@ async function build() {
   for (const name of wanted) {
     const commits = await gh(`/commits?sha=${encodeURIComponent(name)}&per_page=3`);
     const lines = commits.map(
-      (c) => `- \`${c.sha.slice(0, 7)}\` ${esc(c.commit.message.split('\n')[0])} · ${age(c.commit.author.date)}`,
+      (c) => `- \`${c.sha.slice(0, 7)}\` ${esc(c.commit.message.split('\n')[0])} · ${stamp(c.commit.author.date)}`,
     );
     blocks.push(details(`<code>${name}</code>`, lines.join('\n')));
   }
@@ -156,6 +152,19 @@ async function evidence() {
   return head + (items.length > 6 ? details(`Screenshots (${items.length})`, body) : body);
 }
 
+async function pin(issue) {
+  try {
+    const r = await gh(`${API}/graphql`, {
+      method: 'POST',
+      body: { query: 'mutation($id:ID!){pinIssue(input:{issueId:$id}){issue{number}}}', variables: { id: issue.node_id } },
+    });
+    if (r.errors) throw new Error(JSON.stringify(r.errors));
+    console.log(`pinned #${issue.number}`);
+  } catch (e) {
+    console.warn(`pin failed (token may lack permission): ${e.message}`);
+  }
+}
+
 async function main() {
   const body = await build();
   const found = (await paged('/issues?state=open&labels=dashboard', 2)).find((i) => !i.pull_request && i.title === TITLE);
@@ -163,6 +172,7 @@ async function main() {
     await ensureLabel();
     const n = await gh('/issues', { method: 'POST', body: { title: TITLE, body, labels: ['dashboard'] } });
     console.log(`created #${n.number} ${n.html_url}`);
+    await pin(n);
     return;
   }
   if ((found.body || '').replace(/\r\n/g, '\n').replace(/^\*\*Updated\*\*[^\n]*\n/, '') ===
