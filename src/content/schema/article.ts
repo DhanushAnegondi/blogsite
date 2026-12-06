@@ -1,0 +1,65 @@
+import { z } from 'zod';
+
+// The 10 die-cut stickers (assets/stickers/<id>.png). E05 owns the art; the ids are the contract.
+export const STICKER_IDS = ['bloom', 'click-go', 'gogo', 'hello', 'move-it', 'nice', 'sweet', 'wow', 'yay', 'zoom'] as const;
+
+// gray-matter turns an unquoted `2026-11-01` into a Date at UTC midnight; the schema wants the plain string.
+const isoDate = z.preprocess((v) => (v instanceof Date ? v.toISOString().slice(0, 10) : v), z.iso.date());
+
+const source = z
+  .object({
+    id: z.string().min(1),
+    repo: z.string().min(1),
+    visibility: z.enum(['public', 'private']),
+    ref: z.string().regex(/^[0-9a-f]{7,40}$/, 'must be a commit SHA (7 to 40 hex characters)'),
+    path: z.string().min(1).optional(),
+    url: z.url().optional(),
+  })
+  .strict()
+  .refine((s) => !(s.visibility === 'private' && s.url !== undefined), {
+    path: ['url'],
+    message: 'a private source must not carry a url (INV-18)',
+  });
+
+const fact = z
+  .object({
+    id: z.string().min(1),
+    text: z.string().min(1),
+    quote: z.string().min(1),
+    source: z.string().min(1),
+    path: z.string().min(1),
+    lines: z.preprocess((v) => (typeof v === 'number' ? String(v) : v), z.string().regex(/^\d+(-\d+)?$/, 'use "12" or "12-18"')).optional(),
+  })
+  .strict();
+
+export const articleSchema = z
+  .object({
+    title: z.string().min(1).max(120),
+    date: isoDate,
+    summary: z.string().min(1).max(200),
+    series: z.string().min(1),
+    status: z.enum(['draft', 'published']),
+    humanized: isoDate.optional(),
+    sticker: z.enum(STICKER_IDS),
+    cover: z.string().min(1), // `sticker` builds the fallback cover; anything else is a cover manifest id (E05)
+    sources: z.array(source),
+    facts: z.array(fact),
+    headline_fact: z.object({ id: z.string().min(1), unit: z.string().min(1) }).strict().optional(),
+  })
+  .strict() // frontmatter carries no `slug`: the file name is the slug (AD-2)
+  .superRefine((a, ctx) => {
+    const sourceIds = new Set(a.sources.map((s) => s.id));
+    a.facts.forEach((f, i) => {
+      if (!sourceIds.has(f.source)) {
+        ctx.addIssue({ code: 'custom', path: ['facts', i, 'source'], message: `names no entry of sources: "${f.source}" (INV-17)` });
+      }
+    });
+    if (a.headline_fact && !a.facts.some((f) => f.id === a.headline_fact!.id)) {
+      ctx.addIssue({ code: 'custom', path: ['headline_fact', 'id'], message: `names no entry of facts: "${a.headline_fact.id}" (INV-17)` });
+    }
+  });
+
+export type ArticleFrontmatter = z.infer<typeof articleSchema>;
+export type SourceRef = ArticleFrontmatter['sources'][number];
+export type Fact = ArticleFrontmatter['facts'][number];
+export type StickerId = (typeof STICKER_IDS)[number];
