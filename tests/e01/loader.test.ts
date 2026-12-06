@@ -212,3 +212,27 @@ describe('loader cross-file rules', () => {
     expect(readdirSync(path.join(fixtures, 'writing')).every((f) => f.endsWith('.mdx'))).toBe(true);
   });
 });
+
+describe('loader missing content root (#128)', () => {
+  it('a missing root throws a ContentError naming the resolved path', () => {
+    const missing = path.join(tmpdir(), 'blogsite-no-such-root-128');
+    for (const call of [() => getArticles(missing), () => getSeries(missing), () => readCollection('writing', missing)]) {
+      const err = thrown(call);
+      expect(err.file).toBe(missing);
+      expect(err.field).toBe('content root');
+      expect(err.message).toContain(missing);
+      expect(err.message).toContain('CONTENT_DIR');
+    }
+  });
+
+  it('an existing but empty root is valid: no Articles, no Series', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'blogsite-empty-'));
+    tmpRoots.push(root);
+    expect(getArticles(root)).toEqual([]);
+    expect(getSeries(root)).toEqual([]);
+  });
+
+  it('a root without an optional collection folder still reads it as empty', () => {
+    expect(readCollection('concepts', fixtures)).toEqual([]);
+  });
+});

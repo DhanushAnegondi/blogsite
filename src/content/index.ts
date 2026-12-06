@@ -40,6 +40,9 @@ function displayPath(abs: string): string {
 
 /** Every `.md` / `.mdx` file in `content/<dir>`, frontmatter parsed but not validated, sorted by file name. */
 export function readCollection(dir: string, root: string = contentRoot()): CollectionEntry[] {
+  // A missing root is a misconfiguration (a mistyped CONTENT_DIR, the wrong working directory) and must not ship an
+  // empty site. An existing root without this one folder is fine: optional collections may be absent.
+  if (!existsSync(root)) throw new ContentError(root, 'content root', 'does not exist: create it or point CONTENT_DIR at the folder that holds writing/ and series/');
   const folder = path.join(root, dir);
   if (!existsSync(folder)) return [];
   return readdirSync(folder)
