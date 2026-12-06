@@ -79,7 +79,7 @@ export function hashId(hash: string = location.hash): string {
 export function scrollToId(id: string, { immediate = false }: { immediate?: boolean } = {}): boolean {
   const el = document.getElementById(id);
   if (!el) return false;
-  if (lenis) lenis.scrollTo(el, { immediate });
+  if (lenis) lenis.scrollTo(el, { immediate, force: true }); // force: a stopped (locked) Lenis still jumps, like native
   else el.scrollIntoView({ block: 'start' });
   if (hashId() !== id) history.pushState(null, '', `#${encodeURIComponent(id)}`);
   return true;

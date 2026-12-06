@@ -5,7 +5,7 @@
 // Lenis smooths the wheel only (touch and keys stay native) and does not exist under reduced motion (INV-4, INV-5).
 import 'lenis/dist/lenis.css';
 import { usePathname } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { registerSiteEase, SITE_EASE } from './ease';
 import {
   getLenis,
@@ -49,8 +49,9 @@ async function loadRuntime() {
   return { gsap, ScrollTrigger, Lenis };
 }
 
-// Mouse clicks on same-page hash links go through Lenis. Keyboard activation (detail 0) stays native, so the skip link
-// still moves the focus start point; modified clicks, other targets and unknown ids stay native too.
+// Mouse clicks on same-page hash links go through Lenis. Keyboard activation (detail 0) stays native; modified clicks,
+// other targets and unknown ids stay native too. preventDefault drops the native focus move, so the target takes focus
+// itself: the next Tab continues after it.
 function onAnchorClick(event: MouseEvent) {
   if (event.defaultPrevented || event.button !== 0 || event.detail === 0) return;
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -60,9 +61,12 @@ function onAnchorClick(event: MouseEvent) {
   const url = new URL(link.href);
   if (url.origin !== location.origin || url.pathname !== location.pathname || url.search !== location.search) return;
   const id = hashId(url.hash);
-  if (!id || !document.getElementById(id)) return;
+  const target = id ? document.getElementById(id) : null;
+  if (!target) return;
   event.preventDefault();
   scrollToId(id);
+  if (target.tabIndex < 0 && !target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+  target.focus({ preventScroll: true });
 }
 
 export default function SmoothScroll() {
@@ -106,8 +110,9 @@ export default function SmoothScroll() {
           window.__motion = { lockScroll, unlockScroll, scrollToId, whenScrollMotion, getLenis };
         }
       })
-      .catch(() => {
-        // INV-11: the page is static and scrolls natively without the runtime.
+      .catch((error: unknown) => {
+        // INV-11: the page is static and scrolls natively without the runtime; say why in development only.
+        if (process.env.NODE_ENV !== 'production') console.error('[motion] runtime failed to load', error);
       });
     return () => {
       cancelled = true;
@@ -115,17 +120,12 @@ export default function SmoothScroll() {
     };
   }, []);
 
-  // New route: measure again, and land on the hash if there is one (no second history entry: the hash is current).
-  // Not on the first load: the browser already placed a hash load or a reload, and its native position wins.
-  const firstPath = useRef(pathname);
+  // New route: measure again. Next lands push navigations on the hash, Back/Forward keep the native position, and
+  // Lenis adopts it.
   useEffect(() => {
     if (!runtime) return;
     getLenis()?.resize();
     runtime.ScrollTrigger.refresh();
-    if (pathname === firstPath.current) return;
-    firstPath.current = '';
-    const id = hashId();
-    if (id && document.getElementById(id)) scrollToId(id, { immediate: true });
   }, [pathname, runtime]);
 
   return null;
