@@ -1,15 +1,19 @@
 'use client';
 
 import { Inter } from 'next/font/google';
+import { useLayoutEffect } from 'react';
+import { applyStoredTheme } from '../src/components/shell/theme-script';
 import './globals.css';
 
 const inter = Inter({ subsets: ['latin'], display: 'swap', variable: '--font-inter' });
 
 // E01-REQ-33: the root layout itself threw, so it is gone. This file brings its own <html> and <body>, the same tokens
-// and Inter, and the same two ways back as error.tsx. The theme follows the OS here (color-scheme: light dark).
+// and Inter, and the same two ways back as error.tsx. The stored theme is applied by applyStoredTheme, else the OS
+// decides (color-scheme: light dark).
 export default function GlobalError() {
+  useLayoutEffect(applyStoredTheme, []);
   return (
-    <html lang="en" className={inter.variable}>
+    <html lang="en" className={inter.variable} suppressHydrationWarning>
       <body>
         <main id="main" className="mx-auto w-full max-w-[644px] px-4 py-12 md:px-3">
           <div data-render-error role="alert">

@@ -78,6 +78,19 @@ ab click "[data-error-reload]" >/dev/null 2>&1
 ab wait --fn "!window.__marker && !!document.querySelector('[data-render-error]')" >/dev/null 2>&1 # reloaded: marker gone, error back
 ab wait --load load >/dev/null 2>&1
 check "AC-2 Reload reloads the page (state reset, error shows again)" "" eq "$(ev "return (window.__marker||0)+'/'+(document.querySelector('[data-render-error]')?'error':'none')")" "0/error"
+# The error shell is served without the root layout's head script (#145): the stored theme must still hold on a hard load.
+fresh /about 1280 800
+ab set media dark >/dev/null 2>&1
+ev "localStorage.setItem('theme','light');return 'ok'" >/dev/null
+open_page /lab/error
+ab wait "[data-render-error]" >/dev/null 2>&1
+check "stored light on a dark OS: the error page has data-theme light" "" eq "$(ev "return document.documentElement.dataset.theme")" light
+got="$(ev "return getComputedStyle(document.body).backgroundColor")"
+check "stored light on a dark OS: the error page background is light" "got $got" eq "$got" "rgb(252, 252, 252)"
+ab screenshot "$SHOTS_DIR/render-error-light-on-dark-os.png" >/dev/null 2>&1
+ev "localStorage.clear();return 'ok'" >/dev/null
+ab set media light >/dev/null 2>&1
+
 ab set viewport 375 812 >/dev/null 2>&1
 open_page /lab/error
 ab wait "[data-render-error]" >/dev/null 2>&1
