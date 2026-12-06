@@ -93,6 +93,8 @@ got="$(ev "const p = document.querySelector('[data-preview]'); return p ? p.inne
 check "AC-2 preview shows title, series, date, summary of row 2" "got $got" eq "$got" "Pipelines · 10 Nov 2026 Batch loads at four thousand rows a second Summary of batch-loads."
 got="$(ev "return document.querySelector('[data-preview] a').getAttribute('href')")"
 check "AC-2 series line links to /series/pipelines" "got $got" eq "$got" /series/pipelines
+got="$(ev "const r = document.querySelector('[data-preview] a').getBoundingClientRect(); return Math.round(r.height) + '|' + Math.round(document.querySelector('[data-preview-meta]').getBoundingClientRect().height)")"
+check "#144 series link is a 44px target and the meta line stays 16px tall" "got $got" eq "$got" "44|16"
 got="$(ev "const b = document.querySelector('[data-preview-cover]').getBoundingClientRect(); return b.width + 'x' + b.height")"
 check "AC-5 cover box is 280x350" "got $got" eq "$got" 280x350
 got="$(ev "return document.querySelectorAll('[data-preview-sticker]').length")"

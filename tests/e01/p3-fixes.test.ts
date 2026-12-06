@@ -58,3 +58,15 @@ describe('#138 index series label (E01-REQ-9)', () => {
   });
 });
 
+describe('#144 preview pane series link is a 44px target (Fitts)', () => {
+  const html = renderToStaticMarkup(createElement(PreviewPane, { row: longSeries, lit: false }));
+  const link = html.match(/<a[^>]*href="\/series\/system-design-de"[^>]*>/)![0];
+  it('is 44px tall and takes no extra line height (negative block margin)', () => {
+    expect(link).toMatch(/\bh-11\b/);
+    expect(link).toMatch(/(^|\s)-my-3\.5(\s|")/);
+  });
+  it('keeps the title weight at the token (no font-semibold)', () => {
+    expect(html).not.toContain('font-semibold');
+  });
+});
+
