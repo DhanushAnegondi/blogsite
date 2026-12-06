@@ -1,4 +1,4 @@
-import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
@@ -12,6 +12,15 @@ function copyOfFixtures(): string {
   const root = mkdtempSync(path.join(tmpdir(), 'blogsite-content-'));
   tmpRoots.push(root);
   cpSync(fixtures, root, { recursive: true });
+  return root;
+}
+
+// A valid site with nothing in it: the two required folders, both empty.
+function emptySite(): string {
+  const root = mkdtempSync(path.join(tmpdir(), 'blogsite-empty-site-'));
+  tmpRoots.push(root);
+  mkdirSync(path.join(root, 'writing'));
+  mkdirSync(path.join(root, 'series'));
   return root;
 }
 
@@ -225,15 +234,52 @@ describe('loader missing content root (#128)', () => {
     }
   });
 
-  it('an existing but empty root is valid: no Articles, no Series', () => {
+  it('a root holding neither writing/ nor series/ throws, naming the path and both folders (#153)', () => {
     const root = mkdtempSync(path.join(tmpdir(), 'blogsite-empty-'));
     tmpRoots.push(root);
+    for (const call of [() => getArticles(root), () => getSeries(root)]) {
+      const err = thrown(call);
+      expect(err.file).toBe(root);
+      expect(err.field).toBe('content root');
+      expect(err.message).toContain('writing/');
+      expect(err.message).toContain('series/');
+    }
+  });
+
+  it('an empty CONTENT_DIR does not silently mean the working directory (#153)', () => {
+    const before = process.env.CONTENT_DIR;
+    process.env.CONTENT_DIR = '';
+    try {
+      expect(thrown(() => getArticles()).field).toBe('content root');
+      expect(thrown(() => getSeries()).field).toBe('content root');
+    } finally {
+      if (before === undefined) delete process.env.CONTENT_DIR;
+      else process.env.CONTENT_DIR = before;
+    }
+  });
+
+  it('a root with empty writing/ and series/ folders is valid: no Articles, no Series', () => {
+    const root = emptySite();
     expect(getArticles(root)).toEqual([]);
+    expect(getSeries(root)).toEqual([]);
+  });
+
+  it('the repository content/ is a valid site (CI builds it by default)', () => {
+    const repoContent = path.resolve(__dirname, '../../content');
+    expect(() => getArticles(repoContent)).not.toThrow();
+    expect(() => getSeries(repoContent)).not.toThrow();
+  });
+
+  it('a root with only writing/ still loads (one required folder is enough to be a site)', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'blogsite-half-'));
+    tmpRoots.push(root);
+    mkdirSync(path.join(root, 'writing'));
     expect(getSeries(root)).toEqual([]);
   });
 
   it('a root without an optional collection folder still reads it as empty', () => {
     expect(readCollection('concepts', fixtures)).toEqual([]);
+    expect(readCollection('concepts', emptySite())).toEqual([]);
   });
 });
 
@@ -258,6 +304,33 @@ describe('loader messages say the one fix (#129)', () => {
     expect(err.message).toContain('YYYY-MM-DD');
     expect(err.message).toMatch(/remove the key/);
     expect(err.message).not.toMatch(/received null/);
+  });
+
+  it('a blank required field says to give it a value, never to remove the key (#154)', () => {
+    const root = copyOfFixtures();
+    editFile(root, 'writing/first-post.mdx', (t) => t.replace(/^summary: .*$/m, 'summary:'));
+    const err = thrown(() => getArticles(root));
+    expect(err.field).toBe('summary');
+    expect(err.message).toContain('is blank: give it a value');
+    expect(err.message).not.toMatch(/remove the key/);
+  });
+
+  it('a blank required date says to give it a value as YYYY-MM-DD, never to remove the key (#154)', () => {
+    const root = copyOfFixtures();
+    editFile(root, 'writing/first-post.mdx', (t) => t.replace(/^date: .*$/m, 'date:'));
+    const err = thrown(() => getArticles(root));
+    expect(err.field).toBe('date');
+    expect(err.message).toContain('give it a value as YYYY-MM-DD');
+    expect(err.message).not.toMatch(/remove the key/);
+  });
+
+  it('a series member with slug: "" gets the friendly message, not zod text (#154)', () => {
+    const root = copyOfFixtures();
+    editFile(root, 'series/pipelines.md', (t) => t.replace('planned: Idempotent loads', 'slug: ""'));
+    const err = thrown(() => getSeries(root));
+    expect(err.field).toBe('members.2.slug');
+    expect(err.message).toContain('is blank: give it a value');
+    expect(err.message).not.toMatch(/Too small|expected string/);
   });
 
   it('a missing required field says it is missing and how to add it', () => {
