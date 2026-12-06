@@ -1,0 +1,8 @@
+{
+  "entries": [
+    { "id": "card-ok", "title": "Fixture card", "source": "newberry", "url": "https://digital.newberry.org/gallery/fixture", "file": "card.png", "credit": "From the Newberry Library", "rights": "cleared", "fill": "red" },
+    { "id": "card-uncleared", "title": "Fixture card, rights unknown", "source": "newberry", "url": "https://digital.newberry.org/gallery/fixture-2", "file": "card.png", "rights": "pending" },
+    { "id": "flickr-unchecked", "title": "Fixture Flickr photo", "source": "flickr", "url": "https://www.flickr.com/photos/myqsl/1", "file": "card.png", "rights": "cleared", "licence": "unchecked" },
+    { "id": "flickr-ok", "title": "Fixture Flickr photo, licence read", "source": "flickr", "url": "https://www.flickr.com/photos/myqsl/2", "file": "card.png", "rights": "cleared", "licence": "checked", "licence_name": "CC BY 2.0" }
+  ]
+}
