@@ -5,7 +5,7 @@ import { CustomEase } from 'gsap/CustomEase';
 import { cubicBezier } from 'motion';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { registerSiteEase, SITE_EASE } from '../../src/motion/ease';
-import { lockScroll, setLenis, unlockScroll } from '../../src/motion/scroll';
+import { lockScroll, scrollToId, setLenis, unlockScroll } from '../../src/motion/scroll';
 import { EASE } from '../../src/motion/tokens';
 
 const root = path.resolve(__dirname, '../..');
@@ -55,6 +55,7 @@ describe('motion', () => {
   });
 
   it('lockScroll is reference-counted', () => {
+    stubDocument();
     const lenis = fakeLenis();
     setLenis(lenis);
     lockScroll();
@@ -81,13 +82,39 @@ describe('motion', () => {
     expect(style.overflow).toBe('');
   });
 
+  it('a lock holds inline overflow hidden with Lenis too, so scrollbar-gutter keeps the page still (#142)', () => {
+    const style = stubDocument();
+    const lenis = fakeLenis();
+    setLenis(lenis);
+    lockScroll();
+    expect(lenis.stopped).toBe(true);
+    expect(style.overflow, 'Lenis lock: lenis.css overflow:clip ignores scrollbar-gutter, inline hidden does not').toBe('hidden');
+    unlockScroll();
+    expect(lenis.stopped).toBe(false);
+    expect(style.overflow).toBe('');
+  });
+
+  it('html reserves the scrollbar gutter site-wide (#142)', () => {
+    expect(read('app/globals.css')).toMatch(/html\s*\{[^}]*scrollbar-gutter:\s*stable/);
+  });
+
+  it('scrollToId reads a fresh Lenis limit before it scrolls (#147)', () => {
+    const calls: string[] = [];
+    const lenis = { ...fakeLenis(), resize: () => void calls.push('resize'), scrollTo: () => void calls.push('scrollTo') };
+    setLenis(lenis);
+    vi.stubGlobal('document', { getElementById: () => ({}) });
+    vi.stubGlobal('location', { hash: '#probe' });
+    expect(scrollToId('probe')).toBe(true);
+    expect(calls, 'resize first: the cached limit is up to 250ms stale').toEqual(['resize', 'scrollTo']);
+  });
+
   it('a lock survives Lenis arriving or leaving (reduced motion switched live)', () => {
     const style = stubDocument();
     lockScroll();
     const lenis = fakeLenis();
     setLenis(lenis);
     expect(lenis.stopped, 'Lenis created during a lock starts stopped').toBe(true);
-    expect(style.overflow, 'html overflow handed over to Lenis').toBe('');
+    expect(style.overflow, 'html keeps the lock (gutter rule applies in both modes)').toBe('hidden');
     setLenis(null);
     expect(style.overflow, 'Lenis gone during a lock: html holds it').toBe('hidden');
     unlockScroll();
@@ -116,6 +143,21 @@ describe('motion', () => {
       expect(src, file).not.toMatch(/scrollRestoration/);
       expect(src, file).not.toMatch(/(window|document)\.addEventListener\(\s*['"]scroll['"]/);
     }
+  });
+
+  it('the tooltip and the press lens add no scroll listener of their own (#143)', () => {
+    for (const file of ['src/components/ui/press-lens.tsx', 'src/components/ui/tooltip/tooltip.tsx']) {
+      const src = read(file);
+      expect(src, file).not.toMatch(/addEventListener\(\s*['"]scroll['"]/);
+      expect(src, file).toMatch(/onScrollStart\(/);
+    }
+  });
+
+  it('the EASE_CSS comment says what it is for (#143)', () => {
+    const tokens = read('src/motion/tokens.ts');
+    expect(tokens).not.toMatch(/CustomEase\.create/);
+    expect(tokens).toMatch(/CSS string/);
+    expect(tokens).toMatch(/src\/motion\/ease\.ts/);
   });
 
   it('gsap and lenis never load statically (off the first paint)', () => {

@@ -2,8 +2,12 @@
 // - scrollToId(id, { immediate? }): in-page jumps. Lenis when it runs, native `scrollIntoView` otherwise; both land at
 //   the target's `scroll-margin-top` (--anchor-offset, app/globals.css). The hash updates with pushState. Returns false
 //   when no element has that id.
-// - lockScroll() / unlockScroll(): reference-counted, for overlays (palette, menu sheet, dock list). Lenis stopped, or
-//   `overflow: hidden` on html when Lenis is off. Mark the overlay's own scroll box `data-lenis-prevent`.
+// - lockScroll() / unlockScroll(): reference-counted, for overlays (palette, menu sheet, dock list). Lenis stopped (when
+//   it runs) and `overflow: hidden` on html in both modes: lenis.css uses `overflow: clip`, which ignores
+//   `scrollbar-gutter: stable` (app/globals.css), so the inline value is what keeps the page from shifting sideways.
+//   Mark the overlay's own scroll box `data-lenis-prevent`.
+// - onScrollStart(cb): the only way a component hears that the page started to scroll (ScrollTrigger's `scrollStart`
+//   event; works under Lenis and native scroll). No component adds its own `scroll` listener.
 // - whenScrollMotion(setup): every ScrollTrigger animation. Waits for the runtime, then runs
 //   `setup({ gsap, ScrollTrigger, reduced })` inside `gsap.matchMedia()`, once per motion-preference branch. With
 //   `reduced: true` setup must `gsap.set` the end state, no tween. Return a cleanup if needed; the returned disposer
@@ -43,28 +47,22 @@ const htmlOverflow = (hidden: boolean) => {
 export function setLenis(next: Lenis | null): void {
   if (next === lenis) return;
   lenis = next;
-  if (locks === 0) return;
-  if (next) {
-    next.stop();
-    htmlOverflow(false);
-  } else {
-    htmlOverflow(true);
-  }
+  if (locks > 0) next?.stop();
 }
 
 export function lockScroll(): void {
   locks += 1;
   if (locks > 1) return;
-  if (lenis) lenis.stop();
-  else htmlOverflow(true);
+  lenis?.stop();
+  htmlOverflow(true);
 }
 
 export function unlockScroll(): void {
   if (locks === 0) return;
   locks -= 1;
   if (locks > 0) return;
-  if (lenis) lenis.start();
-  else htmlOverflow(false);
+  lenis?.start();
+  htmlOverflow(false);
 }
 
 /** The id the URL hash names, decoded ('' when there is none or it is malformed). */
@@ -79,10 +77,27 @@ export function hashId(hash: string = location.hash): string {
 export function scrollToId(id: string, { immediate = false }: { immediate?: boolean } = {}): boolean {
   const el = document.getElementById(id);
   if (!el) return false;
-  if (lenis) lenis.scrollTo(el, { immediate, force: true }); // force: a stopped (locked) Lenis still jumps, like native
-  else el.scrollIntoView({ block: 'start' });
+  if (lenis) {
+    lenis.resize(); // its limit is re-read up to 250ms after a layout change; a stale one stops the jump short
+    lenis.scrollTo(el, { immediate, force: true }); // force: a stopped (locked) Lenis still jumps, like native
+  } else el.scrollIntoView({ block: 'start' });
   if (hashId() !== id) history.pushState(null, '', `#${encodeURIComponent(id)}`);
   return true;
+}
+
+/** Calls `cb` when the page starts to scroll (wheel, keys, touch, a jump). Returns the disposer. */
+export function onScrollStart(cb: () => void): () => void {
+  let disposed = false;
+  let off = () => {};
+  void runtimeReady.then(({ ScrollTrigger }) => {
+    if (disposed) return;
+    ScrollTrigger.addEventListener('scrollStart', cb);
+    off = () => ScrollTrigger.removeEventListener('scrollStart', cb);
+  });
+  return () => {
+    disposed = true;
+    off();
+  };
 }
 
 export function whenScrollMotion(setup: ScrollMotionSetup): () => void {

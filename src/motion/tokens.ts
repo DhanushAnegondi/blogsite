@@ -2,7 +2,7 @@
 // tests/e01/tokens.test.ts fails when they drift.
 export const EASE: [number, number, number, number] = [0.23, 1, 0.32, 1];
 
-/** The same curve as a CSS string, for GSAP `CustomEase.create` (AD-19, registered by #115). */
+/** The same curve as a CSS string, for CSS and WAAPI. GSAP does not take it (CustomEase reads it as an SVG path): it uses `EASE.join(',')` in src/motion/ease.ts. */
 export const EASE_CSS = `cubic-bezier(${EASE.join(', ')})`;
 
 /** Milliseconds: colour change, plate (hover/press surface), reflow (layout and presence). */

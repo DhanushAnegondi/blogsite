@@ -10,6 +10,7 @@ import { animate, type AnimationPlaybackControls } from 'motion/react';
 import { useEffect, useRef } from 'react';
 import { EASE } from '../../motion/tokens';
 import { prefersReducedMotion } from '../../motion/reduced';
+import { onScrollStart } from '../../motion/scroll';
 import { PRESS, pressAllowed, step, type PressEffect, type PressEvent, type PressPhase } from './press-lens-logic';
 
 const FILTER_ID = 'press-lens-filter';
@@ -116,13 +117,13 @@ export function PressLens() {
     document.addEventListener('pointerdown', onDown);
     document.addEventListener('pointerup', onUp);
     document.addEventListener('pointercancel', onUp);
-    document.addEventListener('scroll', onUp, { passive: true, capture: true });
+    const offScroll = onScrollStart(onUp); // a scroll ends the press (AD-19: no listener of our own)
     document.addEventListener('selectionchange', onSelection);
     return () => {
       document.removeEventListener('pointerdown', onDown);
       document.removeEventListener('pointerup', onUp);
       document.removeEventListener('pointercancel', onUp);
-      document.removeEventListener('scroll', onUp, { capture: true });
+      offScroll();
       document.removeEventListener('selectionchange', onSelection);
       lensAnim?.stop();
       scaleAnim?.stop();

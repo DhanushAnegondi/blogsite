@@ -22,6 +22,7 @@ import {
 import { flushSync } from 'react-dom';
 import { DUR, EASE } from '../../../motion/tokens';
 import { prefersReducedMotion } from '../../../motion/reduced';
+import { onScrollStart } from '../../../motion/scroll';
 import { createTooltipController, inputAllowsTooltip, placeLeft, placeTop } from './logic';
 
 type Item = { id: string; label: string; shortcut?: string };
@@ -107,11 +108,11 @@ export function TooltipGroup({ children }: { children: ReactNode }) {
     };
     const onMove = () => controller.close();
     document.addEventListener('keydown', onKey);
-    window.addEventListener('scroll', onMove, { capture: true, passive: true });
+    const offScroll = onScrollStart(onMove); // AD-19: no scroll listener of our own
     window.addEventListener('resize', onMove);
     return () => {
       document.removeEventListener('keydown', onKey);
-      window.removeEventListener('scroll', onMove, { capture: true });
+      offScroll();
       window.removeEventListener('resize', onMove);
     };
   }, [controller]);

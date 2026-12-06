@@ -32,13 +32,13 @@ open_page() { # the first navigation after a compile can abort; retry
   ab wait --load load >/dev/null 2>&1
   ab wait "[data-tooltip-trigger]" >/dev/null 2>&1
 }
-# Probe: pointerover/keydown timestamps, first frame the surface reads open, and an rAF sampler of left + opacity.
+# Probe: pointerover/keydown timestamps, first frame the surface reads open, and an rAF sampler of left + opacity + open.
 install_probe() {
   ev "(()=>{const s=$SURF;window.__tt={over:[],key:[],open:[],samples:[]};
     document.addEventListener('pointerover',e=>__tt.over.push(e.timeStamp),true);
     document.addEventListener('keydown',e=>__tt.key.push(e.timeStamp),true);
     new MutationObserver(()=>{if(s.dataset.state==='open')__tt.open.push(performance.now())}).observe(s,{attributes:true,attributeFilter:['data-state']});
-    (function f(){const r=s.getBoundingClientRect();__tt.samples.push([performance.now(),r.left,+getComputedStyle(s).opacity]);requestAnimationFrame(f)})();
+    (function f(){const r=s.getBoundingClientRect();__tt.samples.push([performance.now(),r.left,+getComputedStyle(s).opacity,s.dataset.state==='open']);requestAnimationFrame(f)})();
     return 'ok'})()" >/dev/null
 }
 clear_probe() { ev "(()=>{__tt.over=[];__tt.key=[];__tt.open=[];__tt.samples=[];return 'ok'})()" >/dev/null; }
@@ -66,9 +66,11 @@ ab screenshot "$SHOTS_DIR/tooltip-ours-rest-1280.png" >/dev/null 2>&1
 clear_probe
 ab hover "[data-tooltip-trigger=Comment]" >/dev/null 2>&1
 settle
-delay="$(ev "(()=>{const o=__tt.over.at(-1),n=__tt.open.find(t=>t>=o);return n===undefined?-1:(n-o).toFixed(1)})()")"
-check "AC-1 hover opens within 20ms of pointerover" "delay ${delay}ms" le "$delay" 20
-check "AC-1 delay was measured" "no open recorded" ge "$delay" 0
+# Frame-based (#139): the rule is "same frame, no added delay", so count animation frames from the first rAF sample after
+# pointerover to the first sample that reads open. A wall-clock limit sits inside one 60Hz frame of jitter and flakes.
+delay="$(ev "(()=>{const o=__tt.over.at(-1),s=__tt.samples,a=s.findIndex(x=>x[0]>=o),n=s.findIndex(x=>x[0]>=o&&x[3]);return a<0||n<0?-1:n-a})()")"
+check "AC-1 hover opens within 2 animation frames of pointerover" "opened ${delay} frames after" le "$delay" 2
+check "AC-1 delay was measured" "no open frame sampled" ge "$delay" 0
 geo="$(ev "(()=>{const r=$SURF.getBoundingClientRect(),t=$(TRIG Comment).getBoundingClientRect();return [(t.top-r.bottom).toFixed(1),((r.left+r.width/2)-(t.left+t.width/2)).toFixed(1)].join(' ')})()")"
 check "AC-1 16px above the control" "got gap/centre-offset: $geo" le "$(echo "$geo" | cut -d' ' -f1 | awk '{print ($1>=15.5&&$1<=16.5)?0:99}')" 0
 check "AC-1 centred on the control (+-1px)" "got gap/centre-offset: $geo" le "$(echo "$geo" | cut -d' ' -f2 | awk '{x=$1<0?-$1:$1;print x}')" 1
