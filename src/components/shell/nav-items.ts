@@ -4,6 +4,9 @@ import type { Series } from '../../content';
 
 export type NavItem = { href: string; label: string };
 
+/** The one-line description the rail and the menu sheet both print. */
+export const DESCRIPTION = 'Write-ups of things I built and measured, and notes on papers I rebuilt.';
+
 /** Hick's law: never more than 7 links in the rail. */
 export const MAX_NAV = 7;
 

@@ -34,7 +34,7 @@ fresh() { # fresh <path> <width> <height>: a clean page at a size (the first nav
   ab open "$BASE_URL$1" >/dev/null 2>&1 || ab open "$BASE_URL$1" >/dev/null 2>&1
   ab wait --load load >/dev/null 2>&1
   ab wait "[data-nav-link]" >/dev/null 2>&1
-  if [ "$2" -ge 1024 ]; then ab wait "[data-theme-toggle]" >/dev/null 2>&1; fi # the toggle mounts after hydration
+  if [ "$2" -ge 1024 ]; then ab wait "[data-rail] [data-theme-toggle]" >/dev/null 2>&1; fi # the toggle mounts after hydration
 }
 SCROLLFIT="return document.documentElement.scrollWidth<=window.innerWidth"
 if [ "$SUGGESTIONS" = on ]; then LINKS=7; else LINKS=6; fi
@@ -128,19 +128,19 @@ check "AC-2 the Tab after Search leaves the rail" "" eq "$(ev "return document.q
 # --- #141: a pressed lens button scales once; a forwarded ref reaches the tooltip anchor --------------------------
 fresh / 1440 900
 SCALE_FN='const sc=(el)=>{const s=getComputedStyle(el);const m=s.transform==="none"?1:parseFloat(s.transform.slice(7));const p=s.scale==="none"?1:parseFloat(s.scale);return +(m*p).toFixed(4)};'
-pos="$(ev "const r=document.querySelector('[data-theme-toggle]').getBoundingClientRect();return Math.round(r.left+r.width/2)+' '+Math.round(r.top+r.height/2)")"
+pos="$(ev "const r=document.querySelector('[data-rail] [data-theme-toggle]').getBoundingClientRect();return Math.round(r.left+r.width/2)+' '+Math.round(r.top+r.height/2)")"
 ab mouse move ${pos% *} ${pos#* } >/dev/null 2>&1
 sleep 0.5
 got="$(ev "const s=document.querySelector('[data-tooltip-surface]');return s.dataset.state+'|'+s.querySelector('[data-active]').innerText.trim()")"
 check "#141 the theme toggle is the tooltip anchor (ref reached the button)" "got $got" eq "$got" "open|Dark mode"
 ab mouse down >/dev/null 2>&1
 sleep 0.4
-got="$(ev "$SCALE_FN const b=document.querySelector('[data-theme-toggle]');return sc(b)+'|'+b.getBoundingClientRect().width.toFixed(1)")"
+got="$(ev "$SCALE_FN const b=document.querySelector('[data-rail] [data-theme-toggle]');return sc(b)+'|'+b.getBoundingClientRect().width.toFixed(1)")"
 check "#141 pressed toggle: scale 0.97 once (width 42.7)" "got $got" eq "$got" "0.97|42.7"
 ab mouse up >/dev/null 2>&1
 sleep 0.3
-ab click "[data-theme-toggle]" >/dev/null 2>&1
-got="$(ev "const b=document.querySelector('[data-theme-toggle]');return b.querySelectorAll('svg').length+'|'+(b.querySelectorAll('svg *').length>0)+'|'+[...b.querySelectorAll('svg *')].flatMap((e)=>e.getAnimations()).length")"
+ab click "[data-rail] [data-theme-toggle]" >/dev/null 2>&1
+got="$(ev "const b=document.querySelector('[data-rail] [data-theme-toggle]');return b.querySelectorAll('svg').length+'|'+(b.querySelectorAll('svg *').length>0)+'|'+[...b.querySelectorAll('svg *')].flatMap((e)=>e.getAnimations()).length")"
 check "#141 the toggle's icon animates after a click (icon motion found its svg through the merged ref)" "got $got" ge "${got##*|}" 1
 
 # --- phone: top bar, no rail ------------------------------------------------------------------------------------
@@ -150,6 +150,8 @@ check "phone: rail is gone, top bar is 56px with Search" "got $got" eq "$got" "n
 check "phone: no horizontal scroll" "" eq "$(ev "$SCROLLFIT")" true
 got="$(ev "const r=document.querySelector('[data-top-bar] [data-search]').getBoundingClientRect();const w=document.querySelector('[data-top-bar] [data-wordmark]').getBoundingClientRect();return (r.height>=44&&r.width>=44)+'|'+(w.height>=44)+'|'+(w.right<=r.left)")"
 check "phone: top bar controls are >=44px, Search is right of the wordmark" "got $got" eq "$got" "true|true|true"
+got="$(ev "const b=document.querySelector('[data-top-bar] [data-search]'),k=b.querySelector('[data-key-hint]');return (k?getComputedStyle(k).display:'none')+'|'+b.getAttribute('aria-label')+'|'+(b.getBoundingClientRect().height>=44)")"
+check "#150 phone: the key hint is hidden, Search keeps its name and 44px" "got $got" eq "$got" "none|Search|true"
 ab press Tab >/dev/null 2>&1
 check "phone: first Tab is the skip link" "" eq "$(ev "return document.activeElement.textContent")" "Skip to content"
 ab screenshot "$SHOTS_DIR/shell-375.png" >/dev/null 2>&1

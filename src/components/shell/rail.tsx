@@ -4,7 +4,7 @@
 import Link from 'next/link';
 import { ThemeToggle } from './theme-toggle';
 import { Nav } from './nav';
-import type { NavItem } from './nav-items';
+import { DESCRIPTION, type NavItem } from './nav-items';
 import { SearchButton } from './search-button';
 
 export default function Rail({ items }: { items: NavItem[] }) {
@@ -14,7 +14,7 @@ export default function Rail({ items }: { items: NavItem[] }) {
         dhanush
       </Link>
       <p data-rail-description className="mt-4 mb-7 text-ui text-text-secondary">
-        Write-ups of things I built and measured, and notes on papers I rebuilt.
+        {DESCRIPTION}
       </p>
       <Nav items={items} />
       <div className="mt-auto flex items-center gap-1">
