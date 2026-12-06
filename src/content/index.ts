@@ -4,10 +4,13 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import matter from 'gray-matter';
 import type { z } from 'zod';
+import { deriveFromBody, type Derived } from './headings';
+import { readMinutes } from './readtime';
 import { articleSchema, type ArticleFrontmatter } from './schema/article';
 import { seriesSchema, type SeriesFrontmatter } from './schema/series';
 
-export type Article = ArticleFrontmatter & { slug: string; file: string; body: string };
+/** `headings`, `proseText` and `wordCount` come from one mdast parse of `body` (AD-4); `readMinutes` from the word count (AD-5). */
+export type Article = ArticleFrontmatter & { slug: string; file: string; body: string } & Derived & { readMinutes: number };
 export type Series = SeriesFrontmatter & { slug: string; file: string };
 export type CollectionEntry = { slug: string; file: string; data: Record<string, unknown>; body: string };
 
@@ -75,7 +78,16 @@ function load(root: string): Loaded {
     seenLetters.set(s.call_letters, s.slug);
   }
 
-  const articles: Article[] = readCollection('writing', root).map((e) => ({ ...validate(articleSchema, e), slug: e.slug, file: e.file, body: e.body }));
+  const articles: Article[] = readCollection('writing', root).map((e) => {
+    const frontmatter = validate(articleSchema, e);
+    let derived: Derived;
+    try {
+      derived = deriveFromBody(e.body);
+    } catch (err) {
+      throw new ContentError(e.file, 'body', err instanceof Error ? err.message : String(err));
+    }
+    return { ...frontmatter, slug: e.slug, file: e.file, body: e.body, ...derived, readMinutes: readMinutes(derived.wordCount) };
+  });
   const stickerOwner = new Map<string, string>();
   for (const a of articles) {
     if (!bySlug.has(a.series)) {
