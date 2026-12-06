@@ -15,19 +15,21 @@
  * speck; at 250 the interior (alpha 224-254 noise) shatters into hundreds of pieces. 128 is the
  * midpoint, with the most margin to both failures, and matches AD-9.
  *
- * Deterministic: no clocks, no randomness; same PNGs in, same bytes out (same sharp/libwebp).
+ * Deterministic: no clocks, no randomness; same PNGs in, same bytes out on the same sharp, libwebp and
+ * CPU class. If another machine's SIMD paths change the bytes, regenerate and commit all 140 files together.
  * The raw folder lives in the main checkout only. From a worktree, point at it:
  *   STICKERS_SRC=D:/Projects/WebDesign/Blogsite/assets/stickers npm run art:stickers
  * Relative imports with .ts extensions only, no enums (AD-9: Node type stripping).
  */
-import { mkdirSync, readdirSync } from 'node:fs';
-import { basename, join, resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { mkdirSync, readdirSync, realpathSync } from 'node:fs';
+import { basename, extname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 
 export const ALPHA_THRESHOLD = 128;
 export const CSS_SIZES = [56, 64, 72, 96, 120, 160, 280];
 export const DENSITIES = [1, 2];
+const WEBP = { quality: 85, alphaQuality: 100, effort: 4 };
 
 const root = fileURLToPath(new URL('../../..', import.meta.url));
 
@@ -62,13 +64,16 @@ const withAlpha = (rgba: Uint8Array, alpha: Uint8Array) => {
 
 /** Clean every PNG in srcDir and write its sizes into outDir. Returns the file names written. */
 export async function runStickers({ srcDir, outDir }: { srcDir: string; outDir: string }): Promise<string[]> {
-  const pngs = readdirSync(srcDir).filter((f) => f.endsWith('.png')).sort();
+  const pngs = readdirSync(srcDir).filter((f) => /\.png$/i.test(f)).sort();
   if (!pngs.length) throw new Error(`no sticker PNGs in ${srcDir}`);
   mkdirSync(outDir, { recursive: true });
   const written: string[] = [];
   for (const png of pngs) {
-    const id = basename(png, '.png');
+    const id = basename(png, extname(png));
     const { data, info } = await sharp(join(srcDir, png)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    if (info.channels !== 4 || info.width !== info.height) {
+      throw new Error(`${png}: expected a square RGBA image, got ${info.width}x${info.height} with ${info.channels} channels`);
+    }
     const alpha = cleanAlpha(data.filter((_, i) => i % 4 === 3), info.width, info.height);
     const clean = withAlpha(data, alpha);
     for (const css of CSS_SIZES) {
@@ -90,9 +95,8 @@ export async function runStickers({ srcDir, outDir }: { srcDir: string; outDir: 
   return written;
 }
 
-const WEBP = { quality: 85, alphaQuality: 100, effort: 4 };
-
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+// Run only as a script, not when a test imports it. realpath: argv[1] keeps junctions and drive-letter case.
+if (process.argv[1] && realpathSync.native(resolve(process.argv[1])) === realpathSync.native(fileURLToPath(import.meta.url))) {
   const srcDir = process.env.STICKERS_SRC ?? join(root, 'assets', 'stickers');
   const files = await runStickers({ srcDir, outDir: join(root, 'public', 'stickers') });
   console.log(`art:stickers wrote ${files.length} files from ${srcDir}`);
