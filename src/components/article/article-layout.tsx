@@ -56,7 +56,8 @@ function metaLine(article: Article, series: Series | undefined): string {
  *
  * Wide (>= 1200): 620 column + 40 gap + 200 "In this post". Desktop and below: the column alone, the dock instead.
  * The cover box has its final size before the image loads (CLS 0): 180x225 beside the title from 768px, 96x120 on
- * phone. It is lazy and never taller than the title block's grid row, so the h1 text stays the LCP element.
+ * phone, and lazy. LCP stays text at every tier: measured on the fixture it is the first paragraph (620px of 17/28 text
+ * outweighs both the h1 and the 180x225 cover), never the cover, even with a real cover image (tests/e2e/e02-article.sh).
  */
 export default function ArticleLayout({ article, articles, series, children }: ArticleLayoutProps) {
   const own = series.find((s) => s.slug === article.series);
