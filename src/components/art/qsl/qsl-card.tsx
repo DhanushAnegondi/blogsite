@@ -1,17 +1,22 @@
 import type { ReactNode } from 'react';
 import EndCardArt, { DEFAULT_QSL_BY, endFields, type EndCardData } from './end-card-art';
+import NoSignalArt, { noSignalCaption, noSignalLabel, type NoSignalData } from './no-signal';
+import ReceiptArt, { RECEIPT_H, receiptCaption, receiptHoles, receiptLabel, type ReceiptData } from './receipt';
 import { CARD_H, CARD_W, DIE_CUT, DIE_CUT_FILL, STOCKS, isStockName, type StockName } from './stock';
 
 /**
  * The QSL card frame (E05-REQ-11/12): cream die-cut, one saturated stock, a role="img" art with the full label, and an
- * Inter 12 caption directly under it that repeats the fields as text. The card has no animation (INV-4); the receipt's
- * 150ms fade is added by the receipt variant (#36), not here.
+ * Inter 12 caption directly under it that repeats the fields as text. The frame has no animation (INV-4); the only
+ * motion on any card is the receipt's pen values fading in over 150ms (receipt.tsx). All three variants are server
+ * components: nothing here pulls a client runtime into a page (lessons 2026-12-06, #160).
  */
 
-/** Variants join this union as they land; the end card is the first (#35), receipt and no signal follow (#36). */
-export type QslCardProps = { variant: 'end'; stock?: StockName } & EndCardData;
+export type QslCardProps =
+  | ({ variant: 'end'; stock?: StockName } & EndCardData)
+  | ({ variant: 'receipt'; stock?: StockName } & ReceiptData)
+  | ({ variant: 'no-signal'; stock?: StockName } & NoSignalData);
 
-const STOCK_FOR: Record<QslCardProps['variant'], StockName> = { end: 'orange' };
+const STOCK_FOR: Record<QslCardProps['variant'], StockName> = { end: 'orange', receipt: 'pink', 'no-signal': 'lilac' };
 
 export function endLabel(p: EndCardData): string {
   const f = endFields(p);
@@ -33,25 +38,61 @@ export function endCaption(p: EndCardData): string {
   return [f.callSign, `Freq ${f.freq}`, `Ch ${f.ch}`, `Ur Sig ${f.sig}`, remarks ? `Remarks ${remarks.toUpperCase()}` : ''].filter(Boolean).join(' \u00b7 ');
 }
 
-function Frame({ stock, label, caption, children }: { stock: StockName; label: string; caption: string; children: ReactNode }) {
+/** A rounded rectangle as a path, so punched holes can share it under fill-rule evenodd. */
+const rrect = (x: number, y: number, w: number, h: number, r: number) =>
+  `M${x + r} ${y}H${x + w - r}A${r} ${r} 0 0 1 ${x + w} ${y + r}V${y + h - r}A${r} ${r} 0 0 1 ${x + w - r} ${y + h}H${x + r}A${r} ${r} 0 0 1 ${x} ${y + h - r}V${y + r}A${r} ${r} 0 0 1 ${x + r} ${y}Z`;
+const punch = ({ cx, cy, r }: { cx: number; cy: number; r: number }) => `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
+
+type Hole = { cx: number; cy: number; r: number };
+
+function Frame({ stock, label, caption, height = CARD_H, maxW = 'max-w-[620px]', holes, children }: { stock: StockName; label: string; caption: string; height?: number; maxW?: string; holes?: Hole[]; children: ReactNode }) {
+  const inner = { x: DIE_CUT, y: DIE_CUT, w: CARD_W - 2 * DIE_CUT, h: height - 2 * DIE_CUT };
+  const cut = holes?.map(punch).join('') ?? '';
   return (
-    <figure className="m-0 w-full min-w-[288px] max-w-[620px]">
-      <svg viewBox={`0 0 ${CARD_W} ${CARD_H}`} role="img" aria-label={label} className="block h-auto w-full">
-        <rect data-qsl="die-cut" className={DIE_CUT_FILL} width={CARD_W} height={CARD_H} rx={12} />
-        <rect data-qsl="stock" className={STOCKS[stock].fill} x={DIE_CUT} y={DIE_CUT} width={CARD_W - 2 * DIE_CUT} height={CARD_H - 2 * DIE_CUT} rx={7} />
+    <figure className={`m-0 w-full min-w-[288px] ${maxW}`}>
+      <svg viewBox={`0 0 ${CARD_W} ${height}`} role="img" aria-label={label} className="block h-auto w-full">
+        {holes ? (
+          <>
+            <path data-qsl="die-cut" className={DIE_CUT_FILL} fillRule="evenodd" d={rrect(0, 0, CARD_W, height, 12) + cut} />
+            <path data-qsl="stock" className={STOCKS[stock].fill} fillRule="evenodd" d={rrect(inner.x, inner.y, inner.w, inner.h, 7) + cut} />
+          </>
+        ) : (
+          <>
+            <rect data-qsl="die-cut" className={DIE_CUT_FILL} width={CARD_W} height={height} rx={12} />
+            <rect data-qsl="stock" className={STOCKS[stock].fill} x={inner.x} y={inner.y} width={inner.w} height={inner.h} rx={7} />
+          </>
+        )}
         {children}
       </svg>
-      <figcaption className="mt-2 text-meta tabular-nums text-gray-11">{caption}</figcaption>
+      <figcaption className="mt-2 text-meta tabular-nums text-gray-11 [overflow-wrap:anywhere]">{caption}</figcaption>
     </figure>
   );
 }
 
 export default function QslCard(props: QslCardProps) {
-  const { variant, stock = STOCK_FOR[variant], ...data } = props;
+  const stock = props.stock ?? STOCK_FOR[props.variant];
   if (!isStockName(stock)) throw new Error(`qsl card: stock must be one of ${Object.keys(STOCKS).join(', ')}, got ${JSON.stringify(stock)}`);
-  return (
-    <Frame stock={stock} label={endLabel(data)} caption={endCaption(data)}>
-      <EndCardArt data={data} />
-    </Frame>
-  );
+  switch (props.variant) {
+    case 'receipt': {
+      return (
+        <Frame stock={stock} label={receiptLabel(props)} caption={receiptCaption(props)} height={RECEIPT_H} maxW="max-w-[560px]" holes={receiptHoles()}>
+          <ReceiptArt data={props} />
+        </Frame>
+      );
+    }
+    case 'no-signal': {
+      return (
+        <Frame stock={stock} label={noSignalLabel(props)} caption={noSignalCaption(props)} maxW="max-w-[560px]">
+          <NoSignalArt data={props} />
+        </Frame>
+      );
+    }
+    default: {
+      return (
+        <Frame stock={stock} label={endLabel(props)} caption={endCaption(props)}>
+          <EndCardArt data={props} />
+        </Frame>
+      );
+    }
+  }
 }

@@ -196,3 +196,18 @@
     transform: none !important;
   }
 }
+
+/* The QSL receipt's pen values fade in over 150ms when the server confirms (E05-REQ-11); the card has no other motion. */
+@keyframes qsl-fade {
+  from {
+    opacity: 0;
+  }
+}
+.qsl-fade {
+  animation: qsl-fade 150ms var(--ease) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .qsl-fade {
+    animation: none;
+  }
+}
