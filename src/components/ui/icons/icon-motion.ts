@@ -2,7 +2,10 @@
 // Transform and opacity are accelerated, so each animation is a real Web Animation (`getAnimations()` shows it).
 // Every run ends by writing its final pose to the element's style and releasing the stage, so a run that is cut
 // short (another icon claims the stage, or the pointer leaves mid-nudge) leaves the glyph at a true pose.
-import { animate } from 'motion';
+// `motion/mini`, not `motion`: the full `animate` keeps one motion value per element, so a second animate() on the glyph
+// stops the first, samples its mid-flight pose and renders it a frame later, over the final pose end() already wrote (issue 136).
+// The mini `animate` is a plain Web Animation with no motion value: cancel() writes nothing, end() has the last word.
+import { animate } from 'motion/mini';
 import { EASE } from '../../../motion/tokens';
 import { prefersReducedMotion } from '../../../motion/reduced';
 import { claimStage } from './registry';

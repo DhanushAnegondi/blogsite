@@ -232,7 +232,7 @@ export function TooltipButton({
       {...rest}
       {...props}
       data-tooltip-trigger={label}
-      className={`grid size-11 place-items-center rounded-dock-item text-dock-ink transition-colors hover:bg-dock-line hover:text-dock-ink-hover focus-visible:text-dock-ink-hover ${className ?? ''}`}
+      className={`grid size-11 place-items-center rounded-dock-item text-dock-ink transition-colors hover:bg-dock-line hover:text-dock-ink-hover focus-visible:text-dock-ink-hover focus-visible:outline-dock-ink-hover ${className ?? ''}`}
     >
       {children}
     </button>
