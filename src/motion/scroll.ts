@@ -2,8 +2,10 @@
 // - scrollToId(id, { immediate? }): in-page jumps. Lenis when it runs, native `scrollIntoView` otherwise; both land at
 //   the target's `scroll-margin-top` (--anchor-offset, app/globals.css). The hash updates with pushState. Returns false
 //   when no element has that id.
-// - lockScroll() / unlockScroll(): reference-counted, for overlays (palette, menu sheet, dock list). Lenis stopped, or
-//   `overflow: hidden` on html when Lenis is off. Mark the overlay's own scroll box `data-lenis-prevent`.
+// - lockScroll() / unlockScroll(): reference-counted, for overlays (palette, menu sheet, dock list). Lenis stopped (when
+//   it runs) and `overflow: hidden` on html in both modes: lenis.css uses `overflow: clip`, which ignores
+//   `scrollbar-gutter: stable` (app/globals.css), so the inline value is what keeps the page from shifting sideways.
+//   Mark the overlay's own scroll box `data-lenis-prevent`.
 // - whenScrollMotion(setup): every ScrollTrigger animation. Waits for the runtime, then runs
 //   `setup({ gsap, ScrollTrigger, reduced })` inside `gsap.matchMedia()`, once per motion-preference branch. With
 //   `reduced: true` setup must `gsap.set` the end state, no tween. Return a cleanup if needed; the returned disposer
@@ -43,28 +45,22 @@ const htmlOverflow = (hidden: boolean) => {
 export function setLenis(next: Lenis | null): void {
   if (next === lenis) return;
   lenis = next;
-  if (locks === 0) return;
-  if (next) {
-    next.stop();
-    htmlOverflow(false);
-  } else {
-    htmlOverflow(true);
-  }
+  if (locks > 0) next?.stop();
 }
 
 export function lockScroll(): void {
   locks += 1;
   if (locks > 1) return;
-  if (lenis) lenis.stop();
-  else htmlOverflow(true);
+  lenis?.stop();
+  htmlOverflow(true);
 }
 
 export function unlockScroll(): void {
   if (locks === 0) return;
   locks -= 1;
   if (locks > 0) return;
-  if (lenis) lenis.start();
-  else htmlOverflow(false);
+  lenis?.start();
+  htmlOverflow(false);
 }
 
 /** The id the URL hash names, decoded ('' when there is none or it is malformed). */

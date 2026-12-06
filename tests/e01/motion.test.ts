@@ -55,6 +55,7 @@ describe('motion', () => {
   });
 
   it('lockScroll is reference-counted', () => {
+    stubDocument();
     const lenis = fakeLenis();
     setLenis(lenis);
     lockScroll();
@@ -81,6 +82,22 @@ describe('motion', () => {
     expect(style.overflow).toBe('');
   });
 
+  it('a lock holds inline overflow hidden with Lenis too, so scrollbar-gutter keeps the page still (#142)', () => {
+    const style = stubDocument();
+    const lenis = fakeLenis();
+    setLenis(lenis);
+    lockScroll();
+    expect(lenis.stopped).toBe(true);
+    expect(style.overflow, 'Lenis lock: lenis.css overflow:clip ignores scrollbar-gutter, inline hidden does not').toBe('hidden');
+    unlockScroll();
+    expect(lenis.stopped).toBe(false);
+    expect(style.overflow).toBe('');
+  });
+
+  it('html reserves the scrollbar gutter site-wide (#142)', () => {
+    expect(read('app/globals.css')).toMatch(/html\s*\{[^}]*scrollbar-gutter:\s*stable/);
+  });
+
   it('scrollToId reads a fresh Lenis limit before it scrolls (#147)', () => {
     const calls: string[] = [];
     const lenis = { ...fakeLenis(), resize: () => void calls.push('resize'), scrollTo: () => void calls.push('scrollTo') };
@@ -97,7 +114,7 @@ describe('motion', () => {
     const lenis = fakeLenis();
     setLenis(lenis);
     expect(lenis.stopped, 'Lenis created during a lock starts stopped').toBe(true);
-    expect(style.overflow, 'html overflow handed over to Lenis').toBe('');
+    expect(style.overflow, 'html keeps the lock (gutter rule applies in both modes)').toBe('hidden');
     setLenis(null);
     expect(style.overflow, 'Lenis gone during a lock: html holds it').toBe('hidden');
     unlockScroll();

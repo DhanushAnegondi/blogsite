@@ -219,6 +219,26 @@ return Math.round(document.getElementById('probe147').getBoundingClientRect().to
 check "#147 scrollToId in the same task as a layout change lands at --anchor-offset (+-2)" "got top/offset $got" near "${got%%/*}" "${got#*/}" 2
 ab screenshot "$SHOTS_DIR/scroll-147-1280.png" >/dev/null 2>&1
 
+# --- #142 a scroll lock moves nothing sideways. Needs classic scrollbars (headless hides them by default), so it runs in
+# its own session with AGENT_BROWSER_HIDE_SCROLLBARS=false; the check first proves a scrollbar is there.
+gutter_checks() { # gutter_checks <tag> <media...>
+  local tag="$1" keep="$SESSION" got
+  shift
+  SESSION="$keep-gutter"
+  AGENT_BROWSER_HIDE_SCROLLBARS=false fresh 1280 800 "$@"
+  ev "const c=document.createElement('div');c.id='fx-center';c.style.cssText='width:400px;margin:0 auto;height:10px';document.getElementById('fx').prepend(c);const r=document.createElement('div');r.id='fx-right';r.style.cssText='width:100px;margin-left:auto;height:10px';c.after(r);return 'ok'" >/dev/null
+  got="$(ev "return innerWidth-document.documentElement.clientWidth")"
+  check "$tag #142 the page has a classic scrollbar (the check is not vacuous)" "scrollbar width $got" ge "$got" 8
+  got="$(ev "const m=()=>[document.getElementById('fx-center').getBoundingClientRect().left,document.getElementById('fx-right').getBoundingClientRect().right,document.getElementById('fx-anchor').getBoundingClientRect().left].map(v=>Math.round(v*10)/10).join('/');
+   const a=m();__motion.lockScroll();await new Promise(r=>setTimeout(r,200));const b=m();__motion.unlockScroll();await new Promise(r=>setTimeout(r,200));return [a,b,m()].join('|')")"
+  check "$tag #142 centred, right-aligned and left-aligned content sit at the same x before and during lockScroll() (layout width, not clientWidth: an empty gutter reads as 0)" "got before|locked|after $got" eq "$(echo "$got" | cut -d'|' -f1)" "$(echo "$got" | cut -d'|' -f2)"
+  check "$tag #142 ... and after unlockScroll()" "got $got" eq "$(echo "$got" | cut -d'|' -f1)" "$(echo "$got" | cut -d'|' -f3)"
+  ab close >/dev/null 2>&1
+  SESSION="$keep"
+}
+gutter_checks "[provider]"
+gutter_checks "[reduced]" reduced-motion
+
 # --- screenshot: desktop, scrolled, sticky box visible ----------------------------------------------------------------
 frame_shot "$SHOTS_DIR/scroll-1280.png"
 
