@@ -236,3 +236,53 @@ describe('loader missing content root (#128)', () => {
     expect(readCollection('concepts', fixtures)).toEqual([]);
   });
 });
+
+describe('loader messages say the one fix (#129)', () => {
+  it('a series member that is neither { slug } nor { planned } says so', () => {
+    const root = copyOfFixtures();
+    editFile(root, 'series/pipelines.md', (t) => t.replace('planned: Idempotent loads', 'plan: Idempotent loads'));
+    const err = thrown(() => getSeries(root));
+    expect(err.field).toBe('members.2');
+    expect(err.file).toMatch(/series\/pipelines\.md$/);
+    expect(err.message).toMatch(/slug/);
+    expect(err.message).toMatch(/planned/);
+    expect(err.message).not.toMatch(/Invalid input$/);
+  });
+
+  it('a blank humanized says to give a date or remove the key', () => {
+    const root = copyOfFixtures();
+    editFile(root, 'writing/first-post.mdx', (t) => t.replace(/^humanized: .*$/m, 'humanized:'));
+    const err = thrown(() => getArticles(root));
+    expect(err.field).toBe('humanized');
+    expect(err.file).toMatch(/first-post\.mdx$/);
+    expect(err.message).toContain('YYYY-MM-DD');
+    expect(err.message).toMatch(/remove the key/);
+    expect(err.message).not.toMatch(/received null/);
+  });
+
+  it('a missing required field says it is missing and how to add it', () => {
+    const root = copyOfFixtures();
+    editFile(root, 'writing/second-post.mdx', (t) => t.replace(/^summary: .*\n/m, ''));
+    const err = thrown(() => getArticles(root));
+    expect(err.field).toBe('summary');
+    expect(err.message).toMatch(/missing/);
+    expect(err.message).not.toMatch(/received undefined/);
+  });
+
+  it('a file with two problems lists both fields in one error', () => {
+    const root = copyOfFixtures();
+    editFile(root, 'writing/second-post.mdx', (t) => t.replace(/^date: .*\n/m, '').replace(/^summary: .*\n/m, ''));
+    const err = thrown(() => getArticles(root));
+    expect(err.field).toBe('date'); // the first, kept for callers that read one field
+    expect(err.fields).toEqual(['date', 'summary']);
+    expect(err.message).toContain('"date"');
+    expect(err.message).toContain('"summary"');
+    expect(err.message).toContain('second-post.mdx');
+  });
+
+  it('a file with one problem lists one field', () => {
+    const root = copyOfFixtures();
+    editFile(root, 'writing/first-post.mdx', (t) => t.replace('sticker: hello', 'sticker: nope'));
+    expect(thrown(() => getArticles(root)).fields).toEqual(['sticker']);
+  });
+});

@@ -1,7 +1,9 @@
 import { z } from 'zod';
 
 // A member is a published-or-draft Article file (`slug`) or a title announced before it exists (`planned`).
-const member = z.union([z.object({ slug: z.string().min(1) }).strict(), z.object({ planned: z.string().min(1) }).strict()]);
+const member = z.union([z.object({ slug: z.string().min(1) }).strict(), z.object({ planned: z.string().min(1) }).strict()], {
+  error: 'is not a member: write { slug: <file name in content/writing> } for a written piece or { planned: <title> } for an unwritten one, with no other key',
+});
 
 export const STOCKS = ['orange', 'lime', 'cyan', 'mustard'] as const;
 
