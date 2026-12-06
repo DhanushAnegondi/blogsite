@@ -89,6 +89,14 @@ return a.getAttribute('aria-current')+'|'+bar.width+'|'+(bar.backgroundColor===g
 check "AC-4 /about: About has aria-current=page and a 2px gray-12 bar, no other bar" "got $got" eq "$got" "page|2px|true|1|true"
 got="$(ev "return document.querySelectorAll('[data-rail] [aria-current]').length")"
 check "AC-4 /about: exactly one aria-current" "got $got" eq "$got" 1
+# #151: the link colour and the bar opacity fade on the colour duration and the one curve; reduced motion ends in the same state.
+NAVFADE="const a=document.querySelector('[data-rail] [data-nav-link][href=\"/about\"]');const l=getComputedStyle(a),b=getComputedStyle(a,'::before');return [l.transitionProperty.includes('color'),b.transitionProperty,l.transitionDuration,b.transitionDuration,l.transitionTimingFunction,b.transitionTimingFunction,b.opacity].join('|')"
+got="$(ev "$NAVFADE")"
+check "#151 link colour and bar opacity fade 0.15s on --ease" "got $got" eq "$got" "true|opacity|0.15s|0.15s|cubic-bezier(0.23, 1, 0.32, 1)|cubic-bezier(0.23, 1, 0.32, 1)|1"
+ab set media light reduced-motion >/dev/null 2>&1
+got="$(ev "$NAVFADE")"
+check "#151 reduced motion: duration 0s, bar still at opacity 1" "got $got" eq "$got" "true|opacity|0s|0s|cubic-bezier(0.23, 1, 0.32, 1)|cubic-bezier(0.23, 1, 0.32, 1)|1"
+ab set media light >/dev/null 2>&1
 ab screenshot "$SHOTS_DIR/shell-about-1440.png" >/dev/null 2>&1
 
 # --- AC-5 and #124: skip link ------------------------------------------------------------------------------------
