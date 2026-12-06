@@ -44,6 +44,7 @@ export function createIconMotion(svg: SVGSVGElement, spec: IconSpec, initial: st
   let state = initial;
   let hot = false;
   let stopRun: (() => void) | null = null;
+  let toggleRun: (() => void) | null = null; // the run that is a state toggle, while it is the live one
 
   const current = (el: Element): Pose => {
     const cs = getComputedStyle(el);
@@ -82,20 +83,31 @@ export function createIconMotion(svg: SVGSVGElement, spec: IconSpec, initial: st
     leave() {
       if (!hot) return;
       hot = false;
-      if (!prefersReducedMotion()) run([nudgeTo(REST)], NUDGE_MS);
+      if (prefersReducedMotion()) {
+        // Reduced motion was switched on mid-hover: end any run and drop the nudge at once.
+        stopRun?.();
+        nudgeEl.style.transform = REST;
+      } else run([nudgeTo(REST)], NUDGE_MS);
     },
     setState(next) {
       if (next === state) return;
       const prev = state;
       state = next;
-      if (prefersReducedMotion()) return;
+      if (prefersReducedMotion()) {
+        stopRun?.(); // React already painted the new pose; a late end() must not overwrite it
+        return;
+      }
       const jobs: Job[] = [];
       for (const [name, poses] of Object.entries(spec.parts)) {
         const el = partEl(name);
-        if (el) jobs.push({ el, keyframes: [poses[prev], poses[next]] });
+        // A toggle caught mid-flight starts from where the glyph is; otherwise from the pose it just left.
+        if (el && poses[prev] && poses[next]) jobs.push({ el, keyframes: [toggleRun && toggleRun === stopRun ? current(el) : poses[prev], poses[next]] });
       }
       if (hot) jobs.push(nudgeTo(spec.nudge(next)));
-      if (jobs.length) run(jobs, spec.toggleMs);
+      if (jobs.length) {
+        run(jobs, spec.toggleMs);
+        toggleRun = stopRun;
+      }
     },
     press() {
       if (prefersReducedMotion()) return;

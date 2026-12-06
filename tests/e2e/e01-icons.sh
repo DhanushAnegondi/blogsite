@@ -73,7 +73,7 @@ done
 for n in search dockTop; do
   ab hover "[data-icon=$n]" >/dev/null 2>&1; ab wait 300 >/dev/null 2>&1
   got="$(echo "return getComputedStyle(window.__ic.sel('$n').querySelector('[data-part=nudge]')).transform" | ev)"
-  [ "$got" != none ] && echo "PASS AC-1 real hover $n holds the nudge pose ($got)" || { echo "FAIL AC-1 real hover $n: transform none"; failed=1; }
+  [[ "$got" =~ ^matrix ]] && [ "$got" != "matrix(1, 0, 0, 1, 0, 0)" ] && echo "PASS AC-1 real hover $n holds the nudge pose ($got)" || { echo "FAIL AC-1 real hover $n: transform none"; failed=1; }
 done
 ab hover body >/dev/null 2>&1
 open_page; echo "$HELPER" | ev >/dev/null
@@ -142,7 +142,7 @@ return a + '>' + window.__ic.running().join('+') + '|' + window.__ic.sel('menu')
 JS
 )"
 IFS='|' read -r run mstate mtop <<<"$got"
-ok=0; [ "$run" = "menu>search" ] && [ "$mstate" = open ] && [[ "$mtop" =~ ^matrix ]] && ok=1
+ok=0; [ "$run" = "menu>search" ] && [ "$mstate" = open ] && [ "$mtop" = "matrix(0.707107, 0.707107, -0.707107, 0.707107, 0, 6)" ] && ok=1
 [ $ok = 1 ] && echo "PASS AC-2 takeover: menu toggle snapped to its open pose when search started ($run)" || { echo "FAIL AC-2 takeover: got $got"; failed=1; }
 
 # --- shots: rest, hover, toggled per icon (1280 and 375)
@@ -176,7 +176,7 @@ return max + '|' + matchMedia('(prefers-reduced-motion: reduce)').matches + '|' 
 JS
 )"
 IFS='|' read -r maxanim rm mstate mtop ctrans <<<"$got"
-ok=0; [ "$maxanim" = 0 ] && [ "$rm" = true ] && [ "$mstate" = open ] && [[ "$mtop" =~ ^matrix ]] && [[ "$ctrans" =~ ^matrix ]] && ok=1
+ok=0; [ "$maxanim" = 0 ] && [ "$rm" = true ] && [ "$mstate" = open ] && [ "$mtop" = "matrix(0.707107, 0.707107, -0.707107, 0.707107, 0, 6)" ] && [ "$ctrans" = "matrix(-1, 0, 0, -1, 0, 0)" ] && ok=1
 [ $ok = 1 ] && echo "PASS AC-3 reduced motion: 0 animations on hover, focus and click; final poses painted ($got)" || { echo "FAIL AC-3 reduced motion: got $got"; failed=1; }
 ab set media light >/dev/null 2>&1
 
