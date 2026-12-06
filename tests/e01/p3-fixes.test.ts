@@ -70,3 +70,15 @@ describe('#144 preview pane series link is a 44px target (Fitts)', () => {
   });
 });
 
+describe('#151 rail current-route bar and colour transition (E01-REQ-31)', () => {
+  const nav = read('src/components/shell/nav.tsx');
+  it('link colour and the bar opacity transition on the token duration and curve', () => {
+    expect(nav).toMatch(/\btransition-colors\b/);
+    expect(nav).toMatch(/\bbefore:transition-opacity\b/);
+    // Tailwind reads the duration and curve from the theme defaults, which are the tokens.
+    const css = read('app/globals.css');
+    expect(css).toMatch(/--default-transition-duration:\s*var\(--dur-colour\)/);
+    expect(css).toMatch(/--default-transition-timing-function:\s*var\(--ease\)/);
+  });
+});
+
