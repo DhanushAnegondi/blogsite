@@ -53,15 +53,15 @@ got="$(ev "$ROWS.map(r=>r.firstElementChild.textContent.trim()).join('|')")"
 check "AC-3 second pipelines row has no label" "got $got" eq "$got" "Papers|Pipelines|"
 got="$(ev "[...document.querySelectorAll('[data-series-label]')].map(l=>l.title===l.textContent).every(Boolean)")"
 check "#138 every series label carries its full name as title" "got $got" eq "$got" true
-got="$(ev "(()=>{const l=document.querySelector('[data-series-label]');l.textContent='System Design DE';return [l.scrollHeight<=l.clientHeight,l.parentElement.getBoundingClientRect().height].join('|')})()")"
-check "#138 'System Design DE' shows whole (no clipping) and the row stays 44px" "got $got" eq "$got" "true|44"
+got="$(ev "(()=>{const l=document.querySelector('[data-series-label]');return ['System Design DE','Data Modeling Atlas','Data Engineering Pipelines'].map(n=>{l.textContent=n;return l.scrollHeight<=l.clientHeight&&l.parentElement.getBoundingClientRect().height===44}).join('|')})()")"
+check "#138 #158 real series names show whole (no clipping, 2 lines) and the row stays 44px" "got $got" eq "$got" "true|true|true"
 got="$(ev "document.body.innerText.includes('Work in progress')")"
 check "AC-6 draft absent from /" "got $got" eq "$got" false
 got="$(ev "document.querySelectorAll('main button, main [role=tab], main [role=checkbox]').length")"
 check "Hick: no filter chips" "got $got" eq "$got" 0
 got="$(ev "(()=>{const s=getComputedStyle($ROWS[1].querySelector('span.block'));return s.fontSize+'/'+s.fontWeight})()")"
 check "title is ui 14px, weight 500 (hierarchy by weight, not size)" "got $got" eq "$got" "14px/500"
-got="$(ev "document.documentElement.scrollWidth===document.documentElement.clientWidth")"
+got="$(ev "document.documentElement.scrollWidth<=window.innerWidth")"
 check "no horizontal scroll at 1440" "got $got" eq "$got" true
 ab screenshot "$SHOTS_DIR/index-1440.png" >/dev/null 2>&1
 
@@ -98,8 +98,8 @@ for w in 375 320; do
   check "AC-4 meta line '{series} · {count} {unit}' at $w" "got $got" eq "$got" "Papers · 4,200 rows/s|Pipelines · 4,200 rows/s|Pipelines · 1 Nov 2026"
   got="$(ev "$ROWS.map(r=>{const t=r.querySelector('span.block'),lh=parseFloat(getComputedStyle(t).lineHeight);return Math.round(t.getBoundingClientRect().height/lh)<=2}).every(Boolean)")"
   check "AC-4 title at most 2 lines at $w" "got $got" eq "$got" true
-  got="$(ev "document.documentElement.scrollWidth===document.documentElement.clientWidth")"
-  check "AC-4 no horizontal scroll at $w (scrollWidth == clientWidth)" "got $got" eq "$got" true
+  got="$(ev "document.documentElement.scrollWidth<=window.innerWidth")"
+  check "AC-4 no horizontal scroll at $w (scrollWidth <= innerWidth)" "got $got" eq "$got" true
   got="$(ev "$ROWS.every(r=>r.getBoundingClientRect().width>=44)")"
   check "AC-4 rows are full-width 44px+ targets at $w" "got $got" eq "$got" true
   ab screenshot "$SHOTS_DIR/index-$w.png" >/dev/null 2>&1

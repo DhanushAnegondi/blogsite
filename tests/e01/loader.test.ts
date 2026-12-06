@@ -324,6 +324,29 @@ describe('loader messages say the one fix (#129)', () => {
     expect(err.message).not.toMatch(/remove the key/);
   });
 
+  it("a quoted-empty date or humanized says is blank, not zod's Invalid ISO date (#159)", () => {
+    for (const [key, field] of [['date', 'date'], ['humanized', 'humanized']] as const) {
+      const root = copyOfFixtures();
+      editFile(root, 'writing/first-post.mdx', (t) => t.replace(new RegExp(`^${key}: .*$`, 'm'), `${key}: ''`));
+      const err = thrown(() => getArticles(root));
+      expect(err.field).toBe(field);
+      expect(err.file).toMatch(/first-post\.mdx$/);
+      expect(err.message).toContain('is blank: give it a value as YYYY-MM-DD');
+      expect(err.message).not.toMatch(/Invalid ISO date/);
+    }
+  });
+
+  it('a whitespace-only summary or title fails as blank (#159)', () => {
+    for (const key of ['summary', 'title']) {
+      const root = copyOfFixtures();
+      editFile(root, 'writing/first-post.mdx', (t) => t.replace(new RegExp(`^${key}: .*$`, 'm'), `${key}: "   "`));
+      const err = thrown(() => getArticles(root));
+      expect(err.field).toBe(key);
+      expect(err.message).toContain('is blank: give it a value');
+      expect(err.message).not.toMatch(/remove the key/);
+    }
+  });
+
   it('a series member with slug: "" gets the friendly message, not zod text (#154)', () => {
     const root = copyOfFixtures();
     editFile(root, 'series/pipelines.md', (t) => t.replace('planned: Idempotent loads', 'slug: ""'));

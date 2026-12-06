@@ -108,3 +108,26 @@ describe('#140 harness routes read ENABLE_E2E_ROUTES per request', () => {
     }
   });
 });
+
+describe('#158 the series label column fits real series names on two lines', () => {
+  const row = read('src/components/shell/index-row.tsx');
+  const col = Number(row.match(/ grid-cols-\[(\d+)px_24px_/)?.[1]);
+  it('is wide enough for "Data Engineering Pipelines" at 12px (at least 100px), and no wider than 120px', () => {
+    expect(col).toBeGreaterThanOrEqual(100);
+    expect(col).toBeLessThanOrEqual(120);
+  });
+  it('still clamps a very long name at two lines, with the full name in title', () => {
+    const html = renderToStaticMarkup(
+      createElement(IndexList, { rows: [{ ...longSeries, series: 'A synthetic series name of forty chars' }] }),
+    );
+    const label = html.match(/<span[^>]*data-series-label[^>]*>/)![0];
+    expect(label).toContain('title="A synthetic series name of forty chars"');
+    expect(label).toMatch(/\bline-clamp-2\b/);
+  });
+});
+
+describe('#161 the "no horizontal scroll" e2e checks ignore the scrollbar gutter', () => {
+  it.each(['tests/e2e/e01-index.sh', 'tests/e2e/e01-plate.sh'])('%s never compares scrollWidth with clientWidth for equality', (f) => {
+    expect(read(f)).not.toMatch(/scrollWidth\s*===?\s*(document\.documentElement\.)?clientWidth/);
+  });
+});

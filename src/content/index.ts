@@ -94,12 +94,13 @@ function problemsOf(issue: z.core.$ZodIssue, data: unknown, schema: z.ZodType): 
   const field = issue.path.join('.') || 'frontmatter';
   const shape = /date|humanized/.test(field) ? ' as YYYY-MM-DD' : '';
   const blank = (): FieldProblem => ({ field, detail: `is blank: give it a value${shape}${isOptionalAt(schema, issue.path) ? ' or remove the key' : ''}` });
+  const value = valueAt(data, issue.path);
   if (issue.code === 'invalid_type') {
-    const value = valueAt(data, issue.path);
     if (value === undefined) return [{ field, detail: `is missing: add "${field}:"${shape} to the frontmatter` }];
     if (value === null) return [blank()];
   }
-  if (issue.code === 'too_small' && issue.origin === 'string' && valueAt(data, issue.path) === '') return [blank()];
+  // A blank string (`date: ''`, `summary: "   "`) fails as "too small", "invalid format" or a trim check: one message for all.
+  if (typeof value === 'string' && value.trim() === '') return [blank()];
   return [{ field, detail: issue.message }];
 }
 
