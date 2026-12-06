@@ -45,7 +45,15 @@ export const articleSchema = z
     cover: z.string().min(1), // `sticker` builds the fallback cover; anything else is a cover manifest id (E05)
     sources: z.array(source),
     facts: z.array(fact),
-    headline_fact: z.object({ id: z.string().min(1), unit: z.string().min(1) }).strict().optional(),
+    // `value` is the number the index row shows next to `unit`; it must appear in the named fact's text (checked below).
+    headline_fact: z
+      .object({
+        id: z.string().min(1),
+        value: z.preprocess((v) => (typeof v === 'number' ? String(v) : v), z.string().min(1)),
+        unit: z.string().min(1),
+      })
+      .strict()
+      .optional(),
   })
   .strict() // frontmatter carries no `slug`: the file name is the slug (AD-2)
   .superRefine((a, ctx) => {
@@ -55,8 +63,14 @@ export const articleSchema = z
         ctx.addIssue({ code: 'custom', path: ['facts', i, 'source'], message: `names no entry of sources: "${f.source}" (INV-17)` });
       }
     });
-    if (a.headline_fact && !a.facts.some((f) => f.id === a.headline_fact!.id)) {
-      ctx.addIssue({ code: 'custom', path: ['headline_fact', 'id'], message: `names no entry of facts: "${a.headline_fact.id}" (INV-17)` });
+    const headline = a.headline_fact;
+    if (headline) {
+      const named = a.facts.find((f) => f.id === headline.id);
+      if (!named) {
+        ctx.addIssue({ code: 'custom', path: ['headline_fact', 'id'], message: `names no entry of facts: "${headline.id}" (INV-17)` });
+      } else if (!named.text.includes(headline.value)) {
+        ctx.addIssue({ code: 'custom', path: ['headline_fact', 'value'], message: `"${headline.value}" does not appear in the text of fact "${named.id}" (INV-17)` });
+      }
     }
   });
 
