@@ -111,7 +111,8 @@ echo "PASS preflight: production build on $BASE_URL (RUNS=$RUNS)"
 if want jsweight; then
   for route in $ROUTES; do
     html="$(curl -s --compressed "$BASE_URL$route")"
-    srcs="$(printf '%s' "$html" | grep -o '<script[^>]*src="[^"]*"' | sed 's/.*src="//; s/"$//' | sort -u)"
+    # <script noModule> is the legacy-browser polyfill: no browser that can run the site's ES modules fetches it, so it is skipped (lead decision, #160)
+    srcs="$(printf '%s' "$html" | grep -o '<script[^>]*src="[^"]*"' | grep -iv 'nomodule' | sed 's/.*src="//; s/"$//' | sort -u)"
     total=0 n=0
     for s in $srcs; do
       b="$(curl -s -o /dev/null -H 'Accept-Encoding: gzip' -w '%{size_download}' "$BASE_URL$s")"
@@ -119,7 +120,7 @@ if want jsweight; then
     done
     kb="$(awk -v t="$total" 'BEGIN{printf "%.1f", t/1024}')"
     nj row "$OUT_DIR/raw.ndjson" "kind=jsweight;route=$route;scripts=$n;gzipBytes=$total;gzipKB=$kb"
-    echo "info  first-load JS $route: $n scripts, $kb KB gzip (script tags in the HTML; lazy chunks load after hydration, see jsKB in the vitals rows)"
+    echo "info  first-load JS $route: $n scripts, $kb KB gzip (script tags in the HTML, noModule polyfill skipped; lazy chunks load after hydration, see jsKB in the vitals rows)"
     check "AC-2 first-load JS $route < $JS_MAX_KB KB gzip" "got $kb KB" le "$kb" "$JS_MAX_KB"
   done
 fi
