@@ -145,6 +145,21 @@ describe('motion', () => {
     }
   });
 
+  it('the tooltip and the press lens add no scroll listener of their own (#143)', () => {
+    for (const file of ['src/components/ui/press-lens.tsx', 'src/components/ui/tooltip/tooltip.tsx']) {
+      const src = read(file);
+      expect(src, file).not.toMatch(/addEventListener\(\s*['"]scroll['"]/);
+      expect(src, file).toMatch(/onScrollStart\(/);
+    }
+  });
+
+  it('the EASE_CSS comment says what it is for (#143)', () => {
+    const tokens = read('src/motion/tokens.ts');
+    expect(tokens).not.toMatch(/CustomEase\.create/);
+    expect(tokens).toMatch(/CSS string/);
+    expect(tokens).toMatch(/src\/motion\/ease\.ts/);
+  });
+
   it('gsap and lenis never load statically (off the first paint)', () => {
     // A value import of these packages anywhere in app/ or src/ puts them in some route's first-load JS (AD-11).
     // Type-only imports are erased; the Lenis stylesheet is CSS, not JS.

@@ -6,6 +6,8 @@
 //   it runs) and `overflow: hidden` on html in both modes: lenis.css uses `overflow: clip`, which ignores
 //   `scrollbar-gutter: stable` (app/globals.css), so the inline value is what keeps the page from shifting sideways.
 //   Mark the overlay's own scroll box `data-lenis-prevent`.
+// - onScrollStart(cb): the only way a component hears that the page started to scroll (ScrollTrigger's `scrollStart`
+//   event; works under Lenis and native scroll). No component adds its own `scroll` listener.
 // - whenScrollMotion(setup): every ScrollTrigger animation. Waits for the runtime, then runs
 //   `setup({ gsap, ScrollTrigger, reduced })` inside `gsap.matchMedia()`, once per motion-preference branch. With
 //   `reduced: true` setup must `gsap.set` the end state, no tween. Return a cleanup if needed; the returned disposer
@@ -81,6 +83,21 @@ export function scrollToId(id: string, { immediate = false }: { immediate?: bool
   } else el.scrollIntoView({ block: 'start' });
   if (hashId() !== id) history.pushState(null, '', `#${encodeURIComponent(id)}`);
   return true;
+}
+
+/** Calls `cb` when the page starts to scroll (wheel, keys, touch, a jump). Returns the disposer. */
+export function onScrollStart(cb: () => void): () => void {
+  let disposed = false;
+  let off = () => {};
+  void runtimeReady.then(({ ScrollTrigger }) => {
+    if (disposed) return;
+    ScrollTrigger.addEventListener('scrollStart', cb);
+    off = () => ScrollTrigger.removeEventListener('scrollStart', cb);
+  });
+  return () => {
+    disposed = true;
+    off();
+  };
 }
 
 export function whenScrollMotion(setup: ScrollMotionSetup): () => void {
