@@ -72,25 +72,41 @@ export function readCollection(dir: string, root: string = contentRoot()): Colle
 const valueAt = (data: unknown, keys: PropertyKey[]): unknown =>
   keys.reduce<unknown>((v, k) => (v !== null && typeof v === 'object' ? (v as Record<PropertyKey, unknown>)[k] : undefined), data);
 
-/** Zod says "expected string, received undefined"; an author needs "add it" or "give it a value or remove the key". */
-function problemsOf(issue: z.core.$ZodIssue, data: unknown): FieldProblem[] {
+/** True when the schema lets the key at `path` be absent: only then is "remove the key" good advice. */
+function isOptionalAt(schema: z.ZodType, path: PropertyKey[]): boolean {
+  type Node = { _zod: { def: { type: string; shape?: Record<PropertyKey, Node>; element?: Node; innerType?: Node }; optin?: string } };
+  const unwrap = (n: Node): Node => (n._zod.def.innerType && n._zod.def.type !== 'pipe' ? unwrap(n._zod.def.innerType) : n);
+  let node = schema as unknown as Node | undefined;
+  for (const key of path) {
+    if (!node) return false;
+    const def = unwrap(node)._zod.def;
+    node = def.type === 'object' ? def.shape?.[key] : def.type === 'array' ? def.element : undefined;
+  }
+  return node?._zod.optin === 'optional';
+}
+
+/** Zod says "expected string, received undefined"; an author needs "add it" or "give it a value" (an optional key may
+ *  also be removed). A member's blank `slug` is told the same way instead of zod's "Too small". */
+function problemsOf(issue: z.core.$ZodIssue, data: unknown, schema: z.ZodType): FieldProblem[] {
   if (issue.code === 'unrecognized_keys') {
     return issue.keys.map((k) => ({ field: [...issue.path, k].join('.'), detail: `is not a field of this file: remove it or fix the spelling` }));
   }
   const field = issue.path.join('.') || 'frontmatter';
+  const shape = /date|humanized/.test(field) ? ' as YYYY-MM-DD' : '';
+  const blank = (): FieldProblem => ({ field, detail: `is blank: give it a value${shape}${isOptionalAt(schema, issue.path) ? ' or remove the key' : ''}` });
   if (issue.code === 'invalid_type') {
     const value = valueAt(data, issue.path);
-    const shape = /date|humanized/.test(field) ? ' as YYYY-MM-DD' : '';
     if (value === undefined) return [{ field, detail: `is missing: add "${field}:"${shape} to the frontmatter` }];
-    if (value === null) return [{ field, detail: `is blank: give it a value${shape} or remove the key` }];
+    if (value === null) return [blank()];
   }
+  if (issue.code === 'too_small' && issue.origin === 'string' && valueAt(data, issue.path) === '') return [blank()];
   return [{ field, detail: issue.message }];
 }
 
 function validate<S extends z.ZodType>(schema: S, entry: CollectionEntry): z.output<S> {
   const result = schema.safeParse(entry.data);
   if (result.success) return result.data;
-  const [first, ...rest] = result.error.issues.flatMap((issue) => problemsOf(issue, entry.data));
+  const [first, ...rest] = result.error.issues.flatMap((issue) => problemsOf(issue, entry.data, schema));
   throw new ContentError(entry.file, first.field, first.detail, rest);
 }
 

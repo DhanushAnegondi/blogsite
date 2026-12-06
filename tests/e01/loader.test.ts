@@ -300,6 +300,33 @@ describe('loader messages say the one fix (#129)', () => {
     expect(err.message).not.toMatch(/received null/);
   });
 
+  it('a blank required field says to give it a value, never to remove the key (#154)', () => {
+    const root = copyOfFixtures();
+    editFile(root, 'writing/first-post.mdx', (t) => t.replace(/^summary: .*$/m, 'summary:'));
+    const err = thrown(() => getArticles(root));
+    expect(err.field).toBe('summary');
+    expect(err.message).toContain('is blank: give it a value');
+    expect(err.message).not.toMatch(/remove the key/);
+  });
+
+  it('a blank required date says to give it a value as YYYY-MM-DD, never to remove the key (#154)', () => {
+    const root = copyOfFixtures();
+    editFile(root, 'writing/first-post.mdx', (t) => t.replace(/^date: .*$/m, 'date:'));
+    const err = thrown(() => getArticles(root));
+    expect(err.field).toBe('date');
+    expect(err.message).toContain('give it a value as YYYY-MM-DD');
+    expect(err.message).not.toMatch(/remove the key/);
+  });
+
+  it('a series member with slug: "" gets the friendly message, not zod text (#154)', () => {
+    const root = copyOfFixtures();
+    editFile(root, 'series/pipelines.md', (t) => t.replace('planned: Idempotent loads', 'slug: ""'));
+    const err = thrown(() => getSeries(root));
+    expect(err.field).toBe('members.2.slug');
+    expect(err.message).toContain('is blank: give it a value');
+    expect(err.message).not.toMatch(/Too small|expected string/);
+  });
+
   it('a missing required field says it is missing and how to add it', () => {
     const root = copyOfFixtures();
     editFile(root, 'writing/second-post.mdx', (t) => t.replace(/^summary: .*\n/m, ''));
