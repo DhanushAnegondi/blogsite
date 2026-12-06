@@ -134,6 +134,14 @@ async function build() {
   );
 
   parts.push(
+    '## Missing evidence\n' +
+      (missing.length
+        ? `> [!WARNING]\n> ${missing.length} ${missing.length === 1 ? 'story has' : 'stories have'} no evidence screenshot in its comments.\n\n` +
+          missing.map((i) => `- ${link(i)} · ${i.state === 'open' ? 'review' : 'closed'}`).join('\n')
+        : '_none: every story in review or recently closed has a shot_'),
+  );
+
+  parts.push(
     '## Epics\n' +
       (epics.length
         ? epics
