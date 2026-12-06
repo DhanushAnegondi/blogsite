@@ -22,7 +22,7 @@ import {
 import { flushSync } from 'react-dom';
 import { DUR, EASE } from '../../../motion/tokens';
 import { prefersReducedMotion } from '../../../motion/reduced';
-import { onScrollStart } from '../../../motion/scroll';
+import { guardScroll, onScrollStart } from '../../../motion/scroll';
 import { createTooltipController, inputAllowsTooltip, placeLeft, placeTop } from './logic';
 
 type Item = { id: string; label: string; shortcut?: string };
@@ -85,21 +85,27 @@ export function TooltipGroup({ children }: { children: ReactNode }) {
     [stripX, width, x, y],
   );
 
-  useEffect(
-    () =>
-      controller.subscribe((id) => {
-        const reduced = prefersReducedMotion();
-        // Pointer events render at low priority; flush so the state attribute and aria wiring land in the same frame.
-        flushSync(() => setOpen(id));
-        if (id) {
-          moveTo(id);
-          if (reduced) opacity.jump(1);
-          else animate(opacity, 1, fadeIn);
-        } else if (reduced) opacity.jump(0);
-        else animate(opacity, 0, fadeOut);
-      }),
-    [controller, moveTo, opacity],
-  );
+  useEffect(() => {
+    let disarm = () => {};
+    const off = controller.subscribe((id) => {
+      // Before the motion runtime loads onScrollStart hears nothing: hold a scroll guard while a tooltip is open.
+      disarm();
+      disarm = id ? guardScroll(() => controller.close()) : () => {};
+      const reduced = prefersReducedMotion();
+      // Pointer events render at low priority; flush so the state attribute and aria wiring land in the same frame.
+      flushSync(() => setOpen(id));
+      if (id) {
+        moveTo(id);
+        if (reduced) opacity.jump(1);
+        else animate(opacity, 1, fadeIn);
+      } else if (reduced) opacity.jump(0);
+      else animate(opacity, 0, fadeOut);
+    });
+    return () => {
+      off();
+      disarm();
+    };
+  }, [controller, moveTo, opacity]);
 
   // Esc closes and focus stays where it is (Jakob's law). A scroll or resize moves the control from under the surface.
   useEffect(() => {

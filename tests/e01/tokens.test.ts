@@ -93,7 +93,7 @@ describe('tokens', () => {
 
 describe('theme script (AD-14)', () => {
   const layout = read('app/layout.tsx');
-  const source = layout.match(/const THEME_SCRIPT =\s*\n?\s*'([^']+)'/)?.[1];
+  const source = read('src/components/shell/theme-script.ts').match(/export const THEME_SCRIPT =\s*\n?\s*'([^']+)'/)?.[1];
 
   const run = (stored: string | null | 'throws', osDark: boolean) => {
     const el: { dataset: Record<string, string> } = { dataset: {} };
@@ -110,6 +110,8 @@ describe('theme script (AD-14)', () => {
 
   it('is inlined in the layout and html suppresses the hydration warning', () => {
     expect(source, 'THEME_SCRIPT const').toBeDefined();
+    expect(layout).toContain("import { THEME_SCRIPT } from '../src/components/shell/theme-script'");
+    expect(layout, 'one copy of the script, in theme-script.ts').not.toMatch(/localStorage\.getItem/);
     expect(layout).toContain('suppressHydrationWarning');
     expect(layout).toContain('dangerouslySetInnerHTML');
   });

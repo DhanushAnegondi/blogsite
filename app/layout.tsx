@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { getSeries } from '../src/content';
 import { buildNavItems } from '../src/components/shell/nav-items';
 import Shell from '../src/components/shell/shell';
+import { THEME_SCRIPT } from '../src/components/shell/theme-script';
 import { suggestionsEnabled } from '../src/lib/flags';
 import SmoothScroll from '../src/motion/smooth-scroll';
 import './globals.css';
@@ -17,11 +18,6 @@ const jetbrainsMono = JetBrains_Mono({
   variable: '--font-jetbrains-mono',
   preload: false,
 });
-
-// AD-14: the only reader of localStorage['theme']. Runs in <head>, before first paint, so there is no flash and no CLS.
-// A stored light|dark wins; anything else (empty, junk, blocked storage) follows prefers-color-scheme.
-const THEME_SCRIPT =
-  'var t;try{t=localStorage.getItem("theme")}catch(e){}if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t;';
 
 export const metadata: Metadata = {
   title: 'Dhanush Anegondi',

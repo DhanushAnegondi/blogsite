@@ -15,15 +15,22 @@ export type Article = ArticleFrontmatter & { slug: string; file: string; body: s
 export type Series = SeriesFrontmatter & { slug: string; file: string };
 export type CollectionEntry = { slug: string; file: string; data: Record<string, unknown>; body: string };
 
-/** A build-time content error. `file` is the path to the bad file, `field` the frontmatter key (dotted for nested). */
+/** A problem in one frontmatter field: its key (dotted for nested) and what is wrong and how to fix it. */
+export type FieldProblem = { field: string; detail: string };
+
+/** A build-time content error. `file` is the path to the bad file, `field` the frontmatter key (dotted for nested).
+ *  A file with several bad fields passes them all in `more`, so one build shows every fix; `field` stays the first. */
 export class ContentError extends Error {
+  readonly fields: string[];
   constructor(
     readonly file: string,
     readonly field: string,
     detail: string,
+    more: FieldProblem[] = [],
   ) {
-    super(`${file}: field "${field}": ${detail}`);
+    super([`${file}: field "${field}": ${detail}`, ...more.map((m) => `also field "${m.field}": ${m.detail}`)].join('\n'));
     this.name = 'ContentError';
+    this.fields = [field, ...more.map((m) => m.field)];
   }
 }
 
@@ -40,6 +47,9 @@ function displayPath(abs: string): string {
 
 /** Every `.md` / `.mdx` file in `content/<dir>`, frontmatter parsed but not validated, sorted by file name. */
 export function readCollection(dir: string, root: string = contentRoot()): CollectionEntry[] {
+  // A missing root is a misconfiguration (a mistyped CONTENT_DIR, the wrong working directory) and must not ship an
+  // empty site. An existing root without this one folder is fine: optional collections may be absent.
+  if (!existsSync(root)) throw new ContentError(root, 'content root', 'does not exist: create it or point CONTENT_DIR at the folder that holds writing/ and series/');
   const folder = path.join(root, dir);
   if (!existsSync(folder)) return [];
   return readdirSync(folder)
@@ -57,12 +67,29 @@ export function readCollection(dir: string, root: string = contentRoot()): Colle
     });
 }
 
+const valueAt = (data: unknown, keys: PropertyKey[]): unknown =>
+  keys.reduce<unknown>((v, k) => (v !== null && typeof v === 'object' ? (v as Record<PropertyKey, unknown>)[k] : undefined), data);
+
+/** Zod says "expected string, received undefined"; an author needs "add it" or "give it a value or remove the key". */
+function problemsOf(issue: z.core.$ZodIssue, data: unknown): FieldProblem[] {
+  if (issue.code === 'unrecognized_keys') {
+    return issue.keys.map((k) => ({ field: [...issue.path, k].join('.'), detail: `is not a field of this file: remove it or fix the spelling` }));
+  }
+  const field = issue.path.join('.') || 'frontmatter';
+  if (issue.code === 'invalid_type') {
+    const value = valueAt(data, issue.path);
+    const shape = /date|humanized/.test(field) ? ' as YYYY-MM-DD' : '';
+    if (value === undefined) return [{ field, detail: `is missing: add "${field}:"${shape} to the frontmatter` }];
+    if (value === null) return [{ field, detail: `is blank: give it a value${shape} or remove the key` }];
+  }
+  return [{ field, detail: issue.message }];
+}
+
 function validate<S extends z.ZodType>(schema: S, entry: CollectionEntry): z.output<S> {
   const result = schema.safeParse(entry.data);
   if (result.success) return result.data;
-  const issue = result.error.issues[0];
-  const field = [...issue.path, ...(issue.code === 'unrecognized_keys' ? [issue.keys[0]] : [])].join('.') || 'frontmatter';
-  throw new ContentError(entry.file, field, issue.message);
+  const [first, ...rest] = result.error.issues.flatMap((issue) => problemsOf(issue, entry.data));
+  throw new ContentError(entry.file, first.field, first.detail, rest);
 }
 
 type Loaded = { articles: Article[]; series: Series[] };

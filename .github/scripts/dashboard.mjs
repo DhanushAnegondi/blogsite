@@ -72,6 +72,8 @@ async function audit(issues, fetchComments) {
   }
   return rows;
 }
+const missingEvidenceLine = (n) => `${n} ${n === 1 ? 'story has' : 'stories have'} no evidence screenshot in ${n === 1 ? 'its' : 'their'} comments.`;
+
 function selfCheck() {
   const mk = (number, state, ls, extra = {}) => ({ number, state, title: `t${number}`, comments: 1, labels: ls.map((name) => ({ name })), ...extra });
   const img = (n, ext = 'png') => ({ body: `![x](https://raw.githubusercontent.com/${REPO}/evidence/${n}/20261206-0000-a.${ext})` });
@@ -94,6 +96,11 @@ function selfCheck() {
       const pass = got === want;
       if (!pass) bad++;
       console.log(`${pass ? 'PASS' : 'FAIL'} ${name} (expected ${want}, got ${got})`);
+    }
+    for (const [n, want] of [[1, '1 story has no evidence screenshot in its comments.'], [4, '4 stories have no evidence screenshot in their comments.']]) {
+      const got = missingEvidenceLine(n);
+      if (got !== want) bad++;
+      console.log(`${got === want ? 'PASS' : 'FAIL'} wording for ${n}: ${got}`);
     }
     process.exit(bad ? 1 : 0);
   })();
@@ -136,7 +143,7 @@ async function build() {
   parts.push(
     '## Missing evidence\n' +
       (missing.length
-        ? `> [!WARNING]\n> ${missing.length} ${missing.length === 1 ? 'story has' : 'stories have'} no evidence screenshot in its comments.\n\n` +
+        ? `> [!WARNING]\n> ${missingEvidenceLine(missing.length)}\n\n` +
           missing.map((i) => `- ${link(i)} · ${i.state === 'open' ? 'review' : 'closed'}`).join('\n')
         : '_none: every story in review or recently closed has a shot_'),
   );

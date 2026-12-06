@@ -212,3 +212,139 @@ describe('loader cross-file rules', () => {
     expect(readdirSync(path.join(fixtures, 'writing')).every((f) => f.endsWith('.mdx'))).toBe(true);
   });
 });
+
+describe('loader missing content root (#128)', () => {
+  it('a missing root throws a ContentError naming the resolved path', () => {
+    const missing = path.join(tmpdir(), 'blogsite-no-such-root-128');
+    for (const call of [() => getArticles(missing), () => getSeries(missing), () => readCollection('writing', missing)]) {
+      const err = thrown(call);
+      expect(err.file).toBe(missing);
+      expect(err.field).toBe('content root');
+      expect(err.message).toContain(missing);
+      expect(err.message).toContain('CONTENT_DIR');
+    }
+  });
+
+  it('an existing but empty root is valid: no Articles, no Series', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'blogsite-empty-'));
+    tmpRoots.push(root);
+    expect(getArticles(root)).toEqual([]);
+    expect(getSeries(root)).toEqual([]);
+  });
+
+  it('a root without an optional collection folder still reads it as empty', () => {
+    expect(readCollection('concepts', fixtures)).toEqual([]);
+  });
+});
+
+describe('loader messages say the one fix (#129)', () => {
+  it('a series member that is neither { slug } nor { planned } says so', () => {
+    const root = copyOfFixtures();
+    editFile(root, 'series/pipelines.md', (t) => t.replace('planned: Idempotent loads', 'plan: Idempotent loads'));
+    const err = thrown(() => getSeries(root));
+    expect(err.field).toBe('members.2');
+    expect(err.file).toMatch(/series\/pipelines\.md$/);
+    expect(err.message).toMatch(/slug/);
+    expect(err.message).toMatch(/planned/);
+    expect(err.message).not.toMatch(/Invalid input$/);
+  });
+
+  it('a blank humanized says to give a date or remove the key', () => {
+    const root = copyOfFixtures();
+    editFile(root, 'writing/first-post.mdx', (t) => t.replace(/^humanized: .*$/m, 'humanized:'));
+    const err = thrown(() => getArticles(root));
+    expect(err.field).toBe('humanized');
+    expect(err.file).toMatch(/first-post\.mdx$/);
+    expect(err.message).toContain('YYYY-MM-DD');
+    expect(err.message).toMatch(/remove the key/);
+    expect(err.message).not.toMatch(/received null/);
+  });
+
+  it('a missing required field says it is missing and how to add it', () => {
+    const root = copyOfFixtures();
+    editFile(root, 'writing/second-post.mdx', (t) => t.replace(/^summary: .*\n/m, ''));
+    const err = thrown(() => getArticles(root));
+    expect(err.field).toBe('summary');
+    expect(err.message).toMatch(/missing/);
+    expect(err.message).not.toMatch(/received undefined/);
+  });
+
+  it('a file with two problems lists both fields in one error', () => {
+    const root = copyOfFixtures();
+    editFile(root, 'writing/second-post.mdx', (t) => t.replace(/^date: .*\n/m, '').replace(/^summary: .*\n/m, ''));
+    const err = thrown(() => getArticles(root));
+    expect(err.field).toBe('date'); // the first, kept for callers that read one field
+    expect(err.fields).toEqual(['date', 'summary']);
+    expect(err.message).toContain('"date"');
+    expect(err.message).toContain('"summary"');
+    expect(err.message).toContain('second-post.mdx');
+  });
+
+  it('a file with one problem lists one field', () => {
+    const root = copyOfFixtures();
+    editFile(root, 'writing/first-post.mdx', (t) => t.replace('sticker: hello', 'sticker: nope'));
+    expect(thrown(() => getArticles(root)).fields).toEqual(['sticker']);
+  });
+});
+
+describe('headline_fact.value is a whole number token of the fact text (#134)', () => {
+  const setValue = (root: string, value: string) => editFile(root, 'writing/first-post.mdx', (t) => t.replace(/^ {2}value: .*$/m, `  value: ${value}`));
+  const loads = (root: string) => getArticles(root).find((a) => a.slug === 'first-post')!.headline_fact;
+  const fails = (root: string) => {
+    clearContentCache();
+    const err = thrown(() => getArticles(root));
+    expect(err.field).toBe('headline_fact.value');
+    expect(err.file).toMatch(/first-post\.mdx$/);
+    return err;
+  };
+
+  it('a piece of the number is rejected', () => {
+    for (const v of ['"4"', '"200"', '"20"', '"42"']) {
+      const root = copyOfFixtures();
+      setValue(root, v);
+      fails(root);
+    }
+  });
+
+  it('whitespace and punctuation only are rejected, and so are words', () => {
+    for (const v of ['" "', '","', '"rows"']) {
+      const root = copyOfFixtures();
+      setValue(root, v);
+      fails(root);
+    }
+  });
+
+  it('the whole number passes', () => {
+    const root = copyOfFixtures();
+    setValue(root, '"4,200"');
+    expect(loads(root)).toEqual({ id: 'rows', value: '4,200', unit: 'rows/s' });
+  });
+
+  it('a value must not start or end inside a longer number', () => {
+    const root = copyOfFixtures();
+    editFile(root, 'writing/first-post.mdx', (t) => t.replace('text: 4,200 rows per second', 'text: 14,200 rows per second'));
+    fails(root);
+    const other = copyOfFixtures();
+    editFile(other, 'writing/first-post.mdx', (t) => t.replace('text: 4,200 rows per second', 'text: 112 rows per second').replace(/^ {2}value: .*$/m, '  value: "12"'));
+    fails(other);
+    const decimal = copyOfFixtures();
+    editFile(decimal, 'writing/first-post.mdx', (t) => t.replace('text: 4,200 rows per second', 'text: 1.2 s median').replace(/^ {2}value: .*$/m, '  value: "12"'));
+    fails(decimal);
+  });
+
+  it('a number next to a sentence point or a unit still matches', () => {
+    for (const [text, value] of [['Median 12.', '12'], ['12ms median', '12'], ['(1.2) ratio', '1.2'], ['up 30% in 2026', '30'], ['4.50 s median', '4.50']] as const) {
+      const root = copyOfFixtures();
+      editFile(root, 'writing/first-post.mdx', (t) => t.replace('text: 4,200 rows per second', `text: ${JSON.stringify(text)}`).replace(/^ {2}value: .*$/m, `  value: ${JSON.stringify(value)}`));
+      expect(loads(root)!.value).toBe(value);
+      clearContentCache();
+    }
+  });
+
+  it('a bare YAML number that does not round-trip fails and says to quote it', () => {
+    const root = copyOfFixtures();
+    editFile(root, 'writing/first-post.mdx', (t) => t.replace('text: 4,200 rows per second', 'text: 4.50 s median').replace(/^ {2}value: .*$/m, '  value: 4.50'));
+    const err = fails(root);
+    expect(err.message).toMatch(/quote/i);
+  });
+});

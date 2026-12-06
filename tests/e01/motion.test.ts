@@ -137,11 +137,20 @@ describe('motion', () => {
     expect(read('app/layout.tsx')).toMatch(/<SmoothScroll\s*\/>/);
   });
 
-  it('no scrollRestoration write, no window scroll listener in the motion runtime', () => {
-    for (const file of [...sourceFiles('src/motion'), 'app/layout.tsx']) {
+  it('no scrollRestoration write, no permanent window scroll listener in the motion runtime', () => {
+    for (const file of [...sourceFiles('src/motion').map((f) => f.split(path.sep).join('/')), 'app/layout.tsx']) {
       const src = read(file);
       expect(src, file).not.toMatch(/scrollRestoration/);
-      expect(src, file).not.toMatch(/(window|document)\.addEventListener\(\s*['"]scroll['"]/);
+      // #115 AC-3 bans a listener the provider keeps for good. The one exception is guardScroll in scroll.ts (#152): a
+      // passive listener armed only while a tooltip is open or a press is held, and gone at the first event or disposal.
+      const listeners = src.match(/(window|document)\.addEventListener\(\s*['"]scroll['"][^)]*\)/g) ?? [];
+      expect(listeners, file).toHaveLength(file === 'src/motion/scroll.ts' ? 1 : 0);
+      if (file === 'src/motion/scroll.ts') {
+        expect(listeners[0]).toMatch(/passive:\s*true/);
+        const guard = src.slice(src.indexOf('export function guardScroll'), src.indexOf('export function onScrollStart'));
+        expect(guard, 'the only scroll listener sits inside guardScroll').toContain('addEventListener');
+        expect(guard, 'and is removed again').toMatch(/removeEventListener\(\s*['"]scroll['"]/);
+      }
     }
   });
 
@@ -150,7 +159,58 @@ describe('motion', () => {
       const src = read(file);
       expect(src, file).not.toMatch(/addEventListener\(\s*['"]scroll['"]/);
       expect(src, file).toMatch(/onScrollStart\(/);
+      expect(src, `${file}: a scroll still ends it before the motion runtime loads (#152)`).toMatch(/guardScroll\(/);
     }
+  });
+
+  describe('guardScroll: the scroll fallback before the runtime loads (#152)', () => {
+    type Listener = (e?: unknown) => void;
+    /** A window stand-in that records scroll listeners, and a fresh scroll module (its runtime flag starts unset). */
+    async function fresh() {
+      vi.resetModules();
+      const live = new Map<Listener, unknown>();
+      vi.stubGlobal('window', {
+        addEventListener: (type: string, fn: Listener, opts: unknown) => type === 'scroll' && live.set(fn, opts),
+        removeEventListener: (type: string, fn: Listener) => type === 'scroll' && live.delete(fn),
+      });
+      const scroll = await import('../../src/motion/scroll');
+      const fire = () => [...live.keys()].forEach((fn) => fn());
+      return { scroll, live, fire };
+    }
+
+    it('a scroll before the runtime calls back once and removes its own listener', async () => {
+      const { scroll, live, fire } = await fresh();
+      const cb = vi.fn();
+      scroll.guardScroll(cb);
+      expect(live.size).toBe(1);
+      expect([...live.values()][0]).toMatchObject({ passive: true });
+      fire();
+      expect(cb).toHaveBeenCalledTimes(1);
+      expect(live.size, 'gone after the first event').toBe(0);
+      fire();
+      expect(cb).toHaveBeenCalledTimes(1);
+    });
+
+    it('disposing before any scroll removes the listener without a call', async () => {
+      const { scroll, live, fire } = await fresh();
+      const cb = vi.fn();
+      scroll.guardScroll(cb)();
+      expect(live.size).toBe(0);
+      fire();
+      expect(cb).not.toHaveBeenCalled();
+    });
+
+    it('adds nothing once the runtime is up: ScrollTrigger owns it then', async () => {
+      const { scroll, live } = await fresh();
+      scroll.setScrollRuntime({} as never);
+      scroll.guardScroll(vi.fn());
+      expect(live.size).toBe(0);
+    });
+
+    it('nothing is added until a guard is armed: no listener at module level', async () => {
+      const { live } = await fresh();
+      expect(live.size).toBe(0);
+    });
   });
 
   it('the EASE_CSS comment says what it is for (#143)', () => {

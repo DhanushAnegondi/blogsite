@@ -1,10 +1,14 @@
 'use client';
 
 import Link from 'next/link';
+import { useLayoutEffect } from 'react';
+import { applyStoredTheme } from '../src/components/shell/theme-script';
 
 // E01-REQ-33: a route threw while rendering. The content area says so once, kindly, with two ways back. No sticker (a
 // crash is not a surprise to celebrate) and never the message or stack: they stay in the server log and the dev overlay.
+// On a hard load Next serves this shell without the root layout's head script, so the stored theme is applied here.
 export default function RouteError() {
+  useLayoutEffect(applyStoredTheme, []);
   return (
     <main id="main" className="mx-auto w-full max-w-[644px] px-4 py-12 md:px-3">
       <div data-render-error role="alert">

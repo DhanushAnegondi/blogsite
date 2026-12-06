@@ -1,3 +1,5 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -37,9 +39,15 @@ describe('buildIndexRows (E01-REQ-09, 27, 36)', () => {
     expect(formatDate('2026-12-31')).toBe('31 Dec 2026');
   });
 
-  it('is empty for an empty or missing collection', () => {
-    const none = path.resolve(__dirname, '../fixtures/does-not-exist');
-    expect(buildIndexRows(getArticles(none), getSeries(none))).toEqual([]);
+  it('is empty for an empty content root; a missing root throws instead (#128)', () => {
+    const none = mkdtempSync(path.join(tmpdir(), 'blogsite-index-empty-'));
+    try {
+      expect(buildIndexRows(getArticles(none), getSeries(none))).toEqual([]);
+    } finally {
+      rmSync(none, { recursive: true, force: true });
+    }
+    const missing = path.resolve(__dirname, '../fixtures/does-not-exist');
+    expect(() => getArticles(missing)).toThrow(/does not exist/);
   });
 });
 
