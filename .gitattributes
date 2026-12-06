@@ -1,2 +1,6 @@
-# Shell scripts run under bash in CI and Git Bash: keep LF on every checkout
+# Keep LF everywhere: CI is Linux, and Windows checkouts must match it (fixtures, shell scripts)
+* text=auto eol=lf
 *.sh text eol=lf
+*.png binary
+*.webp binary
+*.woff2 binary
