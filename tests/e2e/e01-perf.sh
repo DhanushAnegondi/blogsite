@@ -278,9 +278,9 @@ if want theme; then
       ev "localStorage.clear();window.__lat=null;
         const el=document.querySelector('$sel');
         el.addEventListener('click',(e)=>{const t0=e.timeStamp;const mo=new MutationObserver(()=>{mo.disconnect();requestAnimationFrame(()=>requestAnimationFrame(()=>{window.__lat=performance.now()-t0}))});mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']})},{capture:true,once:true});return 'armed'" >/dev/null
-      if [ "$w" -lt 1024 ]; then ab click "[data-menu-button]" >/dev/null 2>&1; sleep 0.6; fi
+      if [ "$w" -lt 1024 ]; then ab click "[data-menu-button]" >/dev/null 2>&1; ab wait --fn "document.querySelector('[data-menu-sheet]')?.dataset.open==='true'&&document.getAnimations().length===0" >/dev/null 2>&1; fi
       ab click "$sel" >/dev/null 2>&1
-      sleep 0.5
+      ab wait --fn "window.__lat!=null" >/dev/null 2>&1
       ms="$(ev "return window.__lat==null?-1:Math.round(window.__lat)")"
       nj row "$OUT_DIR/raw.ndjson" "kind=theme;vp=${w}x${h};run=$i;ms=$ms"
       echo "info  theme control ${w}x${h} run $i: ${ms}ms"
@@ -296,6 +296,8 @@ fi
 if want anchors; then
   top_of() { ev "return Math.round(document.getElementById('$1').getBoundingClientRect().top)"; }
   y() { ev "return Math.round(scrollY)"; }
+  # settle <minY>: wait (6 s cap) until scrollY is above minY and has not moved for 300 ms, so a smooth scroll is over
+  settle() { ev "const t0=performance.now();let y=-1,t=t0;while(performance.now()-t0<6000){await new Promise(r=>requestAnimationFrame(r));const c=Math.round(scrollY);if(c!==y){y=c;t=performance.now()}else if(c>$1&&performance.now()-t>=300)break}return 'ok'" >/dev/null; }
   lenis_on() { ab wait --fn "document.documentElement.classList.contains('lenis')" >/dev/null 2>&1; }
   ab close >/dev/null 2>&1; ab open about:blank >/dev/null 2>&1; ab set viewport 1280 800 >/dev/null 2>&1; ab set media light >/dev/null 2>&1
   load_page "$BASE_URL/about"
@@ -304,7 +306,7 @@ if want anchors; then
   off="$(ev "return parseFloat(getComputedStyle(document.getElementById('how-to-read-it')).scrollMarginTop)")"
   ev "const m=document.querySelector('main');const l=document.createElement('a');l.id='fx-link';l.href='#how-to-read-it';l.textContent='to heading';l.style.cssText='display:block;height:44px';m.prepend(l);const s=document.createElement('div');s.id='fx-spacer';s.style.height='3000px';m.append(s);return 'ok'" >/dev/null
   ab click "#fx-link" >/dev/null 2>&1
-  sleep 1.8
+  settle 0
   got="$(top_of how-to-read-it)"
   check "AC-90 clicked heading link lands at --anchor-offset (${off}px) +-2" "heading top $got" near "$got" "$off" 2
   check "AC-90 the click scrolled the page and put the hash in the URL" "scrollY $(y), url $(ab get url 2>/dev/null)" eq "$(ev "return (scrollY>0)+'|'+location.hash")" "true|#how-to-read-it"
@@ -314,7 +316,7 @@ if want anchors; then
   ab open "$BASE_URL/about#where-the-projects-live" >/dev/null 2>&1
   ab wait --load load >/dev/null 2>&1
   lenis_on
-  sleep 1.5
+  settle 0
   got="$(top_of where-the-projects-live)"
   check "AC-90 loading /about#where-the-projects-live lands at --anchor-offset (${off}px) +-2" "heading top $got, scrollY $(y), page $(ev "return document.documentElement.scrollHeight")px" near "$got" "$off" 2
   # Back: scroll 800 on a tall real route, leave by a full navigation, come back
@@ -324,11 +326,12 @@ if want anchors; then
   lenis_on
   tall="$(ev "return document.documentElement.scrollHeight")"
   if [ "$tall" -gt 1700 ] 2>/dev/null; then
-    ev "window.scrollTo(0,800);await new Promise(r=>setTimeout(r,700));return 'ok'" >/dev/null
+    ev "window.scrollTo(0,800);return 'ok'" >/dev/null
+    settle 700
     before="$(y)"
     ab open "$BASE_URL/about" >/dev/null 2>&1; ab wait --load load >/dev/null 2>&1
     ab back >/dev/null 2>&1; ab wait --load load >/dev/null 2>&1
-    sleep 1.5
+    settle 0
     got="$(y)"
     check "AC-90 scroll 800, open /about, Back: scrollY 800 +-2" "before $before, after $got" near "$got" 800 2
   else
