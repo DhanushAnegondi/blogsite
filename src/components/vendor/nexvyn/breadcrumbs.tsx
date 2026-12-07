@@ -1,4 +1,4 @@
-// Source: https://ui.nexvyn.dev/r/breadcrumbs.json | Licence: free for personal and commercial use, no attribution (nexvyn site terms) | Installed: 2026-12-06 | Local change: modified 2026-12-06 (restyled to site tokens: gray ramp, text-ui, 150ms colour on the site curve, global focus ring, 44px hit area; hover sound, accent colour, count-based collapse, sizes and JSON-LD removed; the last crumb is a link with aria-current; the last label truncates in the middle; imports cn relatively).
+// Source: https://ui.nexvyn.dev/r/breadcrumbs.json | Licence: free for personal and commercial use, no attribution (nexvyn site terms) | Installed: 2026-12-06 | Local change: modified 2026-12-06 (restyled to site tokens: gray ramp, text-ui, 150ms colour on the site curve, global focus ring, 44px hit area; hover sound, accent colour, count-based collapse, sizes and JSON-LD removed; the last crumb is a link with aria-current; the last label truncates in the middle; imports cn relatively); modified 2026-12-07 (chevron gets 6px each side so a crumb's focus ring, which reaches 4px past its box, never covers it, issue 192).
 import Link from 'next/link';
 import type { HTMLAttributes } from 'react';
 import { cn } from '../../../lib/cn';
@@ -41,7 +41,7 @@ const Chevron = () => (
     strokeWidth="1.5"
     strokeLinecap="round"
     strokeLinejoin="round"
-    className="shrink-0 text-gray-9"
+    className="mx-1.5 shrink-0 text-gray-9"
   >
     <path d="M4.5 2.5l3 3.5-3 3.5" />
   </svg>
