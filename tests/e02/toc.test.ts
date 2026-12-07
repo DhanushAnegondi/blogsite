@@ -209,3 +209,31 @@ describe('scroll ownership (AC-5)', () => {
     expect(source).toMatch(/whenScrollMotion/);
   });
 });
+
+describe('keepMarkInView (#182)', () => {
+  const box = (scrollTop: number) => ({ scrollTop, clientHeight: 204 });
+
+  it('scrolls the list down to a marked row below its window and up to one above it', async () => {
+    const { keepMarkInView } = await load();
+    const down = box(0);
+    keepMarkInView(down, { offsetTop: 250, offsetHeight: 38 });
+    expect(down.scrollTop).toBe(84);
+    const up = box(84);
+    keepMarkInView(up, { offsetTop: 40, offsetHeight: 38 });
+    expect(up.scrollTop).toBe(40);
+  });
+
+  it('leaves a row that is already in view where it is', async () => {
+    const { keepMarkInView } = await load();
+    const inside = box(30);
+    keepMarkInView(inside, { offsetTop: 60, offsetHeight: 38 });
+    expect(inside.scrollTop).toBe(30);
+  });
+
+  it('shows the title and first rows again once no row is marked', async () => {
+    const { keepMarkInView } = await load();
+    const scrolled = box(84);
+    keepMarkInView(scrolled, null);
+    expect(scrolled.scrollTop).toBe(0);
+  });
+});
