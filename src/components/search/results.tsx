@@ -110,6 +110,7 @@ export default function Results({ id, query, input, onClose }: ResultsProps) {
 
   // Scroll-edge fades (EXPERIENCE.md#5): top only when scrolled, bottom only when rows are below. Set on the node, not in
   // state, so the mask lands in the same frame as the scroll; also after every render, as results change without a scroll.
+  // scroll-py-10 on the box keeps a keyboard-selected row (scrollIntoView) clear of the 40px fades.
   const sync = () => {
     const el = box.current;
     if (!el) return;
@@ -127,7 +128,7 @@ export default function Results({ id, query, input, onClose }: ResultsProps) {
         data-lenis-prevent
         onScroll={sync}
         style={{ maxHeight: capHeight(gs) }}
-        className="touch-pan-y overflow-y-auto overscroll-contain px-[10.5px] [--mb:0px] [--mt:0px] [mask-image:linear-gradient(to_bottom,transparent,#000_var(--mt),#000_calc(100%_-_var(--mb)),transparent)] data-[at-end=false]:[--mb:40px] data-[at-top=false]:[--mt:40px]"
+        className="touch-pan-y overflow-y-auto overscroll-contain scroll-py-10 px-[10.5px] [--mb:0px] [--mt:0px] [mask-image:linear-gradient(to_bottom,transparent,#000_var(--mt),#000_calc(100%_-_var(--mb)),transparent)] data-[at-end=false]:[--mb:40px] data-[at-top=false]:[--mt:40px]"
       >
         {status === 'ready' && isNoResult(query, rows.filter((r) => r.kind !== 'action')) && <EmptyState kind="search" query={query} />}
         <div id={id} role="listbox" aria-label="Results" className="relative isolate">

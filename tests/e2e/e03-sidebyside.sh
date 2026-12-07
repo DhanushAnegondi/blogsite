@@ -157,6 +157,23 @@ query idempotent "1 result"
 got="$(until_mask true)"
 check "AC-3 no mask after narrowing to a short list" "got $got" eq "$(echo "$got" | cut -d'|' -f3,4)" "0px|0px"
 ab screenshot "$SHOTS_DIR/palette-mask-1280.png" >/dev/null 2>&1
+# The keyboard-selected row stays clear of a showing fade (40px at each edge), going down and back up.
+CLEAR="const r=$BOX,b=r.getBoundingClientRect(),o=$OPTS[$SEL].getBoundingClientRect(),t=r.dataset.atTop==='true'?0:40,e=r.dataset.atEnd==='true'?0:40;return $SEL+'|'+(o.top>=b.top+t-1&&o.bottom<=b.bottom-e+1)+'|top '+Math.round(o.top-b.top)+' bottom '+Math.round(b.bottom-o.bottom)"
+query pipeline "12 results"
+for _ in 1 2 3 4 5 6 7 8; do ab press ArrowDown >/dev/null 2>&1; done
+ev "$SETTLE" >/dev/null
+got="$(ev "$CLEAR")"
+check "AC-3 Down x8 on pipeline: selected row 9 clear of the bottom fade" "got $got" eq "$(echo "$got" | cut -d'|' -f1,2)" "8|true"
+ab press End >/dev/null 2>&1 # caret is at the end of the query, so End takes the last row and scrolls to the bottom
+bad=""
+for _ in $(seq 20); do # walk up to row 1: each step's row clear of the top fade
+  ev "$SETTLE" >/dev/null
+  got="$(ev "$CLEAR")"
+  [ "$(echo "$got" | cut -d'|' -f2)" = true ] || bad="$bad [$got]"
+  [ "${got%%|*}" = 0 ] && break
+  ab press ArrowUp >/dev/null 2>&1
+done
+check "AC-3 then End and Up to row 1: every selected row clear of the fades" "failing:$bad" [ -z "$bad" ]
 
 # --- Guards: the selection is never stolen by a still pointer or by touch -----------------------------------------------------
 fresh / 1280 800
