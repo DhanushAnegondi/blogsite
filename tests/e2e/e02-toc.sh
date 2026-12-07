@@ -15,7 +15,7 @@ set -uo pipefail
 
 BASE_URL="${BASE_URL:-http://localhost:3104}"
 SHOTS_DIR="${SHOTS_DIR:-results/e02/shots}"
-SESSION="$(agent-browser session id --scope worktree --prefix e02-toc)"
+SESSION="$(agent-browser session id --scope worktree --prefix e02-toc-$$)"
 ARTICLE=/writing/uj1-fixture
 NAV='nav[aria-label="In this post"]'
 failed=0
@@ -252,6 +252,19 @@ ab press Enter >/dev/null 2>&1
 ab wait --fn "location.hash === '#getting-trades-in'" >/dev/null 2>&1
 ab wait --fn "Math.abs(document.getElementById('getting-trades-in').getBoundingClientRect().top - 24) <= 2" >/dev/null 2>&1
 check "keyboard: Enter on item 1 lands heading 1 at --anchor-offset" "$(now)" eq "$(ev "return Math.round(document.getElementById('getting-trades-in').getBoundingClientRect().top)")" 24
+
+# --- #182: a list taller than a short window scrolls inside itself, and returns to the top when no row is marked ----------------------
+fresh "$ARTICLE" 1280 300
+runtime_up
+ab eval "window.scrollTo(0, document.documentElement.scrollHeight)" >/dev/null 2>&1
+mark_ok
+ab wait --fn "document.querySelector('$NAV').scrollTop > 0" >/dev/null 2>&1
+inner="$(ev "const n=document.querySelector('$NAV');return (n.scrollHeight>n.clientHeight)+'|'+(n.scrollTop>0)")"
+check "#182 at 1280x300 the list overflows and scrolls inside itself with the last row marked" "got $inner" eq "$inner" "true|true"
+ab eval "window.scrollTo(0, 0)" >/dev/null 2>&1
+ab wait --fn "document.querySelector('$NAV a[aria-current]') === null" >/dev/null 2>&1
+ab wait --fn "document.querySelector('$NAV').scrollTop === 0" >/dev/null 2>&1
+check "#182 back at the top with no row marked the list's scrollTop is 0" "scrollTop $(ev "return document.querySelector('$NAV').scrollTop")" eq "$(ev "return document.querySelector('$NAV').scrollTop")" 0
 
 # --- light and dark shots ------------------------------------------------------------------------------------------------------------
 fresh "$ARTICLE" 1440 900 dark

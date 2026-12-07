@@ -135,7 +135,9 @@ export function Concept({ id, term, summary, source, more, children }: ConceptPr
     if (e.pointerType === 'mouse' && mode === 'hover') setMode('closed');
   };
   // A tap or a mouse click also focuses the button, but only keyboard focus matches :focus-visible; the click is the one pointer toggle.
+  // Focus coming back from Read more (Esc, Shift+Tab) is not an arrival: it must not pin the card Esc just closed (issue 208).
   const onFocus = (e: FocusEvent<HTMLButtonElement>) => {
+    if (wrapRef.current?.contains(e.relatedTarget as Node | null)) return;
     if (e.currentTarget.matches(':focus-visible')) pin();
   };
   const onBlur = (e: FocusEvent) => {

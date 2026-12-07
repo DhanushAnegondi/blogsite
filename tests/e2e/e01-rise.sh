@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# E01 rise on enter (#25): rows entirely below the fold rise 24px + fade over 400ms on the site ease, 40ms apart in DOM
+# E01 rise on enter (#25): rows entirely below the fold rise 10px + fade over 200ms on the site ease, 40ms apart in DOM
 # order, once; rows visible at first paint never animate (CLS 0, LCP element at opacity 1, server HTML is the end
 # state); Tab onto a hidden row shows it in the same frame; reduced motion leaves rows static; the highlight plate
 # still lines up with a row after its rise. GSAP is JS-driven (getAnimations() is empty), so a rAF sampler reads the
@@ -12,7 +12,7 @@ set -uo pipefail
 
 BASE_URL="${BASE_URL:-http://localhost:3102}"
 SHOTS_DIR="${SHOTS_DIR:-results/e01/shots}"
-SESSION="$(agent-browser session id --scope worktree --prefix e01-rise)"
+SESSION="$(agent-browser session id --scope worktree --prefix e01-rise-$$)"
 failed=0
 mkdir -p "$SHOTS_DIR"
 
@@ -83,22 +83,22 @@ const loop = () => { const t = performance.now() - t0; hidden.forEach((a, i) => 
 requestAnimationFrame(loop);
 scrollTo(0, 400);
 await sleep(1400); stop = true;
-// Dev-mode frames hitch when rows first paint, so a row's start is recovered from its samples: t - 400 * (time fraction
+// Dev-mode frames hitch when rows first paint, so a row's start is recovered from its samples: t - 200 * (time fraction
 // the site curve needs to reach the sampled opacity), averaged over the in-flight samples.
 const res = log.map((l) => { const mid = l.filter((s) => s[1] > 0.05 && s[1] < 0.95);
-  const start = mid.reduce((n, s) => n + s[0] - 400 * unbezier(s[1]), 0) / mid.length;
+  const start = mid.reduce((n, s) => n + s[0] - 200 * unbezier(s[1]), 0) / mid.length;
   const end = (l.find((s) => s[1] >= 0.999 && s[2] === 0) || [NaN])[0];
-  return { start, end, spread: Math.max(...mid.map((s) => s[0] - 400 * unbezier(s[1]))) - Math.min(...mid.map((s) => s[0] - 400 * unbezier(s[1]))), samples: mid.length, dev: Math.max(...mid.map((s) => Math.abs(s[2] - 24 * (1 - s[1])))), top: l[0][0] }; });
+  return { start, end, spread: Math.max(...mid.map((s) => s[0] - 200 * unbezier(s[1]))) - Math.min(...mid.map((s) => s[0] - 200 * unbezier(s[1]))), samples: mid.length, dev: Math.max(...mid.map((s) => Math.abs(s[2] - 10 * (1 - s[1])))), top: l[0][0] }; });
 window.__res = res;
 return JSON.stringify(res.map((r) => ({ start: Math.round(r.start), end: Math.round(r.end), samples: r.samples, spread: Math.round(r.spread), dev: +r.dev.toFixed(1) })))")"
 echo "sampled rows: $got"
-ev_dur() { ev "return window.__res.every((r) => r.end - r.start >= 340 && r.end - r.start <= 480)" | grep -q true; }
-check "AC-1 every row finishes 400ms after its start (+-80ms)" "$got" ev_dur
-ev_path() { ev "return window.__res.every((r) => r.samples >= 2 && r.dev < 3)" | grep -q true; }
-check "AC-1 translateY travels 24px to 0 with opacity (<= 3px off the curve in every sample)" "$got" ev_path
-ev_stagger() { ev "const s = window.__res.map((r) => r.start); return s.slice(1).every((v, i) => v - s[i] >= 25 && v - s[i] <= 60)" | grep -q true; }
+ev_dur() { local o; o="$(ev "return window.__res.every((r) => r.end - r.start >= 140 && r.end - r.start <= 280)")"; grep -q true <<<"$o"; }
+check "AC-1 every row finishes 200ms after its start (+-80ms)" "$got" ev_dur
+ev_path() { local o; o="$(ev "return window.__res.every((r) => r.samples >= 2 && r.dev < 2)")"; grep -q true <<<"$o"; }
+check "AC-1 translateY travels 10px to 0 with opacity (<= 2px off the curve in every sample)" "$got" ev_path
+ev_stagger() { local o; o="$(ev "const s = window.__res.map((r) => r.start); return s.slice(1).every((v, i) => v - s[i] >= 25 && v - s[i] <= 60)")"; grep -q true <<<"$o"; }
 check "AC-1 rows start 40ms apart in DOM order (25..60ms)" "$got" ev_stagger
-ev_ease() { ev "return window.__res.every((r) => r.samples >= 4 && r.spread < 40)" | grep -q true; }
+ev_ease() { local o; o="$(ev "return window.__res.every((r) => r.samples >= 3 && r.spread < 40)")"; grep -q true <<<"$o"; }
 check "AC-1 opacity follows the site curve: one start time fits every in-flight sample (spread < 40ms)" "$got" ev_ease
 got="$(ev "$HELPERS
 return rows().filter((a) => a.getBoundingClientRect().top < innerHeight - 100).every((a) => getComputedStyle(a).opacity === '1')")"
@@ -149,7 +149,7 @@ ev "$HELPERS
 return await ready()" >/dev/null
 got="$(ev "$HELPERS
 document.documentElement.style.pointerEvents = 'none'; // the real cursor must not hover another row while the page scrolls
-const row = rows().find((a) => (a).style.opacity === '0'); scrollTo(0, 400); await sleep(130);
+const row = rows().find((a) => (a).style.opacity === '0'); scrollTo(0, 400); while (getComputedStyle(row).opacity === '0') await new Promise(requestAnimationFrame);
 const mid = getComputedStyle((row)).opacity;
 row.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
 await sleep(450);

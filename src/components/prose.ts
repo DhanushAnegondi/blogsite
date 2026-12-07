@@ -14,6 +14,7 @@ export const PROSE = [
   '[&_blockquote]:my-6 [&_blockquote]:border-l-[3px] [&_blockquote]:border-gray-6 [&_blockquote]:pl-5 [&_blockquote]:text-gray-10 [&_blockquote]:italic',
   // Code blocks (#51 mounts on [data-code-morph]) set like the reference pre and scroll in their own box (INV-9).
   '[&_[data-code-morph]]:my-6 [&_[data-code-morph]]:overflow-x-auto [&_[data-code-morph]]:rounded-[8px] [&_[data-code-morph]]:font-mono [&_[data-code-morph]]:text-[17px] [&_[data-code-morph]]:leading-[28.05px]',
-  '[&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto',
+  '[&_table]:my-6 [&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto',
+  '[&_hr]:my-5 [&_hr]:border-gray-4 md:[&_hr]:my-12',
   '[&_img]:h-auto [&_img]:max-w-full',
 ].join(' ');

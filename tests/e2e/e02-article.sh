@@ -9,7 +9,7 @@ set -uo pipefail
 
 BASE_URL="${BASE_URL:-http://localhost:3104}"
 SHOTS_DIR="${SHOTS_DIR:-results/e02/shots}"
-SESSION="$(agent-browser session id --scope worktree --prefix e02-article)"
+SESSION="$(agent-browser session id --scope worktree --prefix e02-article-$$)"
 ARTICLE=/writing/uj1-fixture
 failed=0
 mkdir -p "$SHOTS_DIR"
@@ -45,8 +45,8 @@ console_errors() {
 
 # --- preflight: a production build on the fixtures ------------------------------------------------------------------
 headers="$(curl -s -D - -o /dev/null "$BASE_URL$ARTICLE" 2>/dev/null | tr -d '\r')"
-if ! printf '%s' "$headers" | grep -qi '^HTTP/.* 200'; then echo "FAIL preflight: $BASE_URL$ARTICLE is not 200. Build and start on CONTENT_DIR=tests/fixtures/content (header of this file)."; exit 1; fi
-if ! printf '%s' "$headers" | grep -qi '^cache-control:.*s-maxage'; then echo "FAIL preflight: not a production build (dev server). Run next build, then next start."; exit 1; fi
+if ! grep -qi '^HTTP/.* 200' <<<"$headers"; then echo "FAIL preflight: $BASE_URL$ARTICLE is not 200. Build and start on CONTENT_DIR=tests/fixtures/content (header of this file)."; exit 1; fi
+if ! grep -qi '^cache-control:.*s-maxage' <<<"$headers"; then echo "FAIL preflight: not a production build (dev server). Run next build, then next start."; exit 1; fi
 echo "PASS preflight: production build on $BASE_URL"
 
 # --- AC-1 / AC-3: every published fixture is a static page; anything else is a 404 ---------------------------------------
@@ -174,6 +174,23 @@ for tier in "1440 900 96x120" "1280 800 96x120" "768 1024 96x120" "375 812 96x12
   errs="$(console_errors)"
   check "design.md ${w}px zero console errors" "got $errs" eq "$errs" 0
   [ "$(kv lcp)" = h1 ] || echo "info  ${w}px LCP element is $(kv lcp) (area $(kv lcpArea)), not the h1 (area $(kv h1Area)); see the end comment of #47"
+done
+
+# --- polish B4: #196 meta tokens never split, #194 a table and a rule keep their air ---------------------------------------
+# A token that wraps reports two client rects; each nowrap token must report one, and there must be at least 2 of them.
+for w in 375 320; do
+  fresh "$ARTICLE" "$w" 812
+  ab wait "[data-article-body] p" >/dev/null 2>&1
+  got="$(ev "const t=[...document.querySelector('header time').closest('p').querySelectorAll('.whitespace-nowrap')];return t.length+'|'+t.every((e)=>e.getClientRects().length===1)")"
+  check "#196 ${w}px the date and \"N min read\" each stay on one line" "got $got" eq "$got" "2|true"
+done
+# A table and a rule are put between two paragraphs of the body, then measured.
+for w in 375 1440; do
+  fresh "$ARTICLE" "$w" 900
+  ab wait "[data-article-body] p" >/dev/null 2>&1
+  got="$(ev "const b=document.querySelector('[data-article-body]');b.insertAdjacentHTML('afterbegin','<p>a</p><table><tr><td>x</td></tr></table><p>b</p><hr><p>c</p>');const t=b.querySelector('table'),h=b.querySelector('hr');return [t,h].map((e)=>getComputedStyle(e).marginTop+'/'+getComputedStyle(e).marginBottom).join('|')")"
+  want="24px/24px|20px/20px"; [ "$w" = 1440 ] && want="24px/24px|48px/48px"
+  check "#194 ${w}px a table has 24px above and below, a rule ${want#*|}" "got $got" eq "$got" "$want"
 done
 
 # --- evidence ---------------------------------------------------------------------------------------------------------

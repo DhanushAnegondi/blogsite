@@ -11,7 +11,7 @@ set -uo pipefail
 
 BASE_URL="${BASE_URL:-http://localhost:3104}"
 SHOTS_DIR="${SHOTS_DIR:-results/e02/shots}"
-SESSION="$(agent-browser session id --scope worktree --prefix e02-inspect)"
+SESSION="$(agent-browser session id --scope worktree --prefix e02-inspect-$$)"
 NOJS="$SESSION-nojs"
 ARTICLE=/writing/uj1-fixture
 SUMMARY='details[data-inspect] > summary'

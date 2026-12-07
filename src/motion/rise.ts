@@ -4,16 +4,16 @@
 // so rows visible at first paint (and the LCP element) never animate and nothing shifts (transform and opacity only).
 import { SITE_EASE } from './ease';
 import { whenScrollMotion, type ScrollMotionSetup } from './scroll';
-import { DUR } from './tokens';
 
 export const RISE = {
-  y: 24,
-  duration: DUR.reflow / 1000,
+  y: 10,
+  /** sourcetms rises 10px over 200ms (docs/references/sourcetms.md, issue 193); not one of the three DUR tokens, which are for layout and presence. */
+  duration: 0.2,
   ease: SITE_EASE,
   stagger: 0.04,
   /** A jump that brings a screenful in at once (End key, anchor) staggers the first ten rows; the rest follow together. */
   staggered: 10,
-  /** The row's box, still 24px low, is 48px inside the bottom edge. clamp() keeps a row near the page end reachable. */
+  /** The row's box, still 10px low, is 48px inside the bottom edge. clamp() keeps a row near the page end reachable. */
   start: 'clamp(top bottom-=48)',
 } as const;
 

@@ -8,7 +8,7 @@ import { usePathname } from 'next/navigation';
 import { type ComponentType, useEffect, useReducer, useRef, useState } from 'react';
 import { prefersReducedMotion } from '../../motion/reduced';
 import type { LoaderPanelProps } from './loader/panel';
-import { deadline, EXIT_MS, IDLE, type LoaderEvent, type LoaderState, navTarget, pileFor, routeTitle, step } from './loader/timing';
+import { deadline, EXIT_MS, IDLE, type LoaderEvent, type LoaderState, linkTitle, navTarget, pileFor, routeTitle, step } from './loader/timing';
 
 export interface RouteLoaderProps {
   /** Overrides the title in "Loading {routeTitle}"; by default it comes from the clicked link or the path. */
@@ -72,9 +72,9 @@ export default function RouteLoader({ routeTitle: titleOverride }: RouteLoaderPr
   useEffect(() => {
     // A failed chunk (offline, a new deploy) only means no loader this time; the next click tries again.
     const load = () => void loadPanel().then((C) => setPanel(() => C), () => {});
-    const begin = (path: string, label: string | null) => {
+    const begin = (path: string, title: string) => {
       load();
-      dispatch(event('start', performance.now(), routeTitle(path, label)));
+      dispatch(event('start', performance.now(), title));
     };
     // Capture on window runs before Next's Link handler, so the start time is the click itself.
     const onClick = (e: MouseEvent) => {
@@ -89,11 +89,11 @@ export default function RouteLoader({ routeTitle: titleOverride }: RouteLoaderPr
         origin: location.origin,
         pathname: location.pathname,
       });
-      if (path) begin(path, link.getAttribute('aria-label') || link.innerText);
+      if (path) begin(path, linkTitle(path, link));
     };
     // Back/Forward: the URL has already changed. If the route is already on screen there is nothing to wait for.
     const onPop = () => {
-      if (location.pathname !== committed.current) begin(location.pathname, null);
+      if (location.pathname !== committed.current) begin(location.pathname, routeTitle(location.pathname));
     };
     // A plain <a> does a full load; if Back restores this page from the back-forward cache, that navigation is over.
     const onShow = (e: PageTransitionEvent) => {

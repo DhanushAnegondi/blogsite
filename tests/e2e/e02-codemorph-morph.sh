@@ -11,7 +11,7 @@
 set -uo pipefail
 
 BASE_URL="${BASE_URL:-http://localhost:3104}"
-SESSION="$(agent-browser session id --scope worktree --prefix e02-morph)"
+SESSION="$(agent-browser session id --scope worktree --prefix e02-morph-$$)"
 ARTICLE=/writing/uj1-fixture
 failed=0
 
@@ -21,7 +21,13 @@ check() { # check <name> <detail on failure> <test command...>
   if "$@"; then echo "PASS $name"; else echo "FAIL $name${detail:+: $detail}"; failed=1; fi
 }
 ab() { agent-browser --session "$SESSION" "$@"; }
-ev() { { printf '(async () => {\n'; if [ $# -gt 0 ]; then printf '%s' "$*"; else cat; fi; printf '\n})()'; } | ab eval --stdin 2>/dev/null | tr -d '"' | tr -d '\r'; }
+ev() { # prints the eval result; an eval that fails prints EVAL-ERROR and why, never an empty string (#204)
+  local out err
+  err="$(mktemp)"
+  out="$({ printf '(async () => {\n'; if [ $# -gt 0 ]; then printf '%s' "$*"; else cat; fi; printf '\n})()'; } | ab eval --stdin 2>"$err")"
+  if [ -z "$out" ]; then echo "EVAL-ERROR $(tr '\n' ' ' <"$err" | head -c 200)"; else tr -d '"\r' <<<"$out"; fi
+  rm -f "$err"
+}
 eq() { [ "$1" = "$2" ]; }
 le() { awk -v a="$1" -v b="$2" 'BEGIN{exit !(a<=b)}'; }
 until_true() { ev "for (let i = 0; i < 100; i++) { if ($1) return 'true'; await new Promise((r) => setTimeout(r, 50)); } return 'false'"; } # <= 5s
@@ -39,6 +45,14 @@ fresh() { # fresh <media...>: a new page load at 1280x800, waiting for the islan
   ab open "$BASE_URL$ARTICLE" >/dev/null 2>&1 || ab open "$BASE_URL$ARTICLE" >/dev/null 2>&1
   ab wait --load load >/dev/null 2>&1
   until_true "$ISLAND" >/dev/null
+  # #204: under load the media emulation is sometimes lost across the navigation; send it again until the page agrees
+  local want=false
+  [[ " $* " == *" reduced-motion "* ]] && want=true
+  for _ in 1 2 3; do
+    [ "$(ev "return matchMedia('(prefers-reduced-motion: reduce)').matches")" = "$want" ] && break
+    ab set media "$@" >/dev/null 2>&1
+  done
+  check "the page reports prefers-reduced-motion = $want before any measuring" "" eq "$(ev "return matchMedia('(prefers-reduced-motion: reduce)').matches")" "$want"
   ev "$B[0].scrollIntoView({ block: 'center' }); return 1" >/dev/null
 }
 
@@ -93,11 +107,13 @@ warm() {
 
 # --- preflight: a production build on the fixtures ------------------------------------------------------------------
 headers="$(curl -s -D - -o /dev/null "$BASE_URL$ARTICLE" 2>/dev/null | tr -d '\r')"
-if ! printf '%s' "$headers" | grep -qi '^HTTP/.* 200'; then echo "FAIL preflight: $BASE_URL$ARTICLE is not 200. Build and start on CONTENT_DIR=tests/fixtures/content (header of this file)."; exit 1; fi
-if ! printf '%s' "$headers" | grep -qi '^cache-control:.*s-maxage'; then echo "FAIL preflight: not a production build (dev server). Run next build, then next start."; exit 1; fi
+if ! grep -qi '^HTTP/.* 200' <<<"$headers"; then echo "FAIL preflight: $BASE_URL$ARTICLE is not 200. Build and start on CONTENT_DIR=tests/fixtures/content (header of this file)."; exit 1; fi
+if ! grep -qi '^cache-control:.*s-maxage' <<<"$headers"; then echo "FAIL preflight: not a production build (dev server). Run next build, then next start."; exit 1; fi
 echo "PASS preflight: production build on $BASE_URL"
 
 # --- AC-1 / AC-2 / Doherty: step 1 -> step 3 (4 inserted lines, the closing bracket moves down 4 lines) --------------
+ab open about:blank >/dev/null 2>&1
+check "#204 ev reports a failing eval as EVAL-ERROR, not an empty string" "" eq "$(ev 'throw new Error("boom")' | cut -c1-10)" EVAL-ERROR
 fresh light
 check "AC-1 the runner loads after a hover on the tabs and a step change animates" "" eq "$(warm)" warm
 got="$(lib_ev "

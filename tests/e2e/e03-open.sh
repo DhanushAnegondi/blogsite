@@ -15,7 +15,7 @@ set -uo pipefail
 
 BASE_URL="${BASE_URL:-http://localhost:3102}"
 SHOTS_DIR="${SHOTS_DIR:-results/e03/shots}"
-SESSION="$(agent-browser session id --scope worktree --prefix e03-open)"
+SESSION="$(agent-browser session id --scope worktree --prefix e03-open-$$)"
 failed=0
 mkdir -p "$SHOTS_DIR"
 
@@ -246,6 +246,19 @@ check "AC-3 the menu sheet's Search closes the sheet and opens the palette" "got
 ab press Escape >/dev/null 2>&1
 until_closed >/dev/null
 check "AC-5 the sheet's Search is gone (inert): focus falls back to the top bar's Search" "got $(focus_is)" eq "$(focus_is)" "bar:Search"
+
+# --- #206: opening and closing from a Search control logs no console error (flushSync ran inside a React lifecycle) --------------
+for pair in "375 812 [data-top-bar] top bar" "1280 800 [data-rail] rail"; do
+  set -- $pair
+  fresh / "$1" "$2"
+  ab console --clear >/dev/null 2>&1
+  ab click "$3 [data-search]" >/dev/null 2>&1
+  until_open >/dev/null
+  ab press Escape >/dev/null 2>&1
+  until_closed >/dev/null
+  errs="$(ab console 2>&1 | grep -c '\[error\]')"
+  check "#206 $4 Search: open and Esc log no console error at $1" "got $errs error lines" eq "$errs" "0"
+done
 
 # --- #155: Back / Forward close it and never reopen it ---------------------------------------------------------------------
 fresh / 1280 800

@@ -4,7 +4,7 @@ import path from 'node:path';
 import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { ContentError } from '../../src/content/index';
+import { ContentError, clearContentCache, getArticles } from '../../src/content/index';
 
 // E02-REQ-14, #53. Modules are imported lazily so a missing file fails its own tests (RED), not the whole suite.
 const fixtures = path.resolve(__dirname, '../fixtures/content');
@@ -91,6 +91,8 @@ describe('concepts', () => {
       ['<Concept id="">word</Concept>', /blank/],
       ['<Concept id="  ">word</Concept>', /blank/],
       ['<Concept id={name}>word</Concept>', /string/],
+      ['<Concept id>word</Concept>', /needs a value/],
+      ['<Concept id=" watermark ">word</Concept>', /remove the spaces/],
       ['<Concept {...props}>word</Concept>', /spread/],
       ['<Concept id="watermark" />', /link text/],
       ['<Concept id="watermark">  </Concept>', /link text/],
@@ -101,6 +103,12 @@ describe('concepts', () => {
       expect(msg, body).toMatch(/body line 3\b/);
       expect(msg, body).toMatch(detail);
     }
+  });
+
+  it('a padded id says to remove the spaces and does not suggest a file name with spaces (#181)', async () => {
+    const msg = await compile('<Concept id=" watermark ">w</Concept>').then(() => 'compiled', (e: Error) => e.message);
+    expect(msg).toContain('id="watermark"');
+    expect(msg).not.toContain('concepts/ watermark');
   });
 
   it('finds a concept tag in a list and as a block', async () => {
@@ -123,6 +131,16 @@ describe('concepts', () => {
     expect(html).toContain('<strong>prose</strong>');
   });
 
+  it('a malformed concept file fails the content check even when no article uses a concept (#180)', () => {
+    const dir = root({ 'a.md': concept({ summary: undefined, source: undefined }) });
+    mkdirSync(path.join(dir, 'writing'));
+    clearContentCache();
+    const err = (() => { try { getArticles(dir); } catch (e) { return e; } })() as ContentError;
+    expect(err).toBeInstanceOf(ContentError);
+    expect(err.file).toMatch(/concepts\/a\.md$/);
+    expect(err.fields).toEqual(['summary', 'source']);
+  });
+
   it('reads through shared loader', async () => {
     const src = readFileSync(path.resolve(__dirname, '../../src/content/concepts.ts'), 'utf8');
     expect(src).toMatch(/import\s*\{[^}]*\breadCollection\b[^}]*\}\s*from\s*'\.\/index'/);
@@ -136,9 +154,10 @@ describe('concepts', () => {
   it('loads the fixture files with the file name as the id', async () => {
     const { getConcepts } = await loadConcepts();
     const all = getConcepts(fixtures);
-    expect(all.map((c) => c.id)).toEqual(['backpressure', 'watermark']);
-    expect(all[1]).toMatchObject({ term: 'Watermark', source: 'streaming/bars.py', more: 'late-data' });
-    expect(all[1].file).toMatch(/concepts\/watermark\.md$/);
+    expect(all.map((c) => c.id)).toEqual(['backpressure', 'gate', 'watermark']);
+    const watermark = all.find((c) => c.id === 'watermark');
+    expect(watermark).toMatchObject({ term: 'Watermark', source: 'streaming/bars.py', more: 'late-data' });
+    expect(watermark?.file).toMatch(/concepts\/watermark\.md$/);
   });
 
   it('summary length limit', async () => {
@@ -186,6 +205,12 @@ describe('concepts schema boundaries', () => {
   it('an unknown field and a wrong type fail', async () => {
     await fails({ 'a.md': concept({ colour: 'red' }) }, 'colour', /not a field of this file/);
     await fails({ 'a.md': concept({ summary: '12' }) }, 'summary', /./);
+  });
+
+  it('a wrong type says what to write, like the missing and blank cases (#181)', async () => {
+    for (const field of ['term', 'summary', 'source', 'more']) await fails({ 'a.md': concept({ [field]: '123' }) }, field, /must be text/);
+    await fails({ 'a.md': concept({ summary: 'true' }) }, 'summary', /must be text/);
+    await fails({ 'a.md': concept({ summary: '[a, b]' }) }, 'summary', /must be text/);
   });
 
   it('a source that is a web address must be a valid one', async () => {

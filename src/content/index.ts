@@ -5,6 +5,7 @@ import path from 'node:path';
 import matter from 'gray-matter';
 import yaml from 'js-yaml';
 import type { z } from 'zod';
+import { getConcepts } from './concepts'; // a cycle: concepts.ts reads through this module, and each side only calls the other inside a function
 import { deriveFromBody, type Derived } from './headings';
 import { readMinutes } from './readtime';
 import { articleSchema, type ArticleFrontmatter } from './schema/article';
@@ -167,6 +168,8 @@ function load(root: string): Loaded {
       }
     });
   }
+
+  getConcepts(root); // a malformed concept file fails the build whether or not an article uses it (issue 180)
 
   const loaded = { articles, series };
   cache.set(root, loaded);

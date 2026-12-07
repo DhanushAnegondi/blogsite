@@ -40,6 +40,9 @@
   /* The hover plate (sourcetms.md 5): a 6px dot grid with an inset hairline. */
   --plate-dot: light-dark(rgb(0 0 0 / 0.09), rgb(255 255 255 / 0.07));
   --plate-line: light-dark(rgb(0 0 0 / 0.06), rgb(255 255 255 / 0.06));
+  /* The palette's keyboard-selected row: a clear fill and an outline at 3:1 against the panel (WCAG 1.4.11, issue 210). */
+  --plate-selected-fill: light-dark(rgb(0 0 0 / 0.06), rgb(255 255 255 / 0.1));
+  --plate-selected-line: var(--g9);
 
   /* Motion (INV-3): same values as src/motion/tokens.ts. */
   --ease: cubic-bezier(0.23, 1, 0.32, 1);
@@ -212,6 +215,7 @@
     color: var(--text);
     /* A scroll lock (src/motion/scroll.ts) removes the scrollbar; the reserved gutter keeps the page from shifting. */
     scrollbar-gutter: stable;
+    scrollbar-width: thin; /* sourcetms.md 3: a 10px bar, not 15px, so the text column is as wide as the reference's (issue 197) */
   }
 
   body {
@@ -240,6 +244,15 @@
 @utility dot-plate {
   background: radial-gradient(circle, var(--plate-dot) 0.35px, transparent 0.4px) 0 0 / 6px 6px;
   box-shadow: inset 0 0 0 1px var(--plate-line);
+  border-radius: var(--radius-row);
+}
+
+/* The palette's selected row: the same dot texture over a fill, with an outline that reads as the current item. */
+@utility selected-plate {
+  background:
+    radial-gradient(circle, var(--plate-dot) 0.35px, transparent 0.4px) 0 0 / 6px 6px,
+    var(--plate-selected-fill);
+  box-shadow: inset 0 0 0 1px var(--plate-selected-line);
   border-radius: var(--radius-row);
 }
 

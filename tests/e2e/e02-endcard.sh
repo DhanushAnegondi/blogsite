@@ -9,7 +9,7 @@ set -uo pipefail
 
 BASE_URL="${BASE_URL:-http://localhost:3104}"
 SHOTS_DIR="${SHOTS_DIR:-results/e02/shots}"
-SESSION="$(agent-browser session id --scope worktree --prefix e02-endcard)"
+SESSION="$(agent-browser session id --scope worktree --prefix e02-endcard-$$)"
 ARTICLE=/writing/uj1-fixture
 # The fixtures' newest published article of another series than pipelines (third-post, papers, 2026-11-20; the newer
 # not-humanized one is not public). The fixture article is not listed in pipelines.md: Ch 4 OF 4 after 3 listed members.
@@ -42,7 +42,7 @@ fresh() { # fresh <path> <width> <height> [dark]: a new page load at that size, 
 }
 
 headers="$(curl -s -D - -o /dev/null "$BASE_URL$ARTICLE" 2>/dev/null | tr -d '\r')"
-if ! printf '%s' "$headers" | grep -qi '^HTTP/.* 200'; then echo "FAIL preflight: $BASE_URL$ARTICLE is not 200. Build and start on CONTENT_DIR=tests/fixtures/content (header of this file)."; exit 1; fi
+if ! grep -qi '^HTTP/.* 200' <<<"$headers"; then echo "FAIL preflight: $BASE_URL$ARTICLE is not 200. Build and start on CONTENT_DIR=tests/fixtures/content (header of this file)."; exit 1; fi
 echo "PASS preflight: $BASE_URL$ARTICLE answers 200"
 
 # --- AC-3: DOM order and the card's fields ------------------------------------------------------------------------------

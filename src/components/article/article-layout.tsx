@@ -25,13 +25,14 @@ export interface ArticleLayoutProps {
 export const ARTICLE_BODY = '[data-article-body]';
 
 
-/** "{Series} · {x} of {n} · {date} · {N} min read"; "x of n" only when the series lists the Article as a member. */
-function metaLine(article: Article, series: Series | undefined): string {
+/** "x of n" when the series lists the Article as a member, else null. */
+function seriesPosition(article: Article, series: Series | undefined): string | null {
   const index = series?.members.findIndex((m) => 'slug' in m && m.slug === article.slug) ?? -1;
-  return [series?.title ?? article.series, index >= 0 ? `${index + 1} of ${series!.members.length}` : null]
-    .filter(Boolean)
-    .join(' · ');
+  return index >= 0 ? `${index + 1} of ${series!.members.length}` : null;
 }
+
+/** The meta line's tokens that must not split: the date, "x of n" and "N min read". The series title may wrap. */
+const KEEP = 'whitespace-nowrap';
 
 /**
  * The article template (E02-REQ-01..04, 17..19, 22, 32) on the sourcetms note page (docs/references/sourcetms.md 7,
@@ -46,6 +47,7 @@ function metaLine(article: Article, series: Series | undefined): string {
  */
 export default function ArticleLayout({ article, articles, series, children }: ArticleLayoutProps) {
   const own = series.find((s) => s.slug === article.series);
+  const position = seriesPosition(article, own);
   return (
     <main id="main" className="relative w-full">
       <ProgressBar target={ARTICLE_BODY} />
@@ -55,7 +57,17 @@ export default function ArticleLayout({ article, articles, series, children }: A
           <div className="min-w-0">
             <Title title={article.title} summary={article.summary} />
             <p className="mt-[7px] text-ui text-gray-11 tabular-nums">
-              {metaLine(article, own)} · <time dateTime={article.date}>{`${formatDate(article.date)}, ${article.date.slice(0, 4)}`}</time> · {article.readMinutes} min read
+              {own?.title ?? article.series}
+              {position && (
+                <>
+                  {' · '}
+                  <span className={KEEP}>{position}</span>
+                </>
+              )}
+              {' · '}
+              <time className={KEEP} dateTime={article.date}>{`${formatDate(article.date)}, ${article.date.slice(0, 4)}`}</time>
+              {' · '}
+              <span className={KEEP}>{`${article.readMinutes} min read`}</span>
             </p>
           </div>
           <Cover slug={article.slug} title={article.title} variant="phone" />

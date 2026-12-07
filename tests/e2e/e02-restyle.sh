@@ -3,8 +3,8 @@
 # AC-2: computed size / line-height / weight / tracking / style / family of h1, lead, body p, h2, h3, li, blockquote,
 # inline code and figcaption at 1440, 1280 and 375 on the UJ-1 fixture, against the section 7 values.
 # AC-3: our text column against the reference's, read live in the same session at the same viewport (+-2px), and against
-# the shell formula (rail rect, never the --sidebar-w string); no horizontal scroll at 320. Both are compared at the same
-# layout width (viewport minus scrollbar): the absolute widths differ by the scrollbar (ours 15px, theirs 10px thin).
+# the shell formula (rail rect, never the --sidebar-w string); no horizontal scroll at 320. Absolute widths are compared (issue 197):
+# both pages carry the default scrollbar, ours thin like the reference (html scrollbar-width: thin).
 # [ACK] the reference's live values are printed beside ours and must still equal section 7.
 # Needs a server on the fixtures: CONTENT_DIR=tests/fixtures/content npm run dev -- -p 3101
 # Env: BASE_URL (default http://localhost:3101). No -e: every check prints PASS/FAIL; exit 1 when one fails.
@@ -12,7 +12,7 @@ set -uo pipefail
 
 BASE_URL="${BASE_URL:-http://localhost:3101}"
 REF="${REF_URL:-https://sourcetms.com/notes/what-it-would-take-for-gemini-to-win}"
-SESSION="$(agent-browser session id --scope worktree --prefix e02-restyle)"
+SESSION="$(agent-browser session id --scope worktree --prefix e02-restyle-$$)"
 ARTICLE=/writing/uj1-fixture
 failed=0
 
@@ -77,7 +77,7 @@ want() { # want <element> <width>
 }
 # The family token is matched loosely for code: any monospace stack ("ui-monospace", "jetbrains mono", ...).
 same() { # same <got> <want>
-  if [ "${2##*/}" = mono ]; then [ "${1%/*}" = "${2%/*}" ] && printf '%s' "${1##*/}" | grep -qiE 'mono|courier|consolas|menlo'; else [ "$1" = "$2" ]; fi
+  if [ "${2##*/}" = mono ]; then [ "${1%/*}" = "${2%/*}" ] && grep -qiE 'mono|courier|consolas|menlo' <<<"${1##*/}"; else [ "$1" = "$2" ]; fi
 }
 
 for W in 1440 1280 375; do
@@ -85,9 +85,8 @@ for W in 1440 1280 375; do
   fresh "$REF" "$W" "$H"
   declare -A ref=()
   for pair in "${REFSEL[@]}"; do ref[${pair%%|*}]="$(ev "$STYLE return st('${pair#*|}');")"; done
-  # Layout width = what is left after the scrollbar. The reference's thin bar takes 10px (its shell is 1430 at 1440); ours
-  # reserves a 15px default gutter (html scrollbar-gutter: stable), and headless Chrome still reports
-  # documentElement.clientWidth = innerWidth, so ours is read from body.clientWidth (1425 at 1440).
+  # Layout width = what is left after the scrollbar. Headless Chrome reports documentElement.clientWidth = innerWidth,
+  # so the shell formula below reads body.clientWidth.
   refcol="$(ev 'const r = document.querySelector(".article-body-clean").getBoundingClientRect(); return r.left + "|" + r.width + "|" + document.querySelector("main").parentElement.getBoundingClientRect().width;')"
 
   fresh "$BASE_URL$ARTICLE" "$W" "$H"
@@ -104,10 +103,10 @@ for W in 1440 1280 375; do
 
   col="$(ev 'const b = document.querySelector("[data-article-body]").getBoundingClientRect(); return b.left + "|" + b.width + "|" + document.body.clientWidth;')"
   echo "  $W column ours left|width|layout=$col ref left|width|layout=$refcol"
-  # Same layout width on both sides: the column each page gives up to its chrome must agree within 2px.
-  ours_gap="$(awk -v s="$col" 'BEGIN{split(s,a,"|"); print a[3]-a[2]}')"
-  ref_gap="$(awk -v s="$refcol" 'BEGIN{split(s,a,"|"); print a[3]-a[2]}')"
-  check "AC-3 $W text column = reference column at the same layout width (+-2px)" "layout minus column: ours $ours_gap ref $ref_gap" near "$ours_gap" "$ref_gap" 2
+  # Absolute widths, no layout-width equalisation: a reader's scrollbar is part of what narrows the column (html scrollbar-width thin).
+  ours_w="$(awk -v s="$col" 'BEGIN{split(s,a,"|"); print a[2]}')"
+  ref_w="$(awk -v s="$refcol" 'BEGIN{split(s,a,"|"); print a[2]}')"
+  check "AC-3 $W text column = reference column (+-2px, default scrollbar on both)" "column width: ours $ours_w ref $ref_w" near "$ours_w" "$ref_w" 2
   col="${col%|*}"
   if [ "$W" != 375 ]; then
     form="$(ev 'const r = document.querySelector("[data-rail]").getBoundingClientRect(); return (document.body.clientWidth - 2 * r.width - 80) + "|" + (r.right + 40);')"

@@ -25,15 +25,16 @@ export function writeOpen(state: unknown, open: readonly number[]): Record<strin
 
 const blocks = (): HTMLDetailsElement[] => [...document.querySelectorAll<HTMLDetailsElement>('details[data-inspect]')];
 
-type InspectProps = { title: string; children: ReactNode };
+type InspectProps = { id?: string; title: string; children: ReactNode };
 
 /**
  * A long explanation the reader opens on purpose (E02-REQ-09). It is a native details/summary, rendered collapsed on
  * the server, so click, Enter, Space and tap toggle it with JavaScript off. With JavaScript, `aria-expanded` is added to
- * the summary and flipped on every toggle, and the open blocks of the page are kept in the history entry.
+ * the summary and flipped on every toggle, and the open blocks of the page are kept in the history entry. An `id` makes the
+ * block a jump target: a concept card's Read more (and any in-page link) opens it and lands on it (issue 215).
  * Nothing re-renders: the element is created once and updated in place.
  */
-export function Inspect({ title, children }: InspectProps) {
+export function Inspect({ id, title, children }: InspectProps) {
   const ref = useRef<HTMLDetailsElement>(null);
 
   useLayoutEffect(() => {
@@ -57,7 +58,7 @@ export function Inspect({ title, children }: InspectProps) {
   }, []);
 
   return (
-    <details ref={ref} data-inspect="" className="group my-6 rounded-[12px] border border-hairline bg-tile">
+    <details ref={ref} id={id} data-inspect="" className="group my-6 rounded-[12px] border border-hairline bg-tile">
       <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-4 rounded-[12px] px-4 text-ui font-medium text-text marker:hidden [&::-webkit-details-marker]:hidden after:size-2 after:shrink-0 after:rotate-45 after:border-r-[1.5px] after:border-b-[1.5px] after:border-current after:transition-transform after:duration-(--dur-plate) after:content-[''] group-open:after:-rotate-135">
         {title}
       </summary>

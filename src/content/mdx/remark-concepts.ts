@@ -25,9 +25,11 @@ export default function remarkConcepts() {
       if (node.attributes.some((a) => a.type === 'mdxJsxExpressionAttribute')) fail('<Concept> takes id="..." only: remove the {...} spread');
       const idAttr = node.attributes.find((a): a is MdxJsxAttribute => a.type === 'mdxJsxAttribute' && a.name === 'id');
       if (!idAttr) return fail('<Concept> needs an id: write <Concept id="watermark">link text</Concept>');
+      if (idAttr.value == null) return fail('<Concept id> needs a value: write id="watermark"');
       if (typeof idAttr.value !== 'string') return fail('<Concept id> must be a plain string: write id="watermark", not id={...}');
       const id = idAttr.value;
       if (id.trim() === '') return fail('<Concept id=""> is blank: name a file in content/concepts/');
+      if (id !== id.trim()) return fail(`<Concept id="${id}"> has spaces around the id: remove the spaces, write id="${id.trim()}"`);
       if (toString(node).trim() === '') return fail(`<Concept id="${id}"> has no link text: put the words the reader sees between the tags`);
 
       concepts ??= new Map(getConcepts().map((c) => [c.id, c]));
