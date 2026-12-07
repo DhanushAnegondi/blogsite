@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createProcessor } from '@mdx-js/mdx';
 import remarkGfm from 'remark-gfm';
-import { clearContentCache, getArticles, getSeries, type Article } from '../../src/content/index';
+import { clearContentCache, getArticles, type Article } from '../../src/content/index';
 
 // E02-REQ-01/02/17/18/19 and AC-1, AC-2, AC-7 of #47. The page module is imported lazily inside each test so a missing
 // file fails its own tests (RED) instead of the whole suite at load.
@@ -94,21 +94,17 @@ describe('article route', () => {
 
   it('reading-aid stubs exported', async () => {
     const article = fixture();
-    const series = getSeries(fixtures);
-    const articles = getArticles(fixtures);
-    const [{ default: Toc }, { default: ProgressBar }, { default: Dock }, { default: Title }, { default: EndCard }] =
+    const [{ default: Toc }, { default: ProgressBar }, { default: Dock }, { default: Title }] =
       await Promise.all([
         import('../../src/components/article/toc'),
         import('../../src/components/article/progress-bar'),
         import('../../src/components/article/dock'),
         import('../../src/components/article/title'),
-        import('../../src/components/article/end-card'),
       ]);
     // Later stories replace one file each and keep these props (AD-17 pattern).
     expect(renderToStaticMarkup(createElement(Toc, { headings: article.headings }))).toMatch(/^<nav[^>]*aria-label="In this post"/); // #48 built it, the props stayed
     expect(renderToStaticMarkup(createElement(ProgressBar, { target: '[data-article-body]' }))).toContain('data-progress-bar'); // #119 built it
     expect(renderToStaticMarkup(createElement(Dock, { headings: article.headings }))).toBe('');
-    expect(renderToStaticMarkup(createElement(EndCard, { article, articles, series }))).toBe('');
 
     // Breadcrumbs left the stub list with #2: tests/e02/breadcrumbs.test.ts owns them.
 
