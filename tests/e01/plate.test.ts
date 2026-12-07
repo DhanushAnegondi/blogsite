@@ -2,14 +2,15 @@ import path from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { getArticles, getSeries } from '../../src/content';
+import { existsSync, readFileSync } from 'node:fs';
+import { getArticles } from '../../src/content';
 import { plateTarget } from '../../src/components/shell/highlight-plate';
 import IndexList from '../../src/components/shell/index-list';
 import { buildIndexRows } from '../../src/components/shell/index-row';
-import PreviewPane, { PREVIEW_QUERY } from '../../src/components/shell/preview-pane';
 
 const fixtures = path.resolve(__dirname, '../fixtures/index-content');
-const rows = () => buildIndexRows(getArticles(fixtures), getSeries(fixtures));
+const rows = () => buildIndexRows(getArticles(fixtures));
+const root = path.resolve(__dirname, '../..');
 
 describe('plateTarget (E01-REQ-10, INV-5)', () => {
   it('follows whichever input moved last, and falls back to the other when it leaves', () => {
@@ -25,37 +26,15 @@ describe('plateTarget (E01-REQ-10, INV-5)', () => {
   });
 });
 
-describe('index rows carry the preview facts (E01-REQ-11)', () => {
-  it('adds summary, series slug and sticker', () => {
-    const r = rows()[1];
-    expect(r.summary).toBe('Summary of batch-loads.');
-    expect(r.seriesSlug).toBe('pipelines');
-    expect(r.sticker).toBe('hello');
+describe('no preview pane on the index (#177: the reference has none; it was the grey cover box)', () => {
+  it('the pane component is gone and the list imports no cover', () => {
+    expect(existsSync(path.join(root, 'src/components/shell/preview-pane.tsx'))).toBe(false);
+    const list = readFileSync(path.join(root, 'src/components/shell/index-list.tsx'), 'utf8');
+    expect(list).not.toMatch(/preview|Cover/i);
   });
 });
 
-describe('PreviewPane markup (E01-REQ-11, AC-2, AC-5)', () => {
-  const row = rows()[1];
-  const html = renderToStaticMarkup(createElement(PreviewPane, { row, lit: false }));
-
-  it('shows title, date, series link to /series/<series>, and summary', () => {
-    expect(html).toContain(row.title);
-    expect(html).toContain('10 Nov 2026');
-    expect(html).toContain('href="/series/pipelines"');
-    expect(html).toContain('Summary of batch-loads.');
-  });
-
-  it('keeps a fixed 280x350 cover box', () => {
-    expect(html).toMatch(/data-preview-cover[^>]*>.*width:280px;height:350px/);
-  });
-
-  it('shows the corner sticker only while its row is hovered or focused', () => {
-    expect(html).not.toContain('data-preview-sticker');
-    expect(renderToStaticMarkup(createElement(PreviewPane, { row, lit: true }))).toContain('data-preview-sticker');
-  });
-});
-
-describe('IndexList plate and pane gate (E01-REQ-10, E01-REQ-38, AC-1, AC-3)', () => {
+describe('IndexList plate (E01-REQ-10, AC-1; #177 dot plate)', () => {
   const html = renderToStaticMarkup(createElement(IndexList, { rows: rows() }));
 
   it('renders exactly one plate node, hidden from assistive tech', () => {
@@ -69,12 +48,15 @@ describe('IndexList plate and pane gate (E01-REQ-10, E01-REQ-38, AC-1, AC-3)', (
     expect(html).toContain('transition-[transform,height,opacity]');
   });
 
-  it('renders no preview pane on the server (nothing hidden-but-focusable below 1200px)', () => {
-    expect(html).not.toContain('data-preview');
-    expect(html).not.toContain('/series/');
+  it('is the dot-grid plate with an inset hairline on the 6px row radius, never a filled tile', () => {
+    const plate = html.match(/<div[^>]*data-plate[^>]*>/)![0];
+    expect(plate).toContain('dot-plate');
+    expect(plate).toContain('rounded-row');
+    expect(plate).not.toMatch(/bg-tile|border-b-2/);
   });
 
-  it('opens the pane from 1200px', () => {
-    expect(PREVIEW_QUERY).toBe('(min-width: 1200px)');
+  it('renders no preview pane and no series link at any width', () => {
+    expect(html).not.toContain('data-preview');
+    expect(html).not.toContain('/series/');
   });
 });

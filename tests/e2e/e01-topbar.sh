@@ -50,8 +50,8 @@ spacer() { ev "document.getElementById('fx-spacer')?.remove();const d=document.c
 fresh / 375 812
 got="$(ev "const t=document.querySelector('[data-top-bar]'),r=document.querySelector('[data-rail]');return getComputedStyle(r).display+'|'+t.getBoundingClientRect().height+'|'+t.tagName")"
 check "AC-1 rail is gone, the bar is a 56px header" "got $got" eq "$got" "none|56|HEADER"
-got="$(ev "const q=(s)=>document.querySelector('[data-top-bar] '+s).getBoundingClientRect();const w=q('[data-wordmark]'),m=q('[data-menu-button]'),s=q('[data-search]');return (w.right<=m.left)+'|'+(m.right<=s.left)+'|'+(s.right<=innerWidth-16+1)+'|'+(w.left>=15)")"
-check "AC-1 wordmark left, Menu then Search right, inside the 16px gutters" "got $got" eq "$got" "true|true|true|true"
+got="$(ev "const q=(s)=>document.querySelector('[data-top-bar] '+s).getBoundingClientRect();const w=q('[data-wordmark]'),m=q('[data-menu-button]'),s=q('[data-search]');const k=document.querySelector('[data-top-bar] [data-mark]').getBoundingClientRect();return (w.right<=m.left)+'|'+(m.right<=s.left)+'|'+(s.right<=innerWidth-20+1)+'|'+(Math.round(k.left)===20)")"
+check "issue 177 AC-1 mark left on the 20px gutter, Menu then Search right, inside the gutters" "got $got" eq "$got" "true|true|true|true"
 got="$(ev "const t=document.querySelector('[data-top-bar]');const kids=[...t.querySelectorAll(':scope > a, :scope > div:not([data-menu-sheet]) > *')].map((e)=>e.matches('[data-search]')?'search':e.matches('[data-menu-button]')?'menu':e.matches('[data-wordmark]')?'wordmark':'?');return kids.join(',')")"
 check "Serial position: Search is the last control in the bar" "got $got" eq "$got" "wordmark,menu,search"
 got="$(ev "const h=(s)=>document.querySelector('[data-top-bar] '+s).getBoundingClientRect().height;const m=document.querySelector('[data-menu-button]');return (h('[data-wordmark]')>=44)+'|'+(h('[data-menu-button]')>=44)+'|'+(h('[data-search]')>=44)+'|'+m.getAttribute('aria-label')+'|'+m.textContent.trim()+'|'+m.getAttribute('aria-expanded')+'|'+m.getAttribute('aria-controls')")"
@@ -214,7 +214,7 @@ got="$(ev "return document.querySelector('[data-menu-button]').getAttribute('ari
 check "Widening to 1280 closes the sheet, releases the lock; the rail shows and the bar is gone" "got $got" eq "$got" "false||false|flex|none"
 fresh / 1280 900
 got="$(ev "return getComputedStyle(document.querySelector('[data-top-bar]')).display+'|'+(document.querySelector('[data-rail] [data-key-hint]')?getComputedStyle(document.querySelector('[data-rail] [data-key-hint]')).display:'none')")"
-check "#150 the 1280 rail still shows its key hint; no top bar" "got $got" eq "$got" "none|block"
+check "#150 -> issue 177: no top bar at 1280; the rail Search is icon-only (its key hint lives in the tooltip)" "got $got" eq "$got" "none|none"
 
 # --- AC-4: 320 and the tablet width, closed and open ---------------------------------------------------------------------------
 for w in 320 768 1023; do

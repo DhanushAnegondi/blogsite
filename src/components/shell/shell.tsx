@@ -29,10 +29,14 @@ export default function Shell({ nav, children }: { nav: NavItem[]; children: Rea
     <TooltipGroup>
       <SkipLink />
       <TopBar items={nav} />
-      {/* 24px margins; rail 220, gap 40, then the page. A page's own <main> sits at the column's left edge. */}
-      <div data-page className="mx-auto lg:grid lg:max-w-[1280px] lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-x-10 lg:px-6">
+      {/* sourcetms.md 4: sidebar | content (1024 max) | aside, centred; the column widths are tokens in globals.css. Pages
+          own their <main> and the shell owns the gutters: 20px on a phone, 40px from 768, 112px of air above at 1024. */}
+      <div
+        data-page
+        className="lg:mx-auto lg:grid lg:max-w-[calc(1408px+var(--sidebar-w))] lg:grid-cols-[var(--sidebar-w)_minmax(0,1024px)_var(--aside-w)] lg:justify-center"
+      >
         <Rail items={nav} />
-        <div className="min-w-0 lg:[&>main]:mx-0 [&>main:focus]:outline-none">{children}</div>
+        <div className="min-w-0 px-5 pt-6 pb-16 md:px-10 md:pt-12 lg:pt-[112px] lg:pb-[72px] [&>main:focus]:outline-none">{children}</div>
       </div>
       <PressLens />
     </TooltipGroup>

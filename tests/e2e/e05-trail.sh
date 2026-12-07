@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# E05 Image trail flow (#37): stickers over empty areas of /, stop zones, caps, touch and reduced motion.
-# Needs a running dev server on a fixture index: CONTENT_DIR=tests/fixtures/index-content npm run dev -- -p 3102
+# E05 Image trail flow (#37, moved by #177): stickers over empty areas of /design ONLY (user order 2026-12-06), stop
+# zones, caps, touch and reduced motion; /, /about and a 404 have no trail at all.
+# Needs a running dev server: CONTENT_DIR=tests/fixtures/index-content npm run dev -- -p 3102
 # Env: BASE_URL (default http://localhost:3102), SHOTS_DIR (default results/e05/shots),
 #      DEMO=1 also shoots the vengenceui demo for the AC-5 side-by-side (needs the internet).
 # No -e: every check prints PASS/FAIL. Waits are on conditions, never fixed ms thresholds.
@@ -22,10 +23,12 @@ eq() { [ "$1" = "$2" ]; }
 trap 'ab close >/dev/null 2>&1 || true' EXIT
 mkdir -p "$SHOTS_DIR"
 
-# open_index: load /, wait until the trail is mounted (fine pointer + wide tier only) or the page is ready without it.
-open_index() { # open_index <expect: trail|none>
-  ab open "$BASE_URL/" >/dev/null 2>&1 || ab open "$BASE_URL/" >/dev/null 2>&1
-  ab wait --fn "!!document.querySelector('[data-index-row]')" >/dev/null 2>&1
+# open_design: load /design with the stage in view, wait until the trail is mounted (fine pointer + wide tier) or not.
+open_design() { # open_design <expect: trail|none>
+  ab open "$BASE_URL/design" >/dev/null 2>&1 || ab open "$BASE_URL/design" >/dev/null 2>&1
+  ab wait --fn "!!document.querySelector('[data-trail-stage]')" >/dev/null 2>&1
+  ev "(()=>{document.querySelector('[data-trail-stage]').scrollIntoView({block:'center',behavior:'instant'});return 1})()" >/dev/null
+  ab wait --fn "(()=>{const r=document.querySelector('[data-trail-stage]').getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight})()" >/dev/null 2>&1
   if [ "$1" = trail ]; then ab wait --fn "!!document.querySelector('[data-trail-overlay]')" >/dev/null 2>&1; fi
 }
 # arm: count every sticker that appears from now on (spawned, most alive at once, tilts seen).
@@ -33,10 +36,10 @@ arm() {
   ev "(()=>{const t=window.__t={spawned:0,max:0,tilts:[],pos:[]};const o=document.querySelector('[data-trail-overlay]');if(!o)return 'no overlay';new MutationObserver((m)=>{for(const r of m)for(const n of r.addedNodes)if(n.nodeType===1&&n.matches('[data-trail-item]')){t.spawned++;t.tilts.push(getComputedStyle(n.querySelector('img')).rotate);t.pos.push([parseFloat(n.style.left),parseFloat(n.style.top)])}t.max=Math.max(t.max,o.querySelectorAll('[data-trail-item]').length)}).observe(o,{childList:true});return 'armed'})()" >/dev/null
 }
 spawned() { ev "window.__t.spawned"; }
-# park: put the pointer on the first row, which drops the trail's anchor, so the next empty-area move starts fresh.
+# park: put the pointer on the stage caption (text), which drops the trail's anchor, so the next empty-area move starts fresh.
 park() {
   local c
-  c="$(ev "(()=>{const r=document.querySelector('[data-index-row]').getBoundingClientRect();return Math.round(r.left+r.width/2)+' '+Math.round(r.top+r.height/2)})()")"
+  c="$(ev "(()=>{const r=document.querySelector('[data-trail-caption]').getBoundingClientRect();return Math.round(r.left+20)+' '+Math.round(r.top+r.height/2)})()")"
   ab mouse move $c >/dev/null 2>&1
 }
 # sweep <x0> <y0> <x1> <y1> <ms>: park, jump to the start, then move in steps of about 21px (never a whole multiple of the
@@ -52,19 +55,35 @@ rect_of() { ev "(()=>{const e=document.querySelector('$1');if(!e)return 'none';c
 waitf() { ab wait --fn "$1" >/dev/null 2>&1; }
 idle() { ab wait --fn "document.querySelectorAll('[data-trail-item]').length===0" >/dev/null 2>&1; }
 
+# stage: "left top right bottom midY" of the empty stage box on /design.
+stage() { local r; r="$(rect_of '[data-trail-stage]')"; set -- $r; echo "$1 $2 $3 $4 $(( ($2 + $4) / 2 ))"; }
+
 ab open about:blank >/dev/null 2>&1
 ab set viewport 1280 800 >/dev/null 2>&1
 ab set media dark >/dev/null 2>&1
-open_index trail
-check "mount: the trail overlay exists at 1280 with a fine pointer" "" eq "$(ev "!!document.querySelector('[data-trail-overlay]')")" true
+
+# #177 AC-2: no trail anywhere but /design. Each page: fine pointer, wide tier, long moves across empty space.
+for path in / /about /writing/no-such-post; do
+  ab open "$BASE_URL$path" >/dev/null 2>&1 || ab open "$BASE_URL$path" >/dev/null 2>&1
+  ab wait --fn "!!document.querySelector('main h1')" >/dev/null 2>&1
+  ab mouse move 380 700 >/dev/null 2>&1
+  ab mouse move 1250 700 --duration 400 --steps 40 >/dev/null 2>&1
+  ab mouse move 1250 120 --duration 300 --steps 30 >/dev/null 2>&1
+  got="$(ev "document.querySelectorAll('[data-trail-overlay],[data-trail-item]').length+'|'+getComputedStyle(document.body).cursor")"
+  check "#177 AC-2 $path: zero trail nodes after moving the pointer, normal cursor" "got $got" eq "$got" "0|auto"
+done
+
+open_design trail
+check "mount: the trail overlay exists on /design at 1280 with a fine pointer" "" eq "$(ev "!!document.querySelector('[data-trail-overlay]')")" true
 check "mount: no sticker at rest" "" eq "$(ev "document.querySelectorAll('[data-trail-item]').length")" 0
 check "mount: overlay is aria-hidden, fixed, pointer-events none, below every layer" "" eq \
   "$(ev "(()=>{const o=document.querySelector('[data-trail-overlay]'),c=getComputedStyle(o);return [o.getAttribute('aria-hidden'),c.position,c.pointerEvents,c.zIndex<0].join(',')})()")" "true,fixed,none,true"
 check "mount: the trail is not in the tab order" "" eq "$(ev "document.querySelector('[data-trail-overlay]').querySelectorAll('a,button,[tabindex]').length")" 0
 
-# AC-1: 420px over empty space (below the list, y=640; the step is 21px, so 4 steps = 84px) = 1 sticker per 80px, never more than 3 alive, tilt -10..10, not 0.
+# AC-1: 420px across the empty stage (steps of 21px) = 1 sticker per 80px, never more than 3 alive, tilt -10..10, not 0.
+set -- $(stage); L=$1; Y=$5
 arm
-sweep 380 640 800 640 800
+sweep $(( L + 40 )) "$Y" $(( L + 460 )) "$Y" 800
 got="$(ev "JSON.stringify(window.__t)")"
 # The anchor moves to where the sticker landed (as in the demo), so a pointer that overshoots 80px loses the overshoot:
 # 420px gives 4 or 5, never 6, and no two stickers are closer than 80px.
@@ -79,14 +98,13 @@ check "AC-1: stickers are decorative 96px cleaned files" "" eq \
 check "Prägnanz: no shadow, no filter on a sticker" "" eq \
   "$(ev "(()=>{const i=document.querySelector('[data-trail-item] img');if(!i)return true;const c=getComputedStyle(i);return c.boxShadow==='none'&&c.filter==='none'})()")" true
 # 400ms hold then a 400ms fade on the site curve, read from the running animation (timing, not a wall clock).
-ab mouse move 900 640 >/dev/null 2>&1
-sweep 380 700 560 700 400
+sweep $(( L + 40 )) $(( Y + 40 )) $(( L + 220 )) $(( Y + 40 )) 400
 check "motion: one animation, 800ms, fully opaque from 400ms, gone at 800ms" "" eq \
   "$(ev "(()=>{const a=document.querySelector('[data-trail-item]')?.getAnimations()[0];if(!a)return 'no animation';const k=a.effect.getKeyframes(),t=a.effect.getTiming();const hold=k.find((f)=>Math.abs(f.computedOffset-0.5)<1e-6);return [t.duration,hold&&hold.opacity,k[k.length-1].opacity,k[0].easing.startsWith('cubic-bezier(0.23, 1, 0.32, 1)')].join(',')})()")" "800,1,0,true"
 # Von Restorff: at rest there are none (waits on the condition; the animation itself ends at 800ms).
 check "Von Restorff: with the pointer still, every sticker is gone" "" idle
 
-# AC-2: pointer over a row, the rail, the preview pane or the top nav adds nothing; also one pass through the rail.
+# AC-2: pointer over the text, the headings and the rail adds nothing.
 stop_zone() { # stop_zone <name> <selector>
   local r
   r="$(rect_of "$2")"
@@ -98,29 +116,37 @@ stop_zone() { # stop_zone <name> <selector>
   ab mouse move $(( $4 - 6 )) $(( $5 - 6 )) --duration 400 --steps 30 >/dev/null 2>&1
   check "AC-2 $1: a long move inside it adds no sticker" "got $(spawned)" eq "$(spawned)" 0
 }
-stop_zone "index row" "[data-index-row]"
+stop_zone "stage caption" "[data-trail-caption]"
 stop_zone "rail" "[data-rail]"
-stop_zone "preview pane" "[data-preview]"
-stop_zone "the rows' list (gaps between rows)" "ul[aria-label]"
-# Leaving a row into empty space starts a fresh 80px count: a 60px step out of the list is not enough for a sticker.
+stop_zone "a paragraph" "main p"
+stop_zone "the h1" "main h1"
+# Leaving text into empty space starts a fresh 80px count: 40px into the stage is not enough for a sticker.
+set -- $(stage); L=$1; Y=$5
 arm
 park
-ab mouse move 600 620 >/dev/null 2>&1
-ab mouse move 640 620 --duration 100 --steps 2 >/dev/null 2>&1
-check "AC-2: 40px of travel after leaving a row adds nothing" "got $(spawned)" eq "$(spawned)" 0
+ab mouse move $(( L + 40 )) "$Y" >/dev/null 2>&1
+ab mouse move $(( L + 80 )) "$Y" --duration 100 --steps 2 >/dev/null 2>&1
+check "AC-2: 40px of travel after leaving the text adds nothing" "got $(spawned)" eq "$(spawned)" 0
 
 # Light theme: the same trail, stickers still paint below the text (screenshot mid-trail, then viewed by hand).
 ab storage local set theme light >/dev/null 2>&1
-open_index trail
+open_design trail
+set -- $(stage); L=$1; Y=$5
 arm
-sweep 380 560 700 600 300
+sweep $(( L + 40 )) "$Y" $(( L + 400 )) $(( Y + 30 )) 300
 ab screenshot "$SHOTS_DIR/trail-ours-1280-light.png" >/dev/null 2>&1
 ab storage local clear >/dev/null 2>&1
-open_index trail
+open_design trail
+set -- $(stage); L=$1; Y=$5
 arm
-ab batch "mouse move 380 560" "mouse move 700 600 --duration 300 --steps 30" "screenshot $SHOTS_DIR/trail-ours-1280-mid.png" >/dev/null 2>&1
+ab batch "mouse move $(( L + 40 )) $Y" "mouse move $(( L + 400 )) $(( Y + 30 )) --duration 300 --steps 30" "screenshot $SHOTS_DIR/trail-ours-1280-mid.png" >/dev/null 2>&1
 echo "INFO shots: $SHOTS_DIR/trail-ours-1280-mid.png, trail-ours-1280-light.png (look at both)"
 idle
+
+# Client navigation away from /design unmounts it: the rail's Writing link, then the index has no overlay.
+ev "document.querySelector('[data-rail] [data-nav-link][href=\"/\"]').click()" >/dev/null
+check "#177 client navigation /design -> /: the overlay is gone" "" waitf "location.pathname==='/'&&!document.querySelector('[data-trail-overlay]')"
+open_design trail
 
 # Resize: under the wide tier the trail is removed at once; back to wide it returns (live, no reload).
 ab set viewport 1000 800 >/dev/null 2>&1
@@ -129,16 +155,16 @@ ab set viewport 1280 800 >/dev/null 2>&1
 check "tier: back at 1280 the overlay returns" "" waitf "!!document.querySelector('[data-trail-overlay]')"
 
 # AC-3: reduced motion, switched live: zero nodes, no overlay, and moving adds nothing; switched back it returns.
+set -- $(stage); L=$1; Y=$5
 arm
-sweep 380 640 780 640 300
+sweep $(( L + 40 )) "$Y" $(( L + 440 )) "$Y" 300
 ab set media dark reduced-motion >/dev/null 2>&1
 check "AC-3 reduced motion (live): overlay removed, zero trail nodes" "" waitf "!document.querySelector('[data-trail-overlay]')&&document.querySelectorAll('[data-trail-item]').length===0"
 park
-ab mouse move 380 640 >/dev/null 2>&1
-ab mouse move 780 640 --duration 400 --steps 20 >/dev/null 2>&1
+ab mouse move $(( L + 40 )) "$Y" >/dev/null 2>&1
+ab mouse move $(( L + 440 )) "$Y" --duration 400 --steps 20 >/dev/null 2>&1
 check "AC-3 reduced motion: moving 400px adds no node" "" eq "$(ev "document.querySelectorAll('[data-trail-item],[data-trail-overlay]').length")" 0
-ab open "$BASE_URL/" >/dev/null 2>&1
-ab wait --fn "!!document.querySelector('[data-index-row]')" >/dev/null 2>&1
+open_design none
 check "AC-3 reduced motion (hard load): no overlay" "" eq "$(ev "!!document.querySelector('[data-trail-overlay]')")" false
 ab set media dark >/dev/null 2>&1
 check "AC-3 reduced motion off (live): the overlay returns" "" waitf "!!document.querySelector('[data-trail-overlay]')"
@@ -154,10 +180,11 @@ fi
 
 # AC-3: touch emulation (iPhone 14: coarse pointer, no hover, 390px): zero trail nodes.
 ab set device "iPhone 14" >/dev/null 2>&1
-ab open "$BASE_URL/" >/dev/null 2>&1
-ab wait --fn "!!document.querySelector('[data-index-row]')" >/dev/null 2>&1
+open_design none
 got="$(ev "[matchMedia('(pointer: fine)').matches,matchMedia('(pointer: coarse)').matches].join(',')")"
 check "AC-3 touch: the emulation is a coarse pointer" "got $got" eq "$got" "false,true"
 check "AC-3 touch: no overlay and no trail node" "" eq "$(ev "document.querySelectorAll('[data-trail-item],[data-trail-overlay]').length")" 0
+got="$(ev "document.documentElement.scrollWidth<=innerWidth")"
+check "#177 AC-3 /design on a phone: no horizontal scroll" "got $got" eq "$got" true
 
 [ "$failed" = 0 ] && echo "ALL PASS" || { echo "SOME FAILED"; exit 1; }
