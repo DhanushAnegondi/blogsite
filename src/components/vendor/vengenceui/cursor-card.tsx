@@ -52,7 +52,7 @@ export function CursorCard({ id, summaryId, term, summary, source, more, open, p
             {source}
           </span>
           {pinned && more ? (
-            <a href={`#${more}`} onClick={onReadMore} className="-mb-3.5 mt-1 flex min-h-11 items-center text-ui text-gray-12 underline decoration-gray-8 decoration-[1.5px] underline-offset-[3px] hover:decoration-gray-12">
+            <a href={`#${more}`} onClick={onReadMore} className="-mb-2 mt-1 flex min-h-11 items-center text-ui text-gray-12 underline decoration-gray-8 decoration-[1.5px] underline-offset-[3px] hover:decoration-gray-12">
               Read more
             </a>
           ) : null}

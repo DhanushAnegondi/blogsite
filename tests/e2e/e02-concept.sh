@@ -79,8 +79,8 @@ SUMMARY_OK="const c=C();if(!c)return 'nocard';const t=c.querySelector('[data-con
 code="$(curl -s -o /dev/null -w '%{http_code}' "$BASE_URL$ARTICLE")"
 if [ "$code" != 200 ]; then echo "FAIL preflight: $BASE_URL$ARTICLE answers $code. Build and start on CONTENT_DIR=tests/fixtures/content (header of this file)."; exit 1; fi
 echo "PASS preflight: $BASE_URL$ARTICLE answers 200"
-check "the fixture carries the watermark and backpressure terms as buttons" "got $(curl -s "$BASE_URL$ARTICLE" | grep -o '<button[^>]*data-concept="[a-z]*"' | wc -l) button terms" \
-  eq "$(curl -s "$BASE_URL$ARTICLE" | grep -o '<button[^>]*data-concept="[a-z]*"' | wc -l | tr -d ' ')" 2
+check "the fixture carries the watermark, backpressure and gate terms as buttons" "got $(curl -s "$BASE_URL$ARTICLE" | grep -o '<button[^>]*data-concept="[a-z]*"' | wc -l) button terms" \
+  eq "$(curl -s "$BASE_URL$ARTICLE" | grep -o '<button[^>]*data-concept="[a-z]*"' | wc -l | tr -d ' ')" 3
 [ "$failed" = 0 ] || { echo "FAIL the rest of the flow needs the term buttons; stopping"; exit 1; }
 
 # --- AC-1 by mouse: hover opens and follows, a click on a hovered term pins -------------------------------------------------
@@ -161,6 +161,54 @@ fresh 1280 800 light
 tab_to "$TERM2"
 card_open
 check "AC-2 a concept without \`more\` shows no Read more" "got $(ev "return C()?C().querySelectorAll('a').length:'nocard'")" eq "$(ev "return C()?C().querySelectorAll('a').length:'nocard'")" 0
+ab press Escape >/dev/null 2>&1
+
+# --- issue 208: Esc on Read more closes the card for good (the focus the Esc hands back is not a new arrival) ----------------
+fresh 1280 800 light
+tab_to "$TERM"
+card_open
+ab press Tab >/dev/null 2>&1
+check "208 Tab from the term puts focus on Read more" "got $(ev "return document.activeElement.textContent")" eq "$(ev "return document.activeElement.textContent")" "Read more"
+ab press Escape >/dev/null 2>&1
+timeout 8 agent-browser --session "$SESSION" wait --fn "document.activeElement===document.querySelector('$TERM')" >/dev/null 2>&1
+card_gone
+check "208 Esc on Read more: focus is back on the term" "" eq "$(ev "return document.activeElement===T('$TERM')")" true
+check "208 Esc on Read more: the card stays closed (no reopen)" "card=$(has_card) expanded=$(expanded "$TERM")" eq "$(has_card)$(expanded "$TERM")" falsefalse
+
+# --- issue 209: the focus ring on Read more (outline width + offset past the link box) stays inside the card, both themes ------
+ring_inside() { # ring_inside <theme>
+  fresh 1280 800 "$1"
+  tab_to "$TERM"
+  card_open
+  ab press Tab >/dev/null 2>&1
+  local got
+  got="$(ev "const a=document.activeElement,c=C();if(!c||a.tagName!=='A')return 'not on Read more';const s=getComputedStyle(a),g=parseFloat(s.outlineWidth)+parseFloat(s.outlineOffset),r=a.getBoundingClientRect(),k=c.getBoundingClientRect();return [s.outlineStyle,r.left-g>=k.left,r.right+g<=k.right,r.top-g>=k.top,r.bottom+g<=k.bottom,Math.round((k.bottom-(r.bottom+g))*10)/10].join('|')")"
+  check "209 Read more ring lies inside the card ($1): $got" "" eq "${got%|*}" "solid|true|true|true|true"
+}
+ring_inside light
+ring_inside dark
+
+# --- issue 215: Read more to an inspect block opens it, lands it at the anchor offset, focus on its summary --------------------
+GATE='button[data-concept="gate"]'
+fresh 1280 800 light
+tab_to "$GATE"
+card_open
+check "215 the gate card's Read more points at the inspect block id" "got $(ev "const a=C()&&C().querySelector('a');return a?a.getAttribute('href'):'none'")" eq "$(ev "const a=C()&&C().querySelector('a');return a?a.getAttribute('href'):'none'")" "#gate-checks"
+check "215 the inspect block exists, closed, before Read more" "" eq "$(ev "const d=document.getElementById('gate-checks');return !!d&&d.matches('details[data-inspect]')&&!d.open")" true
+ab press Tab >/dev/null 2>&1
+ab press Enter >/dev/null 2>&1
+timeout 15 agent-browser --session "$SESSION" wait --fn "location.hash==='#gate-checks'&&(()=>{const e=document.getElementById('gate-checks');return !!e&&Math.abs(e.getBoundingClientRect().top-parseFloat(getComputedStyle(e).scrollMarginTop))<=2})()" >/dev/null 2>&1
+check "215 Read more opens the inspect block" "" eq "$(ev "return document.getElementById('gate-checks').open")" true
+check "215 the open block lands at the anchor offset (+-2)" "got $(ev "const e=document.getElementById('gate-checks');return Math.round(e.getBoundingClientRect().top)+' vs '+getComputedStyle(e).scrollMarginTop")" eq "$(ev "const e=document.getElementById('gate-checks');return Math.abs(e.getBoundingClientRect().top-parseFloat(getComputedStyle(e).scrollMarginTop))<=2")" true
+check "215 focus is on the block's summary, aria-expanded true" "got $(ev "const a=document.activeElement;return a.tagName+'|'+a.getAttribute('aria-expanded')")" eq "$(ev "const a=document.activeElement;return a.tagName+'|'+a.getAttribute('aria-expanded')")" "SUMMARY|true"
+check "215 the card is closed after Read more" "" eq "$(has_card)" false
+ab back >/dev/null 2>&1
+ab wait --fn "location.hash===''" >/dev/null 2>&1
+check "215 Back after Read more leaves the hash and the page usable (the term still opens its card)" "" eq "$(
+  ab click "$GATE" >/dev/null 2>&1
+  card_open
+  has_card
+)" true
 ab press Escape >/dev/null 2>&1
 
 # --- AC-3: outside press closes; one card at a time ---------------------------------------------------------------------------
