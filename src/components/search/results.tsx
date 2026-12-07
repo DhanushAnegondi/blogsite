@@ -5,7 +5,7 @@
 // palette.tsx (not edited here): `id` is the listbox the input's `aria-controls` names; `query` is the input's text;
 // `input` is the combobox, for key handling and `aria-activedescendant`; `onClose` closes the palette.
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { scrollToId } from '../../motion/scroll';
 import { capHeight, groups, isNoResult, loadIndex, statusText, type Row } from '../../search/groups';
 import type { SearchIndex } from '../../search/types';
@@ -83,6 +83,12 @@ export default function Results({ id, query, input, onClose }: ResultsProps) {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
         setPicked({ query, at: Math.max(0, Math.min(rows.length - 1, active + (e.key === 'ArrowDown' ? 1 : -1))) });
+      } else if ((e.key === 'Home' || e.key === 'End') && !e.shiftKey) {
+        // Only at the caret's edge: elsewhere Home/End move the caret, as in any text field.
+        const edge = e.key === 'Home' ? 0 : el.value.length;
+        if (el.selectionStart !== edge || el.selectionEnd !== edge) return;
+        e.preventDefault();
+        setPicked({ query, at: e.key === 'Home' ? 0 : Math.max(0, rows.length - 1) });
       } else if (e.key === 'Enter') {
         e.preventDefault();
         run(rows[active]);
@@ -102,6 +108,17 @@ export default function Results({ id, query, input, onClose }: ResultsProps) {
     movePlate(plate.current, row);
   });
 
+  // Scroll-edge fades (EXPERIENCE.md#5): top only when scrolled, bottom only when rows are below. Set on the node, not in
+  // state, so the mask lands in the same frame as the scroll; also after every render, as results change without a scroll.
+  // scroll-py-10 on the box keeps a keyboard-selected row (scrollIntoView) clear of the 40px fades.
+  const sync = () => {
+    const el = box.current;
+    if (!el) return;
+    el.dataset.atTop = String(el.scrollTop <= 0);
+    el.dataset.atEnd = String(el.scrollTop + el.clientHeight >= el.scrollHeight - 1);
+  };
+  useLayoutEffect(sync);
+
   let at = 0;
   return (
     <>
@@ -109,8 +126,9 @@ export default function Results({ id, query, input, onClose }: ResultsProps) {
         ref={box}
         data-results
         data-lenis-prevent
+        onScroll={sync}
         style={{ maxHeight: capHeight(gs) }}
-        className="touch-pan-y overflow-y-auto overscroll-contain px-[10.5px]"
+        className="touch-pan-y overflow-y-auto overscroll-contain scroll-py-10 px-[10.5px] [--mb:0px] [--mt:0px] [mask-image:linear-gradient(to_bottom,transparent,#000_var(--mt),#000_calc(100%_-_var(--mb)),transparent)] data-[at-end=false]:[--mb:40px] data-[at-top=false]:[--mt:40px]"
       >
         {status === 'ready' && isNoResult(query, rows.filter((r) => r.kind !== 'action')) && <EmptyState kind="search" query={query} />}
         <div id={id} role="listbox" aria-label="Results" className="relative isolate">
@@ -123,7 +141,17 @@ export default function Results({ id, query, input, onClose }: ResultsProps) {
               {g.items.map((row) => {
                 const i = at++;
                 const hint = row.kind === 'article' ? row.series : row.kind === 'heading' ? titleOf(row.slug) : undefined;
-                return <ResultRow key={optionId(i)} id={optionId(i)} row={row} hint={hint} selected={i === active} onRun={() => run(row)} />;
+                return (
+                  <ResultRow
+                    key={optionId(i)}
+                    id={optionId(i)}
+                    row={row}
+                    hint={hint}
+                    selected={i === active}
+                    onRun={() => run(row)}
+                    onSelect={() => i !== active && setPicked({ query, at: i })}
+                  />
+                );
               })}
             </div>
           ))}
