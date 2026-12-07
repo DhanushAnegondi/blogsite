@@ -1,18 +1,24 @@
+import StaggerText from '../vendor/vengenceui/stagger-text';
+
 export interface TitleProps {
   title: string;
   summary: string;
 }
 
 /**
- * The article h1 and its summary line, plain text (#47). The h1 is the page's text LCP element (E02-REQ-32), so it is
- * in the server HTML and visible at first paint. S17 replaces this file with the transform-only word stagger
- * (E02-REQ-16) and keeps the props.
+ * The article h1 and its summary line (E02-REQ-16). Each word rises 8px with a 20ms offset, by transform only: the
+ * words are in the server HTML, so the h1 stays the first-paint text (E02-REQ-32) and its text content is the whole
+ * title. h2 and h3 in the body never stagger.
  */
 export default function Title({ title, summary }: TitleProps) {
   return (
     <>
-      <h1 className="text-title text-text">{title}</h1>
-      <p className="mt-1.5 text-ui text-text-secondary">{summary}</p>
+      <h1 className="text-title text-text">
+        <StaggerText>{title}</StaggerText>
+      </h1>
+      <p className="mt-1.5 text-ui text-text-secondary">
+        <StaggerText>{summary}</StaggerText>
+      </p>
     </>
   );
 }
