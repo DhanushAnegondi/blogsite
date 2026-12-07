@@ -4,39 +4,40 @@ import path from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { getArticles, getSeries } from '../../src/content';
+import { getArticles, type Article } from '../../src/content';
 import IndexList from '../../src/components/shell/index-list';
 import { buildIndexRows, formatDate } from '../../src/components/shell/index-row';
 
 const fixtures = path.resolve(__dirname, '../fixtures/index-content');
-const rows = () => buildIndexRows(getArticles(fixtures), getSeries(fixtures));
+const rows = () => buildIndexRows(getArticles(fixtures));
 
-describe('buildIndexRows (E01-REQ-09, 27, 36)', () => {
+describe('buildIndexRows (E01-REQ-09, 27, 36; #177 one-line rows)', () => {
   it('lists published Articles newest first and drops the draft', () => {
     expect(rows().map((r) => r.slug)).toEqual(['attention-revisited', 'batch-loads', 'idempotent-loads']);
   });
 
-  it('prints the series label on the first row of a run only', () => {
-    expect(rows().map((r) => r.showSeries)).toEqual([true, true, false]);
-    expect(rows().map((r) => r.series)).toEqual(['Papers', 'Pipelines', 'Pipelines']);
+  it('prints the year on the first row of each year only (the 64px year column)', () => {
+    expect(rows().map((r) => r.year)).toEqual(['2026', null, null]);
+    const at = (slug: string, date: string) => ({ ...getArticles(fixtures)[0], slug, date }) as Article;
+    const mixed = buildIndexRows([at('a', '2026-01-03'), at('b', '2025-12-30'), at('c', '2025-02-01'), at('d', '2024-05-05')]);
+    expect(mixed.map((r) => r.year)).toEqual(['2026', '2025', null, '2024']);
   });
 
-  it('shows the headline value and unit, or the date when there is none', () => {
+  it('keeps no headline count, series label or letter initial in the row (#177: the fact belongs to the dek)', () => {
+    const r = rows()[1] as Record<string, unknown>;
+    for (const gone of ['count', 'initial', 'showSeries']) expect(r, gone).not.toHaveProperty(gone);
+  });
+
+  it('dates rows as "Mon D" (the year sits in the left column) and links to the article', () => {
     const [a, b, c] = rows();
-    expect(a.count).toEqual({ value: '4,200', unit: 'rows/s' });
-    expect(b.count).toEqual({ value: '4,200', unit: 'rows/s' });
-    expect(c.count).toBeUndefined();
-    expect(c.dateLabel).toBe('1 Nov 2026');
-  });
-
-  it('takes the initial from the title and links to the article', () => {
-    const r = rows()[1];
-    expect(r.initial).toBe('B');
-    expect(r.href).toBe('/writing/batch-loads');
+    expect([a.dateLabel, b.dateLabel, c.dateLabel]).toEqual(['Nov 20', 'Nov 10', 'Nov 1']);
+    expect(b.href).toBe('/writing/batch-loads');
+    expect(b.sticker).toBe('hello');
   });
 
   it('formats dates without a locale or time zone', () => {
-    expect(formatDate('2026-12-31')).toBe('31 Dec 2026');
+    expect(formatDate('2026-12-31')).toBe('Dec 31');
+    expect(formatDate('2026-01-05')).toBe('Jan 5');
   });
 
   it('is empty for an empty content root; a missing root throws instead (#128)', () => {
@@ -44,7 +45,7 @@ describe('buildIndexRows (E01-REQ-09, 27, 36)', () => {
     mkdirSync(path.join(none, 'writing'));
     mkdirSync(path.join(none, 'series'));
     try {
-      expect(buildIndexRows(getArticles(none), getSeries(none))).toEqual([]);
+      expect(buildIndexRows(getArticles(none))).toEqual([]);
     } finally {
       rmSync(none, { recursive: true, force: true });
     }
@@ -53,22 +54,23 @@ describe('buildIndexRows (E01-REQ-09, 27, 36)', () => {
   });
 });
 
-describe('IndexList markup (E01-REQ-28)', () => {
+describe('IndexList markup (E01-REQ-28, #177)', () => {
   const html = renderToStaticMarkup(createElement(IndexList, { rows: rows() }));
 
-  it('renders one link per row with the count in the display font and the phone meta line', () => {
+  it('renders one link per row: year, 14px sticker glyph, title, date; no display font, no count', () => {
     expect(html.match(/data-index-row=/g)).toHaveLength(3);
-    expect(html.match(/data-series-label/g)).toHaveLength(2);
+    expect(html.match(/data-index-year/g)).toHaveLength(1);
     expect(html).toContain('href="/writing/attention-revisited"');
     expect(html).toContain('data-press');
-    expect(html).toMatch(/font-display[^>]*>4,200<\/b>/);
-    expect(html).toContain('Papers · 4,200 rows/s');
-    expect(html).toContain('Pipelines · 1 Nov 2026');
+    expect(html).toMatch(/<img[^>]*src="\/stickers\/hello-56@1x\.webp"[^>]*width="14"[^>]*height="14"/);
+    expect(html).not.toMatch(/font-display|data-series-label|4,200/);
+    expect(html).toContain('>Nov 10</time>');
   });
 
-  it('hides the count and series column under 768px and grows the row', () => {
-    expect(html).toContain('max-md:hidden');
-    expect(html).toContain('max-md:min-h-16');
+  it('is a 64px year column with 44px rows on every width, and the 16px phone title under 768px', () => {
+    expect(html).toContain('grid-cols-[64px_14px_minmax(0,1fr)_auto]');
+    expect(html).toContain('min-h-11');
+    expect(html).toContain('max-md:text-row-phone');
   });
 
   it('shows an empty state, not a crash, with no rows', () => {

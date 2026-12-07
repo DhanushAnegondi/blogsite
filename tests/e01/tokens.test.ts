@@ -56,15 +56,31 @@ describe('tokens', () => {
     for (const n of ['colour', 'plate', 'reflow']) expect(reduced![1]).toMatch(new RegExp(`--dur-${n}:\\s*0ms`));
   });
 
-  it('sets the type roles: Inter 14/22 UI, 12 meta, 17/28 body, JetBrains Mono code', () => {
+  it('sets the type roles from sourcetms.md (#177): Inter only, 14px root, 14/21 UI, 13 meta, 17/28.05 body', () => {
+    expect(css).toMatch(/html\s*\{[^}]*font-size:\s*14px/);
+    expect(cssVar('--spacing')).toBe('4px'); // the 14px root must not shrink the 44px targets (h-11, size-11)
     expect(cssVar('--text-ui')).toBe('14px');
-    expect(cssVar('--text-ui--line-height')).toBe('22px');
-    expect(cssVar('--text-meta')).toBe('12px');
+    expect(cssVar('--text-ui--line-height')).toBe('21px');
+    expect(cssVar('--text-ui--letter-spacing')).toBe('-0.006em');
+    expect(cssVar('--text-label--line-height')).toBe('22.4px');
+    expect(cssVar('--text-meta')).toBe('13px');
     expect(cssVar('--text-body')).toBe('17px');
-    expect(cssVar('--text-body--line-height')).toBe('28px');
+    expect(cssVar('--text-body--line-height')).toBe('28.05px');
+    expect(cssVar('--text-body--letter-spacing')).toBe('-0.011em');
     expect(cssVar('--font-mono')).toContain('var(--font-jetbrains-mono)');
-    expect(cssVar('--font-display')).toContain('var(--font-pirata-one)');
+    expect(css).not.toMatch(/--font-display|pirata/i);
     expect(css).toMatch(/body\s*\{[^}]*@apply font-sans text-ui/);
+    expect(css).toMatch(/body\s*\{[^}]*-webkit-font-smoothing:\s*antialiased/);
+  });
+
+  it('splits the old 22px title into the article heading scale, desktop and phone (#177)', () => {
+    expect([cssVar('--text-lead'), cssVar('--text-lead--line-height')]).toEqual(['18px', '28.8px']);
+    expect([cssVar('--text-h1'), cssVar('--text-h1--line-height'), cssVar('--text-h1--letter-spacing'), cssVar('--text-h1--font-weight')]).toEqual(['18px', '24.3px', '-0.012em', '500']);
+    expect([cssVar('--text-h1-phone'), cssVar('--text-h1-phone--letter-spacing'), cssVar('--text-h1-phone--font-weight')]).toEqual(['27px', '-0.024em', '600']);
+    expect([cssVar('--text-h2'), cssVar('--text-h2--line-height'), cssVar('--text-h2--letter-spacing'), cssVar('--text-h2--font-weight')]).toEqual(['16px', '20.8px', '-0.02em', '600']);
+    expect([cssVar('--text-h2-phone'), cssVar('--text-h2-phone--line-height')]).toEqual(['20px', '26px']);
+    expect([cssVar('--text-h3'), cssVar('--text-h3--font-weight'), cssVar('--text-h3-phone')]).toEqual(['15px', '600', '18px']);
+    expect([cssVar('--text-row-phone'), cssVar('--text-row-phone--line-height')]).toEqual(['16px', '24px']);
   });
 
   it('maps every utility gray step to its token, so bg-gray-5 (cover stub) resolves', () => {
@@ -80,14 +96,14 @@ describe('tokens', () => {
     expect(cssVar('--dock-ink-hover')).toBe('#eeeeee');
     expect(css).not.toMatch(/--color-(on-)?selection:/);
     expect(css).toMatch(/--ease-\*:\s*initial/);
-    expect(cssVar('--text-meta--line-height')).toBe('16px');
-    expect(cssVar('--text-code')).toBe('13px');
-    expect(cssVar('--text-title')).toBe('22px');
-    expect(cssVar('--text-title--line-height')).toBe('30px');
-    expect(cssVar('--text-wordmark')).toBe('44px');
-    expect(cssVar('--text-wordmark-compact')).toBe('32px');
-    expect(cssVar('--text-count-large')).toBe('76px');
-    expect(cssVar('--text-drop-cap')).toBe('78px');
+    expect(cssVar('--text-meta--line-height')).toBe('19.5px');
+    expect(cssVar('--text-small')).toBe('12px');
+    expect(cssVar('--text-small--line-height')).toBe('18px');
+    expect(cssVar('--text-code')).toBe('0.875em');
+    expect(cssVar('--radius-row')).toBe('6px');
+    for (const gone of ['--text-title', '--text-wordmark', '--text-wordmark-compact', '--text-row-initial', '--text-count-row', '--text-count-large', '--text-drop-cap']) {
+      expect(css, gone).not.toMatch(new RegExp(`${gone}:`));
+    }
   });
 });
 

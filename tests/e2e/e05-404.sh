@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # E05 404 flow (#39): an unknown route answers HTTP 404 with the no-signal QSL card, the requested path, one line,
-# "Go to the index" first in main, the search key hint and the image trail.
+# a visible "Page not found" h1 and an "Elsewhere" list (#177, sourcetms.md 9) whose first row goes to the index, the
+# search key hint, and NO image trail (#177: the trail lives on /design only).
 # Needs a production server (AC-1 is a status under `next start`): npm run build && npx next start -p 3102
 # Env: BASE_URL (default http://localhost:3102), SHOTS_DIR (default results/e05/shots).
 # No -e: every check prints PASS/FAIL. Waits are on conditions, never fixed ms thresholds.
@@ -38,7 +39,7 @@ check "AC-1 an unknown route with a query answers 404" "" eq "$(status '/writing
 check "AC-1 the index still answers 200" "" eq "$(status /)" 200
 html="$(curl -s "$BASE_URL/writing/atlas")"
 check "no JavaScript: the server HTML is the card with 'Nothing here.' (never the prerender path)" "" grep -q 'Nothing here\.' <<<"$html"
-check "no JavaScript: Go to the index is in the HTML as a link to /" "" grep -Eq '<a[^>]*href="/"[^>]*>Go to the index' <<<"$html"
+check "no JavaScript: the index row is in the HTML as a link to /" "" grep -Eq '<a[^>]*href="/"[^>]*data-not-found-index[^>]*>' <<<"$html"
 
 ab open about:blank >/dev/null 2>&1
 ab set viewport 1280 800 >/dev/null 2>&1
@@ -59,7 +60,13 @@ check "AC-2 the stock is lilac" "" eq "$(ev "getComputedStyle($SVG.querySelector
 cap="$(ev "document.querySelector('main figcaption').textContent")"
 check "AC-2 caption prints the exact path" "caption: $cap" eq "$cap" "No signal · Ch 404 · Ur Sig 0 · Remarks /writing/atlas"
 check "AC-2 one line of text names the path" "" eq "$(ev "document.querySelector('[data-not-found-line]').textContent")" "Nothing at /writing/atlas. The index lists everything that is live."
-check "AC-2 the page is a single main with a page title for screen readers" "" eq "$(ev "[document.querySelectorAll('main').length,document.querySelector('main h1').textContent,document.title].join('|')")" "1|Page not found|No signal"
+check "AC-2 the page is a single main with a page title" "" eq "$(ev "[document.querySelectorAll('main').length,document.querySelector('main h1').textContent,document.title].join('|')")" "1|Page not found|No signal"
+got="$(ev "(()=>{const s=getComputedStyle(document.querySelector('main h1'));return [s.fontSize,s.lineHeight,s.fontWeight,s.position!=='absolute'].join(' ')})()")"
+check "#177 the h1 is visible, 14px/22.4px 500" "got $got" eq "$got" "14px 22.4px 500 true"
+got="$(ev "(()=>{const c=document.querySelector('[data-not-found-line] code');if(!c)return 'no chip';const s=getComputedStyle(c);return [c.textContent,s.fontFamily.toLowerCase().includes('jetbrains'),parseFloat(s.fontSize)<14,s.borderTopLeftRadius].join(' ')})()")"
+check "#177 the path sits in an inline code chip (mono, smaller than the line, 4px radius)" "got $got" eq "$got" "/writing/atlas true true 4px"
+got="$(ev "[document.querySelector('main h2')?.textContent,[...document.querySelectorAll('[data-not-found-row]')].map(a=>a.getAttribute('href')).join(',')].join('|')")"
+check "#177 an Elsewhere list: index, about, design" "got $got" eq "$got" "Elsewhere|/,/about,/design"
 hint="$(ev "document.querySelector('[data-not-found-hint]').textContent")"
 check "UX Jakob: the search key hint prints Ctrl K or Cmd K" "hint: $hint" grep -Eq 'press (Ctrl K|⌘ K) to search' <<<"$hint"
 
@@ -77,14 +84,14 @@ check "AC-2 a client-side navigation to an unknown route shows that path" "" wai
 
 # AC-3 keyboard: skip link, then Tab lands on "Go to the index", the first link in main; Enter goes to /.
 open_404 /writing/atlas
-check "AC-3 Go to the index is the first link in main" "" eq "$(ev "document.querySelector('main a').textContent")" "Go to the index"
+check "AC-3 the index row is the first link in main" "" eq "$(ev "document.querySelector('main a').hasAttribute('data-not-found-index')")" true
 check "AC-3 it points at /" "" eq "$(ev "document.querySelector('main a').getAttribute('href')")" "/"
 ab press Tab >/dev/null 2>&1
 check "AC-3 first Tab is the skip link" "" eq "$(ev "document.activeElement.hasAttribute('data-skip-link')")" true
 ab press Enter >/dev/null 2>&1
 check "AC-3 the skip link moves focus to main" "" eq "$(ev "document.activeElement.id")" main
 ab press Tab >/dev/null 2>&1
-check "AC-3 the next Tab lands on Go to the index" "" eq "$(ev "document.activeElement.textContent")" "Go to the index"
+check "AC-3 the next Tab lands on the index row" "" eq "$(ev "document.activeElement.hasAttribute('data-not-found-index')")" true
 check "AC-3 focus ring is a 2px solid outline (dark)" "" eq "$(ev "(()=>{const c=getComputedStyle(document.activeElement);return c.outlineStyle+' '+c.outlineWidth+' '+(c.outlineColor!==getComputedStyle(document.body).backgroundColor)})()")" "solid 2px true"
 ab screenshot "$SHOTS_DIR/i39-404-dark-1280.png" >/dev/null 2>&1
 ab press Enter >/dev/null 2>&1
@@ -97,7 +104,7 @@ for theme in dark light; do
     ab storage local set theme "$theme" >/dev/null 2>&1
     open_404 /writing/atlas
     got="$(ev "(()=>{const r=document.querySelector('main a').getBoundingClientRect();return [Math.round(r.width)>=44,Math.round(r.height)>=44].join(',')})()")"
-    check "Fitts: Go to the index is at least 44x44 at $w wide ($theme)" "got $got" eq "$got" "true,true"
+    check "Fitts: the index row is at least 44x44 at $w wide ($theme)" "got $got" eq "$got" "true,true"
     got="$(ev "(()=>{const d=document.documentElement;return [d.scrollWidth<=d.clientWidth,document.documentElement.dataset.theme||'?'].join(',')})()")"
     check "no horizontal scroll at $w wide ($theme)" "got $got" eq "${got%%,*}" true
     if [ "$w" = 375 ]; then
@@ -114,38 +121,22 @@ for theme in dark light; do
   ab press Tab >/dev/null 2>&1
   ab press Enter >/dev/null 2>&1
   ab press Tab >/dev/null 2>&1
-  got="$(ev "(()=>{const a=document.activeElement,c=getComputedStyle(a);return [a.textContent,c.outlineStyle,c.outlineWidth,c.outlineColor!==getComputedStyle(document.body).backgroundColor].join('|')})()")"
-  check "focus ring is visible on a hard load ($theme)" "got $got" eq "$got" "Go to the index|solid|2px|true"
+  got="$(ev "(()=>{const a=document.activeElement,c=getComputedStyle(a);return [a.hasAttribute('data-not-found-index'),c.outlineStyle,c.outlineWidth,c.outlineColor!==getComputedStyle(document.body).backgroundColor].join('|')})()")"
+  check "focus ring is visible on a hard load ($theme)" "got $got" eq "$got" "true|solid|2px|true"
 done
 ab storage local clear >/dev/null 2>&1
 
-# AC-4: fine pointer, wide tier: the trail follows the pointer around the card, never over it.
+# #177 AC-2 (was AC-4): no trail on the 404. Fine pointer, wide tier, long moves around the card: nothing mounts.
 ab set viewport 1280 800 >/dev/null 2>&1
 ab set media dark >/dev/null 2>&1
 open_404 /writing/atlas
-check "AC-4 the trail overlay mounts on the 404" "" waitf "!!document.querySelector('[data-trail-overlay]')"
-ev "(()=>{const t=window.__t={n:0,pos:[]};const o=document.querySelector('[data-trail-overlay]');new MutationObserver((m)=>{for(const r of m)for(const n of r.addedNodes)if(n.nodeType===1&&n.matches('[data-trail-item]')){t.n++;t.pos.push([parseFloat(n.style.left),parseFloat(n.style.top)])}}).observe(o,{childList:true});return 'armed'})()" >/dev/null
 card="$(ev "(()=>{const r=document.querySelector('main figure').getBoundingClientRect();return [r.left,r.top,r.right,r.bottom].map(Math.round).join(' ')})()")"
 set -- $card
-cx=$(( ($1 + $3) / 2 )); cy=$(( ($2 + $4) / 2 ))
-# On the card first (drops the anchor), then out to the right of it, and a long sweep around it.
-ab mouse move "$cx" "$cy" >/dev/null 2>&1
-ab mouse move "$(( cx + 40 ))" "$cy" --duration 200 --steps 10 >/dev/null 2>&1
-check "AC-4 moving over the card adds no sticker" "got $(ev 'window.__t.n')" eq "$(ev 'window.__t.n')" 0
 ab mouse move "$(( $3 + 60 ))" "$2" >/dev/null 2>&1
 ab mouse move "$(( $3 + 60 ))" "$(( $4 ))" --duration 500 --steps 30 >/dev/null 2>&1
-ab mouse move "$(( $3 + 380 ))" "$(( $4 ))" --duration 500 --steps 30 >/dev/null 2>&1
-n="$(ev 'window.__t.n')"
-check "AC-4 moving around the card adds stickers (at least 4)" "got $n" test "${n:-0}" -ge 4
-check "AC-4 no sticker lands on the card" "" eq "$(ev "(()=>{const r=document.querySelector('main figure').getBoundingClientRect();return window.__t.pos.every((p)=>!(p[0]>=r.left&&p[0]<=r.right&&p[1]>=r.top&&p[1]<=r.bottom))})()")" true
-ab screenshot "$SHOTS_DIR/i39-404-trail-1280.png" >/dev/null 2>&1
-# Touch and reduced motion: no trail.
-ab set media dark reduced-motion >/dev/null 2>&1
-check "AC-4 reduced motion (live): the overlay is removed" "" waitf "!document.querySelector('[data-trail-overlay]')"
-ab set media dark >/dev/null 2>&1
-ab set device "iPhone 14" >/dev/null 2>&1
-open_404 /writing/atlas
-check "AC-4 touch: no overlay, no trail node" "" eq "$(ev "document.querySelectorAll('[data-trail-item],[data-trail-overlay]').length")" 0
+ab mouse move "$(( $3 + 300 ))" "$(( $4 ))" --duration 500 --steps 30 >/dev/null 2>&1
+got="$(ev "document.querySelectorAll('[data-trail-overlay],[data-trail-item]').length+'|'+getComputedStyle(document.body).cursor")"
+check "#177 the 404 mounts no trail and keeps the normal cursor" "got $got" eq "$got" "0|auto"
+ab screenshot "$SHOTS_DIR/i177-404-1280-dark.png" >/dev/null 2>&1
 
 [ "$failed" = 0 ] && echo "ALL PASS" || { echo "SOME FAILED"; exit 1; }
-
