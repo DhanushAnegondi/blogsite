@@ -98,7 +98,7 @@ return [
   'tag=' + (p ? p.tagName : 'none'),
   'links=' + (p ? p.querySelectorAll('a, [href]').length + (p.hasAttribute('href') ? 1 : 0) : -1),
   'focusable=' + (p ? p.tabIndex >= 0 : 'none'),
-  'word=' + (p ? /\bplanned\b/.test(p.textContent) : 'none'),
+  'word=' + (p ? /\bplanned\b/.test(p.innerText) : 'none'),
   'style=' + (c ? c.borderTopStyle : 'none'),
   'colour=' + (c ? c.borderTopColor : 'none'),
   'anims=' + (p ? p.getAnimations({ subtree: true }).length : -1),
