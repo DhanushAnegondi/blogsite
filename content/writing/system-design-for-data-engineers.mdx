@@ -67,6 +67,30 @@ facts:
     source: sdde
     path: docs/case-study/shots.mjs
     lines: "44"
+  - id: capture-script
+    text: make capture-iceberg loads the captured extracts into Iceberg and records every step
+    quote: load the captured extracts into Iceberg and record every step.
+    source: sdde
+    path: scripts/capture_iceberg.py
+    lines: "1"
+  - id: spark-checks
+    text: Apache Spark runs the checks in sql/verify/ over each step, so the script needs Docker
+    quote: "Needs Docker: Apache Spark runs sql/verify/ over each step."
+    source: sdde
+    path: scripts/capture_iceberg.py
+    lines: "3"
+  - id: verify-only
+    text: --verify-only reruns only the Spark checks over a capture already on disk
+    quote: re-run only the Spark checks over the capture already in --out
+    source: sdde
+    path: scripts/capture_iceberg.py
+    lines: "39"
+  - id: built-board
+    text: The built board takes its file ids from a real PyIceberg run and greys the previous snapshot
+    quote: The built board replaces the made-up file names with the ids from a real PyIceberg run, and greys the previous snapshot
+    source: sdde
+    path: docs/case-study/06-diagrams.md
+    lines: "180"
   - id: three-metadata
     text: A commit writes 3 metadata files, one manifest, one manifest list and one metadata.json
     quote: "metadata_files_per_commit: 3 # one manifest, one manifest list, one metadata.json"
@@ -338,6 +362,56 @@ The curriculum file lists 112 topics in 9 tracks. By type that is 91 concepts, 1
 Every page carries an architecture board with official product logos, a simulator with play, pause and step controls, and tables of the rows each step wrote. The URL keeps the step, so a reload or a shared link opens the same moment.
 
 The Iceberg commit page shows it best. At step 6 of 13 the first commit's files are already in the table block, so the page shows a <Concept id="iceberg-snapshot">snapshot</Concept> forming where an empty table would sit.
+
+<Figure source="sdde:docs/case-study/figures/06-built-iceberg-internals-1440.png" caption="The built board of Iceberg internals: a catalog layer that points at the current metadata file, a metadata layer of manifest lists and manifests, and a data layer of Parquet files. It comes from the figures folder of the case study in the repo.">
+  <img src="/writing/system-design-for-data-engineers/iceberg-internals.webp" alt="The Iceberg internal architecture board with a catalog layer, a metadata layer and a data layer, the previous snapshot greyed" width="984" height="756" />
+</Figure>
+
+The page's rows are not typed in. `scripts/capture_iceberg.py`, run as `make capture-iceberg`, loads the captured extracts into Iceberg and records every step, and Apache Spark runs the checks in `sql/verify/` over each one, so it needs Docker. `--verify-only` reruns only those checks over a capture already on disk. The excerpt below is the whole `main` function in three steps: the flags, the run, and the failures it turns into exit codes.
+
+```python step title="Flags" source="sdde:scripts/capture_iceberg.py#L29-L41"
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    default = ROOT / "data" / "orders" / "captured"
+    parser.add_argument("--captured", type=Path, default=default, help="holds extract/ and source/")
+    parser.add_argument(
+        "--out", type=Path, default=default, help="its iceberg/ and warehouse/ are replaced"
+    )
+    parser.add_argument(
+        "--verify-only",
+        action="store_true",
+        help="re-run only the Spark checks over the capture already in --out",
+    )
+    args = parser.parse_args()  # exits 2 on a bad argument
+```
+
+```python step title="Run" source="sdde:scripts/capture_iceberg.py#L42-L51"
+    try:
+        inputs = iceberg.read_inputs(args.captured)
+    except iceberg.InputError as exc:
+        return fail(2, str(exc))
+
+    try:
+        run = iceberg.reverify if args.verify_only else iceberg.capture
+        written = run(inputs, args.out)
+    except OSError as exc:
+        return fail(1, f"cannot write {args.out}: {exc}")
+```
+
+```python step title="Exit codes" source="sdde:scripts/capture_iceberg.py#L52-L63"
+    except (
+        iceberg.CaptureError,
+        SparkError,
+        pa.ArrowException,
+        SQLAlchemyError,
+        CommitFailedException,
+        NotInstalledError,
+    ) as exc:
+        return fail(1, f"capture failed: {exc}")
+    shown = args.out.relative_to(ROOT).as_posix() if args.out.is_relative_to(ROOT) else args.out
+    print(f"wrote {written} readable files under {shown}/iceberg")
+    return 0
+```
 
 Sizing is part of the page. A commit writes 3 metadata files, one manifest, one manifest list and one `metadata.json`, so at an assumed one commit a minute a table adds 4320 metadata files a day. The sizing then names the decision it forces: decide how long old metadata files stay.
 
