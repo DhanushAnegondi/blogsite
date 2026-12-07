@@ -33,7 +33,10 @@ export default function MemberList({ rows }: { rows: MemberRow[] }) {
           <span className="flex items-center gap-2 text-right text-gray-11 tabular-nums">
             {row.planned && <span>planned</span>}
             <span>
-              {row.position} of {row.total}
+              <span className="inline-block text-right" style={{ minWidth: `${String(row.total).length}ch` }}>
+                {row.position}
+              </span>{' '}
+              of {row.total}
             </span>
           </span>
         );
