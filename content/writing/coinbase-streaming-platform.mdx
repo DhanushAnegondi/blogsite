@@ -342,11 +342,11 @@ headline_fact:
   unit: "trades, 0 lost"
 ---
 
-In a 10-minute live run, my streaming platform took 10,835 Coinbase trades into Kafka and lost 0 of them. Each layer I built after that had to be proven by a live run, and most of the proofs involve breaking something on purpose.
+In a 10-minute live run, my streaming platform took 10,835 Coinbase trades into Kafka and lost 0 of them. Every layer after that was proven by a live run, and several of the proofs involve killing something on purpose.
 
 It is a real-time pipeline built from the broker up: Kafka, PySpark Structured Streaming, a Delta Lake, hourly Airflow runs with data-quality gates, and an AI analyst that stops at a human approval gate. Everything runs on one laptop in Docker, with no managed cloud services. L0 to L4 are built and proven, and L5, the AWS layer, is planned.
 
-The repo is private, so I quote it and do not link it. Every number below comes from a ticket page there, with the commands and outputs behind it.
+The repo is private, so I quote it and do not link it. The numbers below come from its README and its ticket pages, which hold the commands and outputs behind them.
 
 <Figure source="platform:learnings/img/diagrams/platform.png" caption="The platform as the repo's README draws it: Coinbase and a simulator feed Kafka, PySpark writes the Delta lake, Airflow gates it hourly, and Postgres holds the metadata the AI analyst reads. Solid boxes are built and proven by a live run; the dashed AWS box, L5, is planned. The image comes from the diagrams folder under learnings in the repo.">
   <img src="/writing/coinbase-streaming-platform/platform.webp" alt="Platform overview: Coinbase and the simulator feed Kafka, PySpark writes a Delta lake, an Airflow hourly gate and Postgres sit behind it, the AI analyst reads Postgres, and a dashed AWS box is marked planned" width="1200" height="574" />
@@ -356,7 +356,7 @@ Solid boxes are what a live run proved. The dashed box on the right is the AWS l
 
 ## Kafka keeps the raw frames, so downstream can be rebuilt
 
-Kafka is the system of record for raw data, and everything else can be rebuilt from it.
+Kafka is the system of record for raw data, so anything downstream can be rebuilt by replaying the topic.
 
 The producer forwards every exchange frame unchanged inside an envelope that carries the source, a connection id, a frame counter and the receive time. Bronze is exactly what Coinbase sent, so replaying the topic rebuilds anything downstream. The wrapping is one function in `src/contract/wire.py`, a module the producer, the verifier and the simulator all import, so what a Coinbase match looks like has one definition. The producer calls it before it runs any of its own checks, which keeps what reaches the topic independent of them.
 
@@ -418,9 +418,9 @@ Lag, the gap between a trade's own time and its arrival, is about 0.63 s. Lag is
 
 Spark does not tell you which trades the watermark dropped. The job counts them itself from the lake, as silver trades in closed minutes minus trades counted in bars.
 
-The kill test came next. After `kill -9` and a forced replay, the live run still held 816 bars built from 68,438 trades, with 0 lost. One mutant that appended Parquet files instead of overwriting them survived my random kill, which is why the test now includes a forced replay.
+The kill test came next. After `kill -9` and a forced replay, the count was 816 live bars from 68,438 trades, with 0 lost. One mutant that appended Parquet files instead of overwriting them survived my random kill, which is why the test now includes a forced replay.
 
-A second check does not rely on my own tables. I joined the bars to the exchange's own one-minute candles: 703 minutes, 537 matching, 160 explained by the exchange's bucketing rule, 6 cut at the range end, and 0 unexplained.
+A second check uses the exchange as the source of truth. I joined the bars to its own one-minute candles: 703 minutes, 537 matching, 160 explained by the exchange's bucketing rule, 6 cut at the range end, and 0 unexplained.
 
 ## Compaction made the small-file problem measurable
 
@@ -434,9 +434,9 @@ I ran it on silver while silver was still appending. Active files went from 480 
 
 It has two costs. Retired files stay on disk because the job never vacuums, so 552 files sit there for 5 active ones. And a `MERGE` can conflict with an `OPTIMIZE` of the same partition, so gold is compacted only when its stream is stopped.
 
-The same layer cost me trades once. A backlog replayed with a cap of 2,000 records per batch lost 4.2% of its trades. Silver's own check failed it, and I archived the lossy table instead of building on it.
+The same layer lost trades once. A backlog replayed with a cap of 2,000 records per batch lost 4.2% of its trades. Silver's own check failed it, and I archived the lossy table instead of building on it.
 
-## The hourly gate fails the run before anyone reads the hour
+## The hourly gate fails the run on bad data
 
 An hourly Airflow job drains silver, checks it, and fails the run when the check fails.
 
@@ -456,13 +456,13 @@ It reads through a read-only Postgres role, writes only its own state, can reach
 
 Each step of its investigation commits in one transaction with its output, so a killed container resumes where it stopped and never repeats a step. I killed one mid-investigation, and it resumed at its stored state.
 
-I scored it before I trusted it, on 32 seeded incidents. With the alert text only it got 0/32. With full evidence, the recorded model responses scored 16/21, and 21/21 citations were valid.
+I scored it before I trusted it, on 32 seeded incidents. The model given only the alert text got 0/32. Given the full evidence it got 16/21 on the incidents with a recorded answer, and 21/21 citations were valid.
 
 Calls leave only through an allowlist proxy, and recorded responses let the 32-incident eval replay offline. The model is Mistral Large via NVIDIA's API.
 
 ## What is still planned, and what the score does not claim
 
-L5 is planned, and none of it is built.
+L5 is planned and comes next.
 
 The AWS layer is planned: S3, free-tier EC2, IAM and Terraform. The architecture diagram draws it dashed and everything proven by a live run solid. I deliberately left out MSK, Kinesis and Glue, which bill by the hour for little learning gain.
 
