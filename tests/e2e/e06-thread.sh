@@ -7,6 +7,7 @@
 # Part [b]: a message holds 56px thumbnails, a <time> and one 44px Copy action; it rises (transform only) without a
 # scrollbar flash; the gray 44px "Jump to latest" pill moves focus to the newest entry; reduced motion: no rise and an
 # instant jump; Shift+Tab from the composer reaches the newest Copy; on a touch device Copy shows without hover.
+# Long unbroken note (fix round r1): a URL and a 100-char word wrap inside the log at 1280 and 375, no horizontal scroll.
 # Needs a dev server with the flag on and a fresh notes folder, on the worktree's own port:
 #   rm -rf scratch/e06-thread && ENABLE_SUGGESTIONS=1 SUGGESTIONS_DIR=scratch/e06-thread npx next dev -p 3102
 #   BASE_URL=http://localhost:3102 bash tests/e2e/e06-thread.sh
@@ -226,6 +227,21 @@ JS
 )"
 check "[b] reduced motion: no new message has a running transform animation" "got $got" eq "$(kv reduced)|$(kv rise)" "true|0"
 check "[b] reduced motion: Jump to latest is at the bottom one frame after the click" "got $got" eq "$(kv pill)|$(kv instant)" "true|true"
+
+# --- Long unbroken note (a URL, a 100-char word): the bubble wraps inside the log, no horizontal scroll ------------------
+for size in "1280 800" "375 812"; do
+  fresh $size
+  got="$(evl <<'JS'
+await send("see https://example.com/a/very/long/path/that/keeps/going/and/going/without/a/single/space/to/break/on/0123456789 thanks", false);
+await send("x".repeat(100), false);
+const l = log().getBoundingClientRect(), s = scroller();
+const out = entries().filter((e) => { const b = e.querySelector("p").parentElement.getBoundingClientRect(); return b.left < l.left - 0.5 || b.right > l.right + 0.5; });
+return `n=${entries().length};out=${out.length};hscroll=${s.scrollWidth > s.clientWidth || document.documentElement.scrollWidth > innerWidth}`
+JS
+)"
+  check "long unbroken note at ${size% *}: both bubbles inside the log, no horizontal scroll" "got $got" eq "$(kv n)|$(kv out)|$(kv hscroll)" "2|0|false"
+done
+ab screenshot "$SHOTS_DIR/thread-long-word-375.png" >/dev/null 2>&1
 
 # --- [b] touch (phone, 393 wide: agent-browser has no 375 touch device and `set viewport` drops touch): Copy shows ----------------------------------------------------------------------
 ab open about:blank >/dev/null 2>&1
