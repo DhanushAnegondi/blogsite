@@ -330,6 +330,48 @@ facts:
     source: atlas
     path: docs/agents/metric-definitions.md
     lines: "18"
+  - id: milegrain
+    text: "the staging table stg_reservation_milestones has one row per reservation that has at least one event"
+    quote: "One row per reservation that has at least one event (stg_reservation_milestones)."
+    source: atlas
+    path: sql/airbnb/10_staging/stg_reservation_milestones.sql
+    lines: "1"
+  - id: milestep
+    text: "each reservation in stg_reservation_milestones carries the time each step happened, read from its events"
+    quote: "One reservation with the time each step happened, read from its events."
+    source: atlas
+    path: sql/airbnb/10_staging/stg_reservation_milestones.sql
+    lines: "5"
+  - id: fromstg
+    text: "fct_reservation takes the earliest event of each type from stg_reservation_milestones"
+    quote: "Milestones (F1) are the earliest event of each type at occurred_at (stg_reservation_milestones)"
+    source: atlas
+    path: sql/airbnb/30_facts/fct_reservation.sql
+    lines: "13"
+  - id: resgrain
+    text: "fct_reservation has one row per reservation and is an accumulating snapshot rebuilt in full each run"
+    quote: "One row per reservation (reservation_id), updated as milestones land (accumulating snapshot, rebuilt in full each run)."
+    source: atlas
+    path: sql/airbnb/30_facts/fct_reservation.sql
+    lines: "1"
+  - id: keysinforce
+    text: "the reservation keys for guest, host, listing, market and policy are the versions in force when the reservation was booked"
+    quote: "Keys (guest, host, listing, market, policy) come from int_reservation_keys: the versions in force at booked_at"
+    source: atlas
+    path: sql/airbnb/30_facts/fct_reservation.sql
+    lines: "16"
+  - id: guestgrain
+    text: "agg_guest has one row per guest"
+    quote: "One row per guest (guest_id) with the first booking and lifetime totals as of as_of (agg_guest)."
+    source: atlas
+    path: sql/airbnb/40_marts/agg_guest.sql
+    lines: "1"
+  - id: guestcancel
+    text: "agg_guest still counts a confirmed booking that was canceled later, because it was a booking"
+    quote: "a confirmed booking that was canceled later still counts: it was a booking"
+    source: atlas
+    path: sql/airbnb/40_marts/agg_guest.sql
+    lines: "10"
 headline_fact:
   id: tests
   value: "7,011"
@@ -349,6 +391,74 @@ A case is a small site with a working mock of the app on top and the warehouse m
 The warehouse side is committed SQL: 1,917 SQL files, split into raw, staging, dims, facts, marts, queries and perf. A rule in the repo says every SQL statement a run uses is a committed file, so nothing lives only in a terminal.
 
 Seed data is small on purpose, about 300 rows per table in the demo mocks, so everything runs in minutes on a laptop. The generators can scale up, and the perf runs say so when they do.
+
+To watch the layers work, I follow one Airbnb table. `fct_reservation` has one row per reservation. It is an accumulating snapshot, rebuilt in full each run, and its rows come out of staging.
+
+```sql step title="Staging" source="atlas:sql/airbnb/10_staging/stg_reservation_milestones.sql#L22-L35"
+    coalesce(min(e.occurred_at) filter (where e.type = 'confirmed'), min(e.occurred_at) filter (where e.type = 'requested')) as booked_at,
+    case
+        when count(*) filter (where e.type = 'canceled') > 0 then 'canceled'
+        when count(*) filter (where e.type = 'checked_out') > 0 then 'completed'
+        when count(*) filter (where e.type = 'declined') > 0 then 'declined'
+        when count(*) filter (where e.type = 'expired') > 0 then 'expired'
+        when count(*) filter (where e.type = 'confirmed') > 0 then 'confirmed'
+        else 'pending'
+    end as event_status,
+    count(*) as events_n
+from stg_reservation_events as e
+cross join stg_build_params as p
+where e.occurred_at <= p.as_of
+group by e.reservation_id;
+```
+
+```sql step title="Fact" source="atlas:sql/airbnb/30_facts/fct_reservation.sql#L99-L123"
+    total_cents - refunded_cents as net_total_cents,
+    guest_fee_cents - fee_refunded_cents + host_fee_cents as net_fee_cents,
+    cast(booking_mode = 'request' as integer) as is_request,
+    cast(accepted_at is not null as integer) as is_accepted,
+    cast(status = 'declined' as integer) as is_declined,
+    cast(status = 'expired' as integer) as is_expired,
+    cast(confirmed_at is not null as integer) as is_confirmed,
+    cast(status = 'canceled' as integer) as is_canceled,
+    cast(status = 'canceled' and coalesce(canceled_by, canceled_by_role) = 'host' as integer) as is_canceled_by_host,
+    cast(checked_in_at is not null as integer) as is_checked_in,
+    cast(status = 'completed' as integer) as is_completed,
+    cast(status not in ('declined', 'expired', 'canceled', 'completed') as integer) as is_open,
+    alterations_n,
+    guest_key,
+    host_key,
+    listing_key,
+    market_key,
+    policy_key,
+    outcome_key,
+    ab_dkey(requested_local_date) as requested_date_key,
+    ab_dkey(booked_local_date) as booked_date_key,
+    ab_dkey(check_in) as check_in_date_key,
+    ab_dkey(check_out) as check_out_date_key,
+    case when canceled_at is null then -2 else ab_dkey(ab_local_date(canceled_at, timezone)) end as canceled_date_key
+from terms;
+```
+
+```sql step title="Mart" source="atlas:sql/airbnb/40_marts/agg_guest.sql#L14-L25"
+create or replace table agg_guest as
+with first_booking as (
+    select
+        g.guest_id,
+        min(f.confirmed_at) as first_booked_at,
+        arg_min(f.booked_date_key, f.confirmed_at) as first_booked_date_key,
+        count(*) as reservations_n
+    from fct_reservation as f
+    inner join dim_guest as g on g.guest_key = f.guest_key
+    where f.is_confirmed = 1
+    group by g.guest_id
+),
+```
+
+Staging turns events into one row per reservation: `stg_reservation_milestones` groups the event rows by `reservation_id` and keeps the time of each step. The fact reads those milestones and adds status flags and keys, and its guest, host, listing, market and policy keys point at the dimension versions in force when the reservation was booked. The mart groups the fact by guest, and `agg_guest` still counts a confirmed booking that was canceled later, because it was a booking. The schema explorer draws the same fact in the middle with its dimensions around it.
+
+<Figure source="atlas:docs/media/airbnb-schema.jpg" caption="The Airbnb case's schema explorer on the atlas site, in the flat star view: the reservations fact in the middle, with the guest, host, listing, city, date, cancellation policy and outcome dimensions around it. A screenshot from the docs media folder of the data-modeling-atlas repo.">
+  <img src="/writing/data-modeling-atlas/airbnb-schema.webp" alt="The Airbnb schema explorer showing the reservations fact table with its guest, host, listing, city, date, cancellation policy and outcome dimension tables around it" width="1200" height="750" />
+</Figure>
 
 ## Grain comes first, so every table says what one row means
 
