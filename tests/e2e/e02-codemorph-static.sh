@@ -135,7 +135,7 @@ copied() { # copied <step>: select that step on block 0, click copy, compare the
   check "AC-3 copy writes step $(($1 + 1)): written text = that panel's textContent, and no other step's" "" eq "$(ev "const p = [...$B[0].querySelectorAll('[data-step]')]; return p.map((x) => x.textContent === window.__copied).join(',')")" "$([ "$1" = 0 ] && echo true,false,false || echo false,true,false)"
 }
 copied 0
-check "AC-3 the copy button says Copied, the live region announces it" "" eq "$(ev "return ($B[0].querySelector('button[aria-label=Copied]') !== null) + '|' + $B[0].querySelector('[role=status]')?.textContent")" "true|Copied"
+check "AC-3 the copy button says Copied, the live region announces it" "" eq "$(until_true "$B[0].querySelector('button[aria-label=Copied]') !== null && $B[0].querySelector('[role=status]')?.textContent === 'Copied'")" true
 copied 1
 fresh "$ARTICLE" 1280 800 light
 stub "Promise.reject(new DOMException('denied', 'NotAllowedError'))"
