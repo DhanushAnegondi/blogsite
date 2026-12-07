@@ -128,7 +128,7 @@ for tier in "1280 800" "375 812"; do
   check "AC-1 $tag summary has at most 10 offsets, 20ms apart, the last 180ms" "distinct $(kv sumDistinct), max $(kv sumMax), step $(kv sumStep)" eq "$(kv sumDistinct)|$(kv sumMax)|$(kv sumStep)" "10|180|20"
   check "AC-1 $tag the first word starts 8px low (transform in effect on replay)" "got $(kv h1Mid)" eq "$(kv h1Mid)" "matrix(1, 0, 0, 1, 0, 8)"
   check "AC-2 $tag no word has opacity below 1 and the blocks are opacity 1" "got $(kv opacities) / $(kv h1Opacity)" eq "$(kv opacities)|$(kv h1Opacity)" "1|1/1"
-  check "AC-2 $tag the first-paint LCP is text, not an image" "got $(kv lcp)" eq "$([ "$(kv lcp)" = img ] || [ "$(kv lcp)" = none ] && echo bad || echo ok)" ok
+  check "AC-2 $tag the first-paint LCP is the h1 or a paragraph (text, and the probe returned data)" "got $(kv lcp)" eq "$([[ "$(kv lcp)" =~ ^(h1|p)$ ]] && echo ok)" ok
   [ "$PROD" = 1 ] && check "AC-2 $tag LCP under 2000ms" "got $(kv lcpMs)ms" eq "$(awk -v a="$(kv lcpMs)" 'BEGIN{print (a>=0 && a<2000) ? "ok" : "slow"}')" ok
   check "AC-2 $tag CLS is 0 (transform only)" "got $(kv cls)" eq "$(kv cls)" 0.0000
   check "AC-4 $tag no stagger in the prose, no animation on any h2/h3" "body $(kv bodyStagger), heading $(kv headStagger), anims $(kv headAnims)" eq "$(kv bodyStagger)|$(kv headStagger)|$(kv headAnims)" "0|0|0"
