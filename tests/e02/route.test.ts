@@ -66,12 +66,16 @@ describe('article route', () => {
     expect(plain(html.match(/<h1[^>]*>.*?<\/h1>/)![0])).toBe('Streaming trades through one laptop'); // words are spans (#52)
     expect(plain(html)).toContain('Live trades into Kafka and Spark on one machine'); // summary
     // Series title, date and read time from the word count (1,100-word fixture: 6 min, AD-5).
-    expect(html.replace(/<[^>]+>/g, '')).toContain('Pipelines · 21 Nov 2026 · 6 min read');
+    expect(html.replace(/<[^>]+>/g, '')).toContain('Pipelines · Nov 21, 2026 · 6 min read'); // #190 D3: Mon D, YYYY
     expect(html).toMatch(/<time datetime="2026-11-21">/i);
     expect(html).toMatch(/data-article-body/);
-    // Both cover boxes carry their final size before the image loads (E02-REQ-18): 180x225 header, 96x120 phone.
-    expect(html).toMatch(/aria-label="Cover for Streaming trades through one laptop"[^>]*style="width:180px;height:225px"/);
-    expect(html).toMatch(/aria-label="Cover for Streaming trades through one laptop"[^>]*style="width:96px;height:120px"/);
+    // #190 D3: one 96x120 cover box at every width, sized before the image loads (E02-REQ-18).
+    const covers = [...html.matchAll(/aria-label="Cover for Streaming trades through one laptop"[^>]*style="([^"]*)"/g)].map((m) => m[1]);
+    expect(covers).toEqual(['width:96px;height:120px']);
+    // #190: the sourcetms type (docs/references/sourcetms.md 7): no Pirata drop cap, the h1 on the 18px desktop token.
+    const body = html.match(/<div data-article-body[^>]*class="([^"]*)"/)?.[1] ?? '';
+    expect(body).not.toMatch(/first-letter|font-display|drop-cap/);
+    expect(html.match(/<h1[^>]*class="([^"]*)"/)?.[1]).toMatch(/(^| )md:text-h1( |$)/);
   });
 
   it('lists the sources from the frontmatter; a private repo is named with no link (INV-18)', async () => {
