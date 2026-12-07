@@ -17,7 +17,7 @@ export default function Design() {
     <main id="main" className="w-full">
       <div className={PROSE}>
         <h1 className="text-h1-phone text-balance text-gray-12 md:text-h1">
-          On a laptop every size here is between 14 and 18px. Only this page moves.
+          Body and heading sizes here sit between 14 and 18px on a laptop. Only this page moves.
         </h1>
         <div className="mt-[10.5px] flex items-center gap-[7px] text-ui text-gray-10 tabular-nums">
           <time dateTime="2026-12-06">Dec 6, 2026</time>
