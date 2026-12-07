@@ -1,0 +1,37 @@
+---
+title: The demo traces every number
+date: 2026-12-01
+summary: A fixture article whose every number traces to a quoted line of a pinned repo file.
+series: demo
+status: draft
+sticker: hello
+cover: sticker
+sources:
+  - id: pub
+    repo: demo/public-repo
+    visibility: public
+    ref: 0123456789abcdef0123456789abcdef01234567
+    url: https://github.com/demo/public-repo/tree/0123456789abcdef0123456789abcdef01234567
+  - id: priv
+    repo: demo/private-repo
+    visibility: private
+    ref: 89abcdef0123456789abcdef0123456789abcdef
+facts:
+  - id: topics
+    text: The site lists 112 topics in 9 tracks
+    quote: lists 112 topics in 9 tracks
+    source: pub
+    path: README.md
+    lines: 2-4
+  - id: runs
+    text: The notes file counts 31 runs
+    quote: "total runs: 31"
+    source: priv
+    path: notes.md
+---
+
+The site lists 112 topics in 9 tracks.
+
+I built L0-L4 in a 620px column, and `bars_1m` names the table.
+
+The notes file counts 31 runs.
