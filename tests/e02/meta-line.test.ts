@@ -19,11 +19,19 @@ describe('article meta line (#196)', () => {
   });
   beforeEach(() => clearContentCache());
 
-  it('keeps the date and "N min read" each on one line', async () => {
+  const nowrapTokens = async (slug: string): Promise<string[]> => {
     const { default: ArticlePage } = await import('../../app/writing/[slug]/page');
-    const html = renderToStaticMarkup((await ArticlePage({ params: Promise.resolve({ slug: 'uj1-fixture' }) })) as ReactElement);
-    const nowrap = [...html.matchAll(/<(\w+)[^>]*class="[^"]*\bwhitespace-nowrap\b[^"]*"[^>]*>(.*?)<\/\1>/g)].map((m) => m[2].replace(/<[^>]+>/g, ''));
-    expect(nowrap).toContain('6 min read');
-    expect(nowrap).toContain('Nov 21, 2026');
+    const html = renderToStaticMarkup((await ArticlePage({ params: Promise.resolve({ slug }) })) as ReactElement);
+    return [...html.matchAll(/<(\w+)[^>]*class="[^"]*\bwhitespace-nowrap\b[^"]*"[^>]*>(.*?)<\/\1>/g)].map((m) => m[2].replace(/<[^>]+>/g, ''));
+  };
+
+  it('keeps the date and "N min read" each on one line', async () => {
+    const tokens = await nowrapTokens('uj1-fixture');
+    expect(tokens).toContain('6 min read');
+    expect(tokens).toContain('Nov 21, 2026');
+  }, 60_000);
+
+  it('keeps "x of n" on one line for a series member', async () => {
+    expect(await nowrapTokens('first-post')).toContain('1 of 3');
   }, 60_000);
 });
