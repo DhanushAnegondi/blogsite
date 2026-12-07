@@ -65,12 +65,12 @@ const send = async (text, withPng) => {
 };'
 evl() { { printf '%s\n' "$LIB"; cat; } | ev; }
 
-# --- AC-1: first visit, flag on -> the hello sticker at 120px and the exact line, inside the one log -------------------
+# --- AC-1: first visit, flag on -> the hello sticker at 120px (layout box: its tilt widens the rect), the exact line ---
 fresh 1440 900
 got="$(evl <<'JS'
 const e = document.querySelector("[data-empty=thread]"), l = log();
 const img = e && e.querySelector("img");
-return `log=${document.querySelectorAll("[role=log]").length};inlog=${!!(e && l && l.contains(e))};w=${img ? img.getBoundingClientRect().width : 0};line=${e ? e.textContent.trim() : ""};live=${l ? l.getAttribute("aria-live") : ""};label=${l ? l.getAttribute("aria-label") : ""}`
+return `log=${document.querySelectorAll("[role=log]").length};inlog=${!!(e && l && l.contains(e))};w=${img ? img.offsetWidth : 0};line=${e ? e.textContent.trim() : ""};live=${l ? l.getAttribute("aria-live") : ""};label=${l ? l.getAttribute("aria-label") : ""}`
 JS
 )"
 check "AC-1 one role=log thread, polite, labelled" "got $got" eq "$(kv log)|$(kv live)|$(kv label)" "1|polite|Suggestions sent this session"

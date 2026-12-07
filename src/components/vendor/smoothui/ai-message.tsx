@@ -1,4 +1,4 @@
-// Source: https://smoothui.dev/r/ai-message.json | Licence: MIT (educlopez/smoothui) | Installed: 2026-12-07 | Local change: imports cn from the project helper ../../../lib/cn (was @/lib/utils; no @ alias in vitest); SmoothButton (smooth-button, needs @base-ui/react) replaced by a native <button type="button"> with variant/size/shape props dropped (the restyle stories own the look)
+// Source: https://smoothui.dev/r/ai-message.json | Licence: MIT (educlopez/smoothui) | Installed: 2026-12-07 | Local change: imports cn from the project helper ../../../lib/cn (was @/lib/utils; no @ alias in vitest); SmoothButton (smooth-button, needs @base-ui/react) replaced by a native <button type="button"> with variant/size/shape props dropped (the restyle stories own the look); issue 77: the user bubble takes the gray-3 fill, gray-12 text and text-ui
 "use client";
 
 import { cn } from "../../../lib/cn";
@@ -179,9 +179,9 @@ const AIMessage = ({
       <div className={cn("flex min-w-0 flex-col gap-1", isUser && "items-end")}>
         <div
           className={cn(
-            "w-fit max-w-prose text-sm leading-relaxed",
+            "w-fit max-w-prose text-ui",
             bubble && "rounded-2xl px-3.5 py-2.5",
-            bubble && isUser && "rounded-br-md bg-foreground text-background",
+            bubble && isUser && "rounded-br-md bg-gray-3 text-gray-12",
             bubble && !isUser && "rounded-bl-md bg-muted text-foreground",
             !bubble && "text-foreground"
           )}

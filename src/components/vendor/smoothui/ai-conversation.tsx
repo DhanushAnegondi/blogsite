@@ -1,4 +1,4 @@
-// Source: https://smoothui.dev/r/ai-conversation.json | Licence: MIT (educlopez/smoothui) | Installed: 2026-12-07 | Local change: imports cn from the project helper ../../../lib/cn (was @/lib/utils; no @ alias in vitest); SmoothButton (smooth-button, needs @base-ui/react) replaced by a native <button type="button"> with variant/size/shape props dropped (the restyle stories own the look)
+// Source: https://smoothui.dev/r/ai-conversation.json | Licence: MIT (educlopez/smoothui) | Installed: 2026-12-07 | Local change: imports cn from the project helper ../../../lib/cn (was @/lib/utils; no @ alias in vitest); SmoothButton (smooth-button, needs @base-ui/react) replaced by a native <button type="button"> with variant/size/shape props dropped (the restyle stories own the look); issue 77: the content follow is instant (a smooth follow leaves a new message under the fold and un-pins on its first scroll event), a pinKey change pins whatever isPinned says (a send means "I am at the end"), the scroller takes max-h-[inherit] (h-full under a max-height-only parent resolves to auto and never scrolls)
 "use client";
 
 import { cn } from "../../../lib/cn";
@@ -34,6 +34,8 @@ export interface AIConversationProps {
    * Used to decide when to follow the bottom.
    */
   contentKey?: string | number;
+  /** Changes when the reader sends: pins to the bottom even if they had scrolled up. */
+  pinKey?: number;
 }
 
 /**
@@ -48,6 +50,7 @@ const AIConversation = ({
   children,
   className,
   contentKey,
+  pinKey,
 }: AIConversationProps) => {
   const shouldReduceMotion = useReducedMotion();
   const viewportRef = useRef<HTMLDivElement | null>(null);
@@ -83,9 +86,13 @@ const AIConversation = ({
   // the reader never sees a flash of the pre-scroll position.
   useLayoutEffect(() => {
     if (isPinned) {
-      scrollToBottom(shouldReduceMotion ? "auto" : "smooth");
+      scrollToBottom("auto");
     }
-  }, [contentKey, isPinned, scrollToBottom, shouldReduceMotion]);
+  }, [contentKey, isPinned, scrollToBottom]);
+
+  useLayoutEffect(() => {
+    scrollToBottom("auto");
+  }, [pinKey, scrollToBottom]);
 
   useEffect(() => {
     const viewport = viewportRef.current;
@@ -104,7 +111,7 @@ const AIConversation = ({
   return (
     <div className={cn("relative min-h-0 w-full", className)}>
       <div
-        className="h-full overflow-y-auto overscroll-contain"
+        className="max-h-[inherit] overflow-y-auto overscroll-contain"
         onScroll={measure}
         ref={viewportRef}
       >
