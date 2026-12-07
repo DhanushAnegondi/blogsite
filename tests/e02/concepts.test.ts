@@ -154,9 +154,10 @@ describe('concepts', () => {
   it('loads the fixture files with the file name as the id', async () => {
     const { getConcepts } = await loadConcepts();
     const all = getConcepts(fixtures);
-    expect(all.map((c) => c.id)).toEqual(['backpressure', 'watermark']);
-    expect(all[1]).toMatchObject({ term: 'Watermark', source: 'streaming/bars.py', more: 'late-data' });
-    expect(all[1].file).toMatch(/concepts\/watermark\.md$/);
+    expect(all.map((c) => c.id)).toEqual(['backpressure', 'gate', 'watermark']);
+    const watermark = all.find((c) => c.id === 'watermark');
+    expect(watermark).toMatchObject({ term: 'Watermark', source: 'streaming/bars.py', more: 'late-data' });
+    expect(watermark?.file).toMatch(/concepts\/watermark\.md$/);
   });
 
   it('summary length limit', async () => {
