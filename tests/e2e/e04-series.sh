@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# E04 series pages (#65): AC-2 members in order with "x of n" in 44px rows, AC-3 planned row, AC-4 unknown slug is a 404,
+# E04 series pages (#65): AC-2 members in order with "x of n" in 44px rows on the phone, 37px on desktop, AC-3 planned row, AC-4 unknown slug is a 404,
 # AC-5 the empty state, AC-6 the rail link and the article crumb land on the series, AC-7 the title staggers by transform
 # (static under reduced motion), plus the story's UX laws (breadcrumbs, "in progress", no horizontal scroll at 320).
 # The fixtures hold no series without a public member, so this script builds its own content folder (the fixtures plus
@@ -80,7 +80,8 @@ for w in 1440 375; do
   echo "info  $w: $got"
   check "AC-2 $w members in metadata order" "got $(kv titles)" eq "$(kv titles)" "First post|Second post|Idempotent loads"
   check "AC-2 $w x of n reads 1 of 3, 2 of 3, 3 of 3" "got $(kv of)" eq "$(kv of)" "1 of 3|2 of 3|3 of 3"
-  check "AC-2 $w every row is at least 44px high (Fitts)" "got $(kv minH)" eq "$([ "$(kv minH)" -ge 44 ] && echo ok)" ok
+  want=$([ "$w" = 375 ] && echo 44 || echo 37) # the phone keeps the 44px target; desktop rows are the index's 37px (#214)
+  check "AC-2 $w every row is at least ${want}px high (Fitts)" "got $(kv minH)" eq "$([ "$(kv minH)" -ge "$want" ] && echo ok)" ok
   check "AC-2 $w the list has one item per member and nothing else" "items $(kv items) rows $(kv itemsAreRows)" eq "$(kv items)|$(kv itemsAreRows)" "3|true"
   check "design.md $w no horizontal scroll" "" eq "$(kv hscroll)" false
 done
