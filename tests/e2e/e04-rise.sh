@@ -27,7 +27,7 @@ fi
 
 BASE_URL="${BASE_URL:-http://localhost:3102}"
 SHOTS_DIR="${SHOTS_DIR:-results/e04/shots}"
-SESSION="$(agent-browser session id --scope worktree --prefix e04-rise)"
+SESSION="$(agent-browser session id --scope worktree --prefix e04-rise-$$)"
 SERIES=/series/pipelines
 export AGENT_BROWSER_DEFAULT_TIMEOUT="${AGENT_BROWSER_DEFAULT_TIMEOUT:-8000}"
 failed=0
@@ -107,26 +107,26 @@ window.__res = res.filter((r) => r.samples >= 2); window.__moved = moved;
 window.__info = { hidden: hidden.length, seen: seen.length, folder: !!folder, plannedHidden: hidden.filter((a) => a.hasAttribute('data-planned')).length, plannedHref: all.filter((a) => a.hasAttribute('data-planned') && a.hasAttribute('href')).length };
 return JSON.stringify({ ...window.__info, sampled: window.__res.length, moved, rows: window.__res.map((r) => ({ i: r.i, planned: r.planned, start: Math.round(r.start), end: Math.round(r.end), samples: r.samples, spread: Math.round(r.spread), dev: +r.dev.toFixed(1), first: r.first })) })")"
 echo "sampled: $got"
-ev_info() { ev "const i = window.__info; return i.hidden >= 10 && i.seen >= 1 && i.folder" | grep -q true; }
+ev_info() { local o; o="$(ev "const i = window.__info; return i.hidden >= 10 && i.seen >= 1 && i.folder")"; grep -q true <<<"$o"; }
 check "AC-1 at least 10 rows start hidden below the fold and at least 1 row is in view at load" "$got" ev_info
-ev_first() { ev "return window.__res.length >= 8 && window.__res.slice(0, 10).every((r) => r.first === '0|10')" | grep -q true; }
+ev_first() { local o; o="$(ev "return window.__res.length >= 8 && window.__res.slice(0, 10).every((r) => r.first === '0|10')")"; grep -q true <<<"$o"; }
 check "AC-1 a below-fold row starts at opacity 0 and translateY 10" "$got" ev_first
-ev_count() { ev "return window.__res.length >= 8" | grep -q true; }
+ev_count() { local o; o="$(ev "return window.__res.length >= 8")"; grep -q true <<<"$o"; }
 check "AC-1 at least 8 rows were sampled mid-rise" "$got" ev_count
-ev_dur() { ev "return window.__res.length >= 8 && window.__res.every((r) => r.end - r.start >= 140 && r.end - r.start <= 280)" | grep -q true; }
+ev_dur() { local o; o="$(ev "return window.__res.length >= 8 && window.__res.every((r) => r.end - r.start >= 140 && r.end - r.start <= 280)")"; grep -q true <<<"$o"; }
 check "AC-1 every row finishes 200ms after its start (+-80ms)" "$got" ev_dur
-ev_path() { ev "return window.__res.length >= 8 && window.__res.every((r) => r.dev < 2)" | grep -q true; }
+ev_path() { local o; o="$(ev "return window.__res.length >= 8 && window.__res.every((r) => r.dev < 2)")"; grep -q true <<<"$o"; }
 check "AC-1 translateY travels 10px to 0 with opacity (<= 2px off the curve in every sample)" "$got" ev_path
-ev_ease() { ev "return window.__res.length >= 8 && window.__res.every((r) => r.samples >= 3 && r.spread < 40)" | grep -q true; }
+ev_ease() { local o; o="$(ev "return window.__res.length >= 8 && window.__res.every((r) => r.samples >= 3 && r.spread < 40)")"; grep -q true <<<"$o"; }
 check "AC-1 opacity follows the site curve: one start time fits every in-flight sample (spread < 40ms)" "$got" ev_ease
-ev_stagger() { ev "const s = window.__res.slice(0, 10).map((r) => r.start); return s.length >= 6 && s.slice(1).every((v, i) => v - s[i] >= 25 && v - s[i] <= 60)" | grep -q true; }
+ev_stagger() { local o; o="$(ev "const s = window.__res.slice(0, 10).map((r) => r.start); return s.length >= 6 && s.slice(1).every((v, i) => v - s[i] >= 25 && v - s[i] <= 60)")"; grep -q true <<<"$o"; }
 check "AC-1 rows start 40ms apart in series order (25..60ms, first ten)" "$got" ev_stagger
-ev_clear() { ev "$HELPERS
-return rows().every((a) => getComputedStyle(a).opacity === '1' && ty(a) === 0 && !a.getAttribute('style'))" | grep -q true; }
+ev_clear() { local o; o="$(ev "$HELPERS
+return rows().every((a) => getComputedStyle(a).opacity === '1' && ty(a) === 0 && !a.getAttribute('style'))")"; grep -q true <<<"$o"; }
 check "AC-1 after the rise every row is at opacity 1, no offset, no inline style (clearProps)" "$got" ev_clear
-ev_static() { ev "return window.__moved === 0" | grep -q true; }
+ev_static() { local o; o="$(ev "return window.__moved === 0")"; grep -q true <<<"$o"; }
 check "AC-2 rows in view at first paint and the folder stay opacity 1 / transform none on every frame of the scroll" "moved frames $(ev 'return window.__moved')" ev_static
-ev_planned() { ev "return window.__info.plannedHidden >= 1 && window.__res.some((r) => r.planned) && window.__info.plannedHref === 0" | grep -q true; }
+ev_planned() { local o; o="$(ev "return window.__info.plannedHidden >= 1 && window.__res.some((r) => r.planned) && window.__info.plannedHref === 0")"; grep -q true <<<"$o"; }
 check "AC-3 a planned row starts hidden, rises with its neighbours and has no href" "$got" ev_planned
 ev_mid() { ev "const p = window.__res.filter((r) => r.planned).slice(0, 1).concat(window.__res.filter((r) => !r.planned).slice(0, 1)); return p.map((r) => 'row ' + r.i + (r.planned ? ' planned' : ' link') + ' at ' + Math.round(r.at100[0] - r.start) + 'ms opacity ' + r.at100[1].toFixed(2) + ' translateY ' + r.at100[2].toFixed(1)).join('; ')"; }
 echo "mid-rise values (rAF samples nearest 100ms after each row's start): $(ev_mid)"

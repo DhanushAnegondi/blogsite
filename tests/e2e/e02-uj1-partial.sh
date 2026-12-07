@@ -15,7 +15,7 @@ set -uo pipefail
 
 BASE_URL="${BASE_URL:-http://localhost:3102}"
 SHOTS_DIR="${SHOTS_DIR:-results/e02/shots}"
-SESSION="$(agent-browser session id --scope worktree --prefix e02-uj1)"
+SESSION="$(agent-browser session id --scope worktree --prefix e02-uj1-$$)"
 ARTICLE=/writing/uj1-fixture
 TERM='button[data-concept="watermark"]'
 TERM2='button[data-concept="backpressure"]'

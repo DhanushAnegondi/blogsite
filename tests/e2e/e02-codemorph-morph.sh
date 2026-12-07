@@ -11,7 +11,7 @@
 set -uo pipefail
 
 BASE_URL="${BASE_URL:-http://localhost:3104}"
-SESSION="$(agent-browser session id --scope worktree --prefix e02-morph)"
+SESSION="$(agent-browser session id --scope worktree --prefix e02-morph-$$)"
 ARTICLE=/writing/uj1-fixture
 failed=0
 
@@ -107,8 +107,8 @@ warm() {
 
 # --- preflight: a production build on the fixtures ------------------------------------------------------------------
 headers="$(curl -s -D - -o /dev/null "$BASE_URL$ARTICLE" 2>/dev/null | tr -d '\r')"
-if ! printf '%s' "$headers" | grep -qi '^HTTP/.* 200'; then echo "FAIL preflight: $BASE_URL$ARTICLE is not 200. Build and start on CONTENT_DIR=tests/fixtures/content (header of this file)."; exit 1; fi
-if ! printf '%s' "$headers" | grep -qi '^cache-control:.*s-maxage'; then echo "FAIL preflight: not a production build (dev server). Run next build, then next start."; exit 1; fi
+if ! grep -qi '^HTTP/.* 200' <<<"$headers"; then echo "FAIL preflight: $BASE_URL$ARTICLE is not 200. Build and start on CONTENT_DIR=tests/fixtures/content (header of this file)."; exit 1; fi
+if ! grep -qi '^cache-control:.*s-maxage' <<<"$headers"; then echo "FAIL preflight: not a production build (dev server). Run next build, then next start."; exit 1; fi
 echo "PASS preflight: production build on $BASE_URL"
 
 # --- AC-1 / AC-2 / Doherty: step 1 -> step 3 (4 inserted lines, the closing bracket moves down 4 lines) --------------

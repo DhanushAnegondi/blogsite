@@ -14,8 +14,8 @@ BASE_URL="${BASE_URL:-http://localhost:3103}"
 SHOTS_DIR="${SHOTS_DIR:-results/e03/shots}"
 DEMO_URL="${DEMO_URL:-https://skiper-ui.com/v1/skiper92}"
 P2_SHOTS="${P2_SHOTS:-D:/Projects/WebDesign/Blogsite/results/p2-study/shots}"
-SESSION="$(agent-browser session id --scope worktree --prefix e03-sbs)"
-DEMO="$(agent-browser session id --scope worktree --prefix e03-sbs-demo)"
+SESSION="$(agent-browser session id --scope worktree --prefix e03-sbs-$$)"
+DEMO="$(agent-browser session id --scope worktree --prefix e03-sbs-demo-$$)"
 failed=0
 mkdir -p "$SHOTS_DIR"
 

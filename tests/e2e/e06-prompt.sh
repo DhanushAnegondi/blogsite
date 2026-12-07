@@ -16,7 +16,7 @@ set -uo pipefail
 
 BASE_URL="${BASE_URL:-http://localhost:3102}"
 SHOTS_DIR="${SHOTS_DIR:-results/e06/shots}"
-SESSION="$(agent-browser session id --scope worktree --prefix e06-prompt)"
+SESSION="$(agent-browser session id --scope worktree --prefix e06-prompt-$$)"
 TOUCH_SESSION="$SESSION-touch"
 TA="main textarea"
 BTN="[data-liquid-button]"
@@ -231,7 +231,7 @@ paste_png
 wait_thumbs 1
 got="$(ev 'const b = (s) => document.querySelector(s).getBoundingClientRect(); const a = b("button[aria-label^=Attach]"), r = b("button[aria-label^=Remove]"); return `aw=${a.width};ah=${a.height};rw=${r.width};rh=${r.height}`')"
 check "attach and remove are each >= 44 x 44" "got $got" eq "$(ge "$(kv aw)" 44 && ge "$(kv ah)" 44 && ge "$(kv rw)" 44 && ge "$(kv rh)" 44 && echo ok)" ok
-ev 'return document.querySelector("button[aria-label^=Remove]").getAttribute("aria-label")' | grep -q '^Remove pasted.png$' && echo "PASS remove is labelled with the file name" || { echo "FAIL remove label"; failed=1; }
+out="$(ev 'return document.querySelector("button[aria-label^=Remove]").getAttribute("aria-label")')"; grep -q '^Remove pasted.png$' <<<"$out" && echo "PASS remove is labelled with the file name" || { echo "FAIL remove label"; failed=1; }
 ab focus "button[aria-label^=Remove]" >/dev/null 2>&1
 ab press Tab >/dev/null 2>&1; wait_active "a.matches('$TA')"
 t1="$(active)"

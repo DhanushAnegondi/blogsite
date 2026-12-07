@@ -14,7 +14,7 @@ set -uo pipefail
 
 BASE_URL="${BASE_URL:-http://localhost:3101}"
 SHOTS_DIR="${SHOTS_DIR:-results/e01/shots}"
-SESSION="$(agent-browser session id --scope worktree --prefix e01-topbar)"
+SESSION="$(agent-browser session id --scope worktree --prefix e01-topbar-$$)"
 failed=0
 mkdir -p "$SHOTS_DIR"
 

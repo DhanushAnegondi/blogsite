@@ -9,7 +9,7 @@ set -uo pipefail
 
 BASE_URL="${BASE_URL:-http://localhost:3102}"
 SHOTS_DIR="${SHOTS_DIR:-results/e05/shots}"
-SESSION="$(agent-browser session id --scope worktree --prefix e05-art)"
+SESSION="$(agent-browser session id --scope worktree --prefix e05-art-$$)"
 failed=0
 
 check() { # check <name> <detail on failure> <test command...>

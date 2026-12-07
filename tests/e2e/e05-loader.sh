@@ -12,7 +12,7 @@ set -uo pipefail
 
 BASE_URL="${BASE_URL:-http://localhost:3101}"
 SHOTS_DIR="${SHOTS_DIR:-results/e05/shots}"
-SESSION="$(agent-browser session id --scope worktree --prefix e05-loader)"
+SESSION="$(agent-browser session id --scope worktree --prefix e05-loader-$$)"
 failed=0
 throttle_pid=""
 

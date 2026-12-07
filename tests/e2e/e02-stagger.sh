@@ -10,7 +10,7 @@ set -uo pipefail
 
 BASE_URL="${BASE_URL:-http://localhost:3104}"
 SHOTS_DIR="${SHOTS_DIR:-results/e02/shots}"
-SESSION="$(agent-browser session id --scope worktree --prefix e02-stagger)"
+SESSION="$(agent-browser session id --scope worktree --prefix e02-stagger-$$)"
 ARTICLE=/writing/uj1-fixture
 TITLE="Streaming trades through one laptop"
 failed=0
@@ -38,8 +38,8 @@ fresh() { # fresh <path> <width> <height> [reduced]: a new page load at that siz
 }
 
 headers="$(curl -s -D - -o /dev/null "$BASE_URL$ARTICLE" 2>/dev/null | tr -d '\r')"
-if ! printf '%s' "$headers" | grep -qi '^HTTP/.* 200'; then echo "FAIL preflight: $BASE_URL$ARTICLE is not 200. Start a server on CONTENT_DIR=tests/fixtures/content (header of this file)."; exit 1; fi
-if printf '%s' "$headers" | grep -qi '^cache-control:.*s-maxage'; then PROD=1; else PROD=0; fi
+if ! grep -qi '^HTTP/.* 200' <<<"$headers"; then echo "FAIL preflight: $BASE_URL$ARTICLE is not 200. Start a server on CONTENT_DIR=tests/fixtures/content (header of this file)."; exit 1; fi
+if grep -qi '^cache-control:.*s-maxage' <<<"$headers"; then PROD=1; else PROD=0; fi
 echo "info  server: $([ "$PROD" = 1 ] && echo production || echo dev)"
 
 # One probe for the page as it stands. Replay = remove the animation and put it back, so the keyframes start again and

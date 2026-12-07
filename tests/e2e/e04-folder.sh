@@ -21,7 +21,7 @@ fi
 
 BASE_URL="${BASE_URL:-http://localhost:3101}"
 SHOTS_DIR="${SHOTS_DIR:-results/e04/shots}"
-SESSION="$(agent-browser session id --scope worktree --prefix e04-folder)"
+SESSION="$(agent-browser session id --scope worktree --prefix e04-folder-$$)"
 TOUCH_SESSION="$SESSION-touch"
 SERIES=/series/pipelines
 FLAP="[data-folder] button"

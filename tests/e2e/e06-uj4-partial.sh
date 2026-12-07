@@ -21,7 +21,7 @@ set -uo pipefail
 
 BASE_URL="${BASE_URL:-http://localhost:3102}"
 NOTES="${SUGGESTIONS_DIR:-scratch/e06-uj4}/suggestions.md"
-SESSION="$(agent-browser session id --scope worktree --prefix e06-uj4)"
+SESSION="$(agent-browser session id --scope worktree --prefix e06-uj4-$$)"
 TA="main textarea"
 BTN="[data-liquid-button]"
 export AGENT_BROWSER_DEFAULT_TIMEOUT="${AGENT_BROWSER_DEFAULT_TIMEOUT:-6000}"
