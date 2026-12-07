@@ -81,10 +81,10 @@ describe('rise on enter', () => {
     whenScrollMotion.mockClear();
   });
 
-  it('timings match the spec: 24px, 400ms, site ease, 40ms apart', () => {
+  it('timings match sourcetms: 10px, 200ms, site ease, 40ms apart', () => {
     expect(RISE).toMatchObject({
-      y: 24,
-      duration: 0.4,
+      y: 10,
+      duration: 0.2,
       ease: 'site',
       stagger: 0.04,
     });
@@ -96,11 +96,11 @@ describe('rise on enter', () => {
     riseRows({ ...rt, reduced: false }, asEls([seen, edge, hidden]));
     expect(rt.log.set).toHaveLength(1);
     expect(rt.log.set[0][0]).toEqual([hidden]);
-    expect(vars(rt.log.set[0])).toMatchObject({ opacity: 0, y: 24 });
+    expect(vars(rt.log.set[0])).toMatchObject({ opacity: 0, y: 10 });
     expect(rt.log.batch[0][0]).toEqual([hidden]);
   });
 
-  it('batch rises rows once, 400ms on the site ease, 40ms apart, clearing its inline styles', () => {
+  it('batch rises rows once, 200ms on the site ease, 40ms apart, clearing its inline styles', () => {
     const rt = runtime();
     const [a, b] = [row(900), row(950)];
     riseRows({ ...rt, reduced: false }, asEls([a, b]));
@@ -117,7 +117,7 @@ describe('rise on enter', () => {
     expect(vars(rt.log.to[0])).toMatchObject({
       opacity: 1,
       y: 0,
-      duration: 0.4,
+      duration: 0.2,
       ease: 'site',
       clearProps: 'opacity,transform',
     });

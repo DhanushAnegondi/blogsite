@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# E04 series pages (#65): AC-2 members in order with "x of n" in 44px rows, AC-3 planned row, AC-4 unknown slug is a 404,
+# E04 series pages (#65): AC-2 members in order with "x of n" in 44px rows on the phone, 37px on desktop, AC-3 planned row, AC-4 unknown slug is a 404,
 # AC-5 the empty state, AC-6 the rail link and the article crumb land on the series, AC-7 the title staggers by transform
 # (static under reduced motion), plus the story's UX laws (breadcrumbs, "in progress", no horizontal scroll at 320).
 # The fixtures hold no series without a public member, so this script builds its own content folder (the fixtures plus
@@ -80,7 +80,8 @@ for w in 1440 375; do
   echo "info  $w: $got"
   check "AC-2 $w members in metadata order" "got $(kv titles)" eq "$(kv titles)" "First post|Second post|Idempotent loads"
   check "AC-2 $w x of n reads 1 of 3, 2 of 3, 3 of 3" "got $(kv of)" eq "$(kv of)" "1 of 3|2 of 3|3 of 3"
-  check "AC-2 $w every row is at least 44px high (Fitts)" "got $(kv minH)" eq "$([ "$(kv minH)" -ge 44 ] && echo ok)" ok
+  want=$([ "$w" = 375 ] && echo 44 || echo 37) # the phone keeps the 44px target; desktop rows are the index's 37px (#214)
+  check "AC-2 $w every row is at least ${want}px high (Fitts)" "got $(kv minH)" eq "$([ "$(kv minH)" -ge "$want" ] && echo ok)" ok
   check "AC-2 $w the list has one item per member and nothing else" "items $(kv items) rows $(kv itemsAreRows)" eq "$(kv items)|$(kv itemsAreRows)" "3|true"
   check "design.md $w no horizontal scroll" "" eq "$(kv hscroll)" false
 done
@@ -88,6 +89,22 @@ fresh "$SERIES" 1440 900
 ab screenshot "$SHOTS_DIR/series-pipelines-1440.png" >/dev/null 2>&1
 fresh "$SERIES" 375 812
 ab screenshot "$SHOTS_DIR/series-pipelines-375.png" >/dev/null 2>&1
+
+# --- #214: desktop member rows keep the index row pitch (the row is the hit area), the phone keeps 44px ------------------
+# offsetTop, not the rect: a row still rising carries a transform. Needs at least 2 rows, else NaN fails the check.
+pitch() { # pitch <selector>: the mean distance between consecutive rows, in px
+  ev "const t = [...document.querySelectorAll('$1')].map((e) => e.offsetTop);
+return t.length >= 2 ? (t.at(-1) - t[0]) / (t.length - 1) : 'NaN'"
+}
+within1() { awk -v a="$1" -v b="$2" 'BEGIN { d = a - b; exit !(a == a + 0 && b == b + 0 && d <= 1 && d >= -1) }'; }
+fresh / 1440 800
+index_pitch="$(pitch '[data-index-row]')"
+fresh "$SERIES" 1440 800
+member_pitch="$(pitch '[data-series-member]')"
+check "#214 1440 member row pitch equals the index row pitch within 1px" "index $index_pitch, member $member_pitch" within1 "$member_pitch" "$index_pitch"
+fresh "$SERIES" 375 812
+member_pitch="$(pitch '[data-series-member]')"
+check "#214 375 member rows keep a 44px pitch" "member $member_pitch" within1 "$member_pitch" 44
 
 # --- AC-3: the planned row is a plain div with a static dashed #e07a12 square and the word "planned" ----------------------
 read -r -d '' PLANNED <<'JS'

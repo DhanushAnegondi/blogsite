@@ -16,10 +16,11 @@ export type MemberRow = {
   planned: boolean;
 };
 
-// Same row as the index (shell/index-row.tsx): 14px glyph | title | "x of n". `min-h-11` keeps it a 44px target at every
-// width. A planned row is a plain div: not a link, not focusable, so the dashed square and the word carry the state.
+// Same row as the index (shell/index-row.tsx): 14px glyph | title | "x of n". From 768px it is the index row's 37px (21px
+// line, 8px above and below; the whole row is the hit area, issue 214); under it `min-h-11` keeps a 44px target. A planned
+// row is a plain div: not a link, not focusable, so the dashed square and the word carry the state.
 const ROW =
-  '-mx-[10.5px] grid min-h-11 grid-cols-[14px_minmax(0,1fr)_auto] items-center gap-x-[14px] rounded-row px-[10.5px] py-[7px] text-row-phone md:text-ui';
+  '-mx-[10.5px] grid grid-cols-[14px_minmax(0,1fr)_auto] items-center gap-x-[14px] rounded-row px-[10.5px] py-2 text-row-phone max-md:min-h-11 max-md:py-[7px] md:text-ui';
 
 // The rise transforms each row element itself, never its <li>: same rule as shell/index-row.tsx.
 export default function MemberList({ rows }: { rows: MemberRow[] }) {
@@ -32,7 +33,10 @@ export default function MemberList({ rows }: { rows: MemberRow[] }) {
           <span className="flex items-center gap-2 text-right text-gray-11 tabular-nums">
             {row.planned && <span>planned</span>}
             <span>
-              {row.position} of {row.total}
+              <span className="inline-block text-right" style={{ minWidth: `${String(row.total).length}ch` }}>
+                {row.position}
+              </span>{' '}
+              of {row.total}
             </span>
           </span>
         );
