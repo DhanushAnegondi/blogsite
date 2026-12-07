@@ -102,7 +102,7 @@ describe('motion', () => {
     const calls: string[] = [];
     const lenis = { ...fakeLenis(), resize: () => void calls.push('resize'), scrollTo: () => void calls.push('scrollTo') };
     setLenis(lenis);
-    vi.stubGlobal('document', { getElementById: () => ({}) });
+    vi.stubGlobal('document', { getElementById: () => ({ closest: () => null }) });
     vi.stubGlobal('location', { hash: '#probe' });
     expect(scrollToId('probe')).toBe(true);
     expect(calls, 'resize first: the cached limit is up to 250ms stale').toEqual(['resize', 'scrollTo']);

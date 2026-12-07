@@ -84,11 +84,15 @@ export function hashId(hash: string = location.hash): string {
 export function scrollToId(id: string, { immediate = false }: { immediate?: boolean } = {}): boolean {
   const el = document.getElementById(id);
   if (!el) return false;
+  // A target inside a collapsed details has no box to land on: open its block first (issue 215). shortcut: only the nearest details, blocks do not nest.
+  const block = el.closest('details');
+  if (block) block.open = true;
   if (lenis) {
     lenis.resize(); // its limit is re-read up to 250ms after a layout change; a stale one stops the jump short
     lenis.scrollTo(el, { immediate, force: true }); // force: a stopped (locked) Lenis still jumps, like native
   } else el.scrollIntoView({ block: 'start' });
   if (hashId() !== id) history.pushState(null, '', `#${encodeURIComponent(id)}`);
+  if (block === el) (block.firstElementChild as HTMLElement | null)?.focus({ preventScroll: true }); // the summary, so the reader is on the block they asked for
   return true;
 }
 
