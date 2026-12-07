@@ -66,6 +66,8 @@ ab press Control+k >/dev/null 2>&1
 until_open >/dev/null
 got="$(ev "$STATE")"
 check "AC-1 reduced motion: Ctrl+K opens with the input focused" "got $got" eq "$got" "$OPEN_STATE"
+got="$(ev "return getComputedStyle(document.querySelector('[data-palette-input]')).fontSize")"
+check "#189 desktop: the palette input stays 14px from 768px up" "got $got" eq "$got" "14px"
 ab press Escape >/dev/null 2>&1
 got="$(closed_state)"
 check "AC-1 reduced motion: Esc closes at once (no close run)" "got $got" eq "$got" "false|none|"
@@ -209,6 +211,8 @@ got="$(ev "$STATE")"
 check "AC-3 touch: a tap on the top bar's Search opens the palette with the input focused" "got $got" eq "$got" "$OPEN_STATE"
 got="$(ev "const p=document.querySelector('[data-palette-panel]').getBoundingClientRect();return Math.round(p.left)+'|'+Math.round(innerWidth-p.right)+'|'+(document.documentElement.scrollWidth<=innerWidth)")"
 check "Phone: the panel is full width with 16px gutters, never clipped" "got $got" eq "$got" "16|16|true"
+got="$(ev "return getComputedStyle(document.querySelector('[data-palette-input]')).fontSize")"
+check "#189 phone: the palette input is 16px at 375, so iOS does not zoom on focus" "got $got" eq "$got" "16px"
 ab screenshot "$SHOTS_DIR/palette-open-375.png" >/dev/null 2>&1
 ab tap "[data-palette-scrim]" >/dev/null 2>&1
 until_closed >/dev/null
