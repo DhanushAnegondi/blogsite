@@ -1,24 +1,30 @@
-import type { Stock } from '../../content/schema/series';
+'use client';
 
-// Literal record so Tailwind sees every class (INV-2).
-const FILL: Record<Stock, string> = {
-  orange: 'bg-object-orange',
-  lime: 'bg-object-lime',
-  cyan: 'bg-object-cyan',
-  mustard: 'bg-object-mustard',
-};
+import type { Stock } from '../../content/schema/series';
+import Cover from '../art/cover';
+import FolderReveal from '../vendor/smoothui/folder-reveal';
 
 /**
- * Static closed folder: the series title on its tab, decoration only. #66 replaces this file with the fan that opens
- * `covers` (all members in order, `slug` null for a planned one); the props stay.
+ * The series as a flat folder in its stock with the title on the tab. Activating it fans the first 3 member covers; a
+ * planned member is a blank dashed cover. `covers` lists every member in order (`slug` null for a planned one); the member
+ * list below carries the content whether the folder is open or not.
  */
-export default function Folder({ title, stock }: { title: string; stock: Stock; covers: Array<{ slug: string | null; title: string }> }) {
+export default function Folder({ title, stock, covers }: { title: string; stock: Stock; covers: Array<{ slug: string | null; title: string }> }) {
+  if (covers.length === 0) return null;
   return (
-    <div aria-hidden="true" data-series-folder className="relative mt-[42px] w-full max-w-[320px] pt-6">
-      <div className={`absolute left-0 top-0 h-6 max-w-[60%] truncate rounded-t-sm px-3 text-ui leading-6 text-object-ink ${FILL[stock]}`}>
-        {title}
-      </div>
-      <div className={`h-[120px] rounded-b-tile rounded-tr-tile ${FILL[stock]}`} />
+    <div data-folder className="mt-[42px]">
+      <FolderReveal
+        label={title}
+        stock={stock}
+        items={covers.slice(0, 3).map((c, i) => ({
+          id: `${i}`,
+          content: c.slug ? (
+            <Cover slug={c.slug} title={c.title} variant="folder" />
+          ) : (
+            <div role="img" aria-label={`${c.title}, planned`} className="h-[200px] w-[160px] rounded-cover border-2 border-dashed border-in-progress bg-gray-2" />
+          ),
+        }))}
+      />
     </div>
   );
 }

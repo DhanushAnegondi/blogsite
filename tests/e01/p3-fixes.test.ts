@@ -32,8 +32,8 @@ describe('#131 -> #177 type weights: 400/500 in chrome, 600 only for the article
     expect(six).toEqual(['text-h1-phone', 'text-h2', 'text-h2-phone', 'text-h3', 'text-h3-phone']);
   });
   it('no component asks for 600+ itself (font-semibold/bold) and no token goes past 600', () => {
-    // #46 vendor files installed verbatim; #57 and E04 restyle them and remove their entries.
-    const unrestyledVendor = ['src/components/vendor/smoothui/folder-reveal.tsx', 'src/components/vendor/vengenceui/cursor-card.tsx'];
+    // #46 vendor file installed verbatim; #57 restyles it and removes its entry.
+    const unrestyledVendor = ['src/components/vendor/vengenceui/cursor-card.tsx'];
     const offenders = [...walk('app'), ...walk('src')]
       .filter((f) => /\.(tsx?|css)$/.test(f))
       .filter((f) => !unrestyledVendor.includes(f))
