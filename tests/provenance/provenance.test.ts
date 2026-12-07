@@ -139,8 +139,11 @@ describe('provenance helpers', () => {
   });
 });
 
-describe('provenance content', () => {
-  const articles = readCollection('writing', path.resolve(here, '../../content')).map((e) => articleIn(path.resolve(here, '../../content'), e.slug));
+const contentRoot = path.resolve(here, '../../content');
+const articles = readCollection('writing', contentRoot).map((e) => articleIn(contentRoot, e.slug));
+
+// No article yet = no content tests (an empty suite would fail the file).
+describe.skipIf(!articles.length)('provenance content', () => {
   for (const article of articles) {
     const slug = path.basename(article.file).replace(/\.mdx?$/, '');
     // shortcut: CI has no repo cache (private repos), so quotes are checked where tests/provenance/out exists; upgrade to per-article lock files if content is edited outside the E07 flow
