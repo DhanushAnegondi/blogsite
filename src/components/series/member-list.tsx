@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import type { StickerId } from '../art/sticker';
 
-/** One series member as plain data, so the page builds it once and #120 can make the list a client component. */
+/** One series member as plain data, so the page builds it once and the list can later become a client component. */
 export type MemberRow = {
   key: string;
   title: string;
