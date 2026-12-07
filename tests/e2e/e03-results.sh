@@ -53,6 +53,8 @@ OPTS="[...document.querySelectorAll('[data-results] [role=listbox] [role=option]
 selected() { ev "const o=$OPTS;return o.findIndex(x=>x.getAttribute('aria-selected')==='true')+'|'+(document.querySelector('[data-palette-input]').getAttribute('aria-activedescendant')===o.find(x=>x.getAttribute('aria-selected')==='true')?.id)"; }
 # Plate settled on the selected row: its rect equals the row's within 1px on x, y, width and height.
 PLATE="const p=document.querySelector('[data-results] [data-plate]');for(let i=0;i<100&&p.getAnimations().length;i++)await new Promise(r=>setTimeout(r,20));const s=$OPTS.find(x=>x.getAttribute('aria-selected')==='true'),a=p.getBoundingClientRect(),b=s.getBoundingClientRect();return p.hasAttribute('data-shown')+'|'+(Math.abs(a.x-b.x)<=1&&Math.abs(a.y-b.y)<=1&&Math.abs(a.width-b.width)<=1&&Math.abs(a.height-b.height)<=1)"
+# Contrast of the plate's inset outline against the panel, and whether the plate carries a fill: ok, or the ratio and the fill alpha.
+PLATE_RING="const p=document.querySelector('[data-results] [data-plate]');for(let i=0;i<100&&p.getAnimations().length;i++)await new Promise(r=>setTimeout(r,20));const rgb=(t)=>t.match(/rgba?\([^)]+\)/)[0].match(/[\d.]+/g).map(Number);const L=(c)=>{const f=c.slice(0,3).map(v=>{v/=255;return v<=0.03928?v/12.92:((v+0.055)/1.055)**2.4});return 0.2126*f[0]+0.7152*f[1]+0.0722*f[2]};const pb=rgb(getComputedStyle(document.querySelector('[data-palette-panel]')).backgroundColor),sh=rgb(getComputedStyle(p).boxShadow),al=sh.length<4?1:sh[3],on=sh.slice(0,3).map((v,i)=>v*al+pb[i]*(1-al));const a=L(on),b=L(pb);const fill=rgb(getComputedStyle(p).backgroundColor);const ratio=(Math.max(a,b)+0.05)/(Math.min(a,b)+0.05);return ratio>=3&&(fill.length<4||fill[3]>0)?'ok':'ratio '+ratio.toFixed(2)+', fill alpha '+fill[3]"
 ANCHOR="getComputedStyle(document.documentElement).getPropertyValue('--anchor-offset')"
 # Wait (30s: a cold dev server compiles the article route on the first push) until the watermark heading sits at
 # --anchor-offset; then: path|hash|landed|premise.
@@ -231,5 +233,27 @@ ab screenshot "$SHOTS_DIR/results-320.png" >/dev/null 2>&1
 query attention "1 result"
 got="$(ev "const o=$OPTS,t=o[0].querySelector('[data-result-title]'),r=document.querySelector('[data-results]');return o.every(x=>x.offsetHeight===44)+'|'+(t.scrollWidth>t.clientWidth)+'|'+(r.scrollWidth===r.clientWidth)")"
 check "Edge 320: rows 44px, the long title truncates, [data-results] scrollWidth = clientWidth" "got $got" eq "$got" "true|true|true"
+
+# --- #207: reopening after a close never regrows the plate from 0px -----------------------------------------------------------
+fresh / 1280 800
+open_k
+query pipeline "12 results"
+for _ in 1 2 3 4; do ab press ArrowDown >/dev/null 2>&1; done
+ab press Escape >/dev/null 2>&1
+until_closed >/dev/null
+# Sample the plate every 25ms for 600ms from a Ctrl+K sent in the same call: whenever it shows, it is the row's 44px box on row 1 (y 28), never a growing one.
+got="$(ev "const p=document.querySelector('[data-results] [data-plate]');document.dispatchEvent(new KeyboardEvent('keydown',{key:'k',ctrlKey:true,bubbles:true}));const s=[];for(let i=0;i<24;i++){const c=getComputedStyle(p),m=new DOMMatrix(c.transform);s.push([p.hasAttribute('data-shown'),parseFloat(c.height),Math.round(m.m42)]);await new Promise(r=>setTimeout(r,25))}const shown=s.filter(x=>x[0]),bad=shown.filter(x=>x[1]!==44||x[2]!==28);return s.length===24&&shown.length>=1&&!bad.length?'ok':'samples '+s.length+', shown '+shown.length+', mid-grow '+JSON.stringify(bad.slice(0,3))")"
+check "#207 reopen: the plate shows only as the 44px box on row 1 (24 samples, at least one shown, none mid-grow)" "got $got" eq "$got" "ok"
+
+# --- #210: the selected row is outlined at >= 3:1 against the panel, in both themes (WCAG 1.4.11) ------------------------------
+for theme in light dark; do
+  THEME="$theme" fresh / 1280 800
+  open_k
+  query pipeline "12 results"
+  ab press ArrowDown >/dev/null 2>&1
+  got="$(ev "$PLATE_RING")"
+  check "#210 $theme: the selected row's outline is >= 3:1 against the panel and the plate has a fill" "got $got" eq "$got" "ok"
+  ab screenshot "$SHOTS_DIR/results-selected-$theme.png" >/dev/null 2>&1
+done
 
 exit $failed
