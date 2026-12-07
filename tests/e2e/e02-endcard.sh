@@ -26,6 +26,10 @@ ab() { agent-browser --session "$SESSION" "$@"; }
 ev() { { printf '(async () => {\n'; if [ $# -gt 0 ]; then printf '%s' "$*"; else cat; fi; printf '\n})()'; } | ab eval --stdin 2>/dev/null | tr -d '"' | tr -d '\r'; }
 eq() { [ "$1" = "$2" ]; }
 ge() { awk -v a="$1" -v b="$2" 'BEGIN{exit !(a>=b)}'; }
+shot() { # shot <file>: the card centred in the viewport, then a screenshot
+  ev "document.querySelector('section[aria-label=\"End of article\"]').scrollIntoView({ block: 'center', behavior: 'instant' }); return 1" >/dev/null
+  ab screenshot "$SHOTS_DIR/$1" >/dev/null 2>&1
+}
 trap 'ab close >/dev/null 2>&1 || true' EXIT
 
 fresh() { # fresh <path> <width> <height> [dark]: a new page load at that size, waiting for the end card
@@ -50,7 +54,7 @@ const sources = document.querySelector('section[aria-label="Sources"]');
 const lastP = [...body.querySelectorAll(':scope > p')].pop();
 const after = (a, b) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
 const cap = card.querySelector('figcaption').textContent;
-const minRead = (document.querySelector('header p').textContent.match(/(\d+) min read/) || [])[1];
+const minRead = ([...document.querySelectorAll('header p')].map((p) => p.textContent.match(/(\d+) min read/)).find(Boolean) || [])[1];
 return [
   'afterP=' + after(lastP, card), 'afterSources=' + after(sources, card), 'inArticle=' + !!card.closest('article'),
   'sig=' + ((cap.match(/Ur Sig (\d+) MIN/) || [])[1] === minRead && Number(minRead) >= 1),
@@ -61,7 +65,7 @@ JS
 got="$(printf '%s' "$CARD" | ev)"
 check "AC-3 the card follows the last paragraph and the source list, inside the article, fields match the fixture" "$got" eq "$got" "afterP=true;afterSources=true;inArticle=true;sig=true;call=true;freq=true;ch=true;end=true;imgs=1"
 check "AC-3 one Next read link, to the newest article of another series ($NEXT_SLUG)" "" eq "$(ev "return [...document.querySelectorAll('section[aria-label=\"End of article\"] a')].filter((a) => a.textContent.startsWith('Next read')).map((a) => a.getAttribute('href')).join(',')")" "/writing/$NEXT_SLUG"
-ab screenshot "$SHOTS_DIR/i55-endcard-1280.png" >/dev/null 2>&1
+shot i55-endcard-1280.png
 
 # --- AC-4: Tab order, from the source list ------------------------------------------------------------------------------
 # The fixture's source is a private repo (no link), so start from a click on the Sources heading: Tab then moves to the
@@ -83,7 +87,7 @@ check "AC-4 the next Tab reaches Back to Pipelines ($second)" "" eq "$second" "B
 for w in 375 1280; do
   fresh "$ARTICLE" "$w" 812
   check "targets >= 44px tall at $w" "" eq "$(ev "return [...document.querySelectorAll('section[aria-label=\"End of article\"] a')].length === 2 && [...document.querySelectorAll('section[aria-label=\"End of article\"] a')].every((a) => a.getBoundingClientRect().height >= 44 && a.getBoundingClientRect().width >= 44)")" true
-  [ "$w" = 375 ] && ab screenshot "$SHOTS_DIR/i55-endcard-375.png" >/dev/null 2>&1
+  [ "$w" = 375 ] && shot i55-endcard-375.png
 done
 fresh "$ARTICLE" 320 700
 check "no horizontal scroll at 320" "" eq "$(ev "return document.documentElement.scrollWidth <= innerWidth")" true
