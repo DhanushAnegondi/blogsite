@@ -109,7 +109,7 @@ return JSON.stringify({ ...window.__info, sampled: window.__res.length, moved, r
 echo "sampled: $got"
 ev_info() { ev "const i = window.__info; return i.hidden >= 10 && i.seen >= 1 && i.folder" | grep -q true; }
 check "AC-1 at least 10 rows start hidden below the fold and at least 1 row is in view at load" "$got" ev_info
-ev_first() { ev "return window.__res.slice(0, 10).every((r) => r.first === '0|10')" | grep -q true; }
+ev_first() { ev "return window.__res.length >= 8 && window.__res.slice(0, 10).every((r) => r.first === '0|10')" | grep -q true; }
 check "AC-1 a below-fold row starts at opacity 0 and translateY 10" "$got" ev_first
 ev_count() { ev "return window.__res.length >= 8" | grep -q true; }
 check "AC-1 at least 8 rows were sampled mid-rise" "$got" ev_count
