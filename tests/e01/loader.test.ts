@@ -45,7 +45,7 @@ afterAll(() => tmpRoots.forEach((r) => rmSync(r, { recursive: true, force: true 
 describe('loader', () => {
   it('returns one typed Article per file', () => {
     const articles = getArticles(fixtures);
-    expect(articles.map((a) => a.slug)).toEqual(['third-post', 'second-post', 'first-post']); // newest first
+    expect(articles.map((a) => a.slug)).toEqual(['uj1-fixture', 'third-post', 'second-post', 'first-post']); // newest first (uj1-fixture: E02 #47)
     const first = articles.find((a) => a.slug === 'first-post')!;
     expect(first).toMatchObject({
       title: 'First post',
@@ -79,7 +79,7 @@ describe('loader', () => {
     const slugs = getArticles(fixtures).map((a) => a.slug);
     expect(slugs).not.toContain('wip-draft'); // status: draft
     expect(slugs).not.toContain('not-humanized'); // published, no humanized date
-    expect(slugs).toHaveLength(3);
+    expect(slugs).toHaveLength(4);
   });
 
   it('series members keep order and planned', () => {
@@ -116,17 +116,17 @@ describe('loader', () => {
     const rows = readCollection('series', fixtures);
     expect(rows.map((r) => r.slug).sort()).toEqual(['papers', 'pipelines']);
     expect(rows.find((r) => r.slug === 'papers')!.data).toMatchObject({ call_letters: 'PPR', stock: 'cyan' });
-    expect(readCollection('writing', fixtures)).toHaveLength(5); // unfiltered: every file
+    expect(readCollection('writing', fixtures)).toHaveLength(6); // unfiltered: every file
   });
 
   it('one new file adds one Article', () => {
     const root = copyOfFixtures();
-    expect(getArticles(root)).toHaveLength(3);
+    expect(getArticles(root)).toHaveLength(4);
     clearContentCache();
     cpSync(path.join(root, 'writing/first-post.mdx'), path.join(root, 'writing/fourth-post.mdx'));
     editFile(root, 'writing/fourth-post.mdx', (t) => t.replace('sticker: hello', 'sticker: sweet'));
     const articles = getArticles(root);
-    expect(articles).toHaveLength(4);
+    expect(articles).toHaveLength(5);
     expect(articles.map((a) => a.slug)).toContain('fourth-post');
   });
 });
@@ -278,8 +278,8 @@ describe('loader missing content root (#128)', () => {
   });
 
   it('a root without an optional collection folder still reads it as empty', () => {
-    expect(readCollection('concepts', fixtures)).toEqual([]);
-    expect(readCollection('concepts', emptySite())).toEqual([]);
+    expect(readCollection('no-such-collection', fixtures)).toEqual([]);
+    expect(readCollection('no-such-collection', emptySite())).toEqual([]);
   });
 });
 

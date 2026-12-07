@@ -268,7 +268,7 @@ if want theme; then
       ab close >/dev/null 2>&1; ab open about:blank >/dev/null 2>&1
       ab set viewport "$w" "$h" >/dev/null 2>&1; ab set media light >/dev/null 2>&1
       load_page "$BASE_URL/about"
-      if [ "$w" -lt 1024 ]; then
+      if [ "$w" -lt 768 ]; then
         ab wait "[data-menu-button]" >/dev/null 2>&1
         ab wait "[data-menu-sheet] [data-theme-toggle]" >/dev/null 2>&1
         sel='[data-menu-sheet] [data-theme-toggle]'
@@ -279,7 +279,7 @@ if want theme; then
       ev "localStorage.clear();window.__lat=null;
         const el=document.querySelector('$sel');
         el.addEventListener('click',(e)=>{const t0=e.timeStamp;const mo=new MutationObserver(()=>{mo.disconnect();requestAnimationFrame(()=>requestAnimationFrame(()=>{window.__lat=performance.now()-t0}))});mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']})},{capture:true,once:true});return 'armed'" >/dev/null
-      if [ "$w" -lt 1024 ]; then ab click "[data-menu-button]" >/dev/null 2>&1; ab wait --fn "document.querySelector('[data-menu-sheet]')?.dataset.open==='true'&&document.getAnimations().length===0" >/dev/null 2>&1; fi
+      if [ "$w" -lt 768 ]; then ab click "[data-menu-button]" >/dev/null 2>&1; ab wait --fn "document.querySelector('[data-menu-sheet]')?.dataset.open==='true'&&document.getAnimations().length===0" >/dev/null 2>&1; fi
       ab click "$sel" >/dev/null 2>&1
       ab wait --fn "window.__lat!=null" >/dev/null 2>&1
       ms="$(ev "return window.__lat==null?-1:Math.round(window.__lat)")"
@@ -341,12 +341,12 @@ if want anchors; then
 fi
 
 # --- AC-4 (OKR-3): 320, 375, 1024, 1440 by mouse, keyboard, touch, reduced motion ----------------------------------------------
-# One flow per width and mode: from /, reach /about through the nav (rail from 1024px, Menu sheet below), then read: page
+# One flow per width and mode: from /, reach /about through the nav (rail from 768px, Menu sheet below), then read: page
 # is /about, article present, no horizontal overflow, zero console errors, focus ring visible on the keyboard path.
 if want matrix; then
   go_about() { # go_about <mode>
     local mode="$1" sel
-    if [ "$W" -lt 1024 ]; then
+    if [ "$W" -lt 768 ]; then
       case "$mode" in
         keyboard) ab focus "[data-menu-button]" >/dev/null 2>&1; ab press Enter >/dev/null 2>&1 ;;
         touch) ab tap "[data-menu-button]" >/dev/null 2>&1 ;;
@@ -365,7 +365,7 @@ if want matrix; then
     ab wait "[data-about]" >/dev/null 2>&1
   }
   for W in 320 375 1024 1440; do
-    H=$([ "$W" -lt 1024 ] && echo 812 || echo 800)
+    H=$([ "$W" -lt 768 ] && echo 812 || echo 800)
     for mode in mouse keyboard touch reduced-motion; do
       ab close >/dev/null 2>&1; ab open about:blank >/dev/null 2>&1
       ab set viewport "$W" "$H" >/dev/null 2>&1

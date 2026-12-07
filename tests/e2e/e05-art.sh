@@ -82,21 +82,16 @@ open_state sizes
 got="$(ev "[...document.querySelectorAll('[data-lab=sizes] img')].map((i)=>i.offsetWidth+'@'+parseFloat(getComputedStyle(i).rotate)+'@'+(i.naturalWidth>0)).join(' ')")"
 check "AC-2 sizes: 7 decoded stickers at their size with their tilt" "got $got" eq "$got" "56@8@true 64@-7@true 72@9@true 96@-8@true 120@-6@true 160@5@true 280@-4@true"
 
-# The preview pane on / (needs the dev server on fixtures: CONTENT_DIR=tests/fixtures/index-content): the real cover in its
-# 280x350 box with no layout shift, and the corner sticker at 72px with its own 9deg tilt (not rotated twice).
+# The index has no preview pane since issue 177 (sourcetms.md 10.3): hovering a row shows no cover box.
 if [ -n "${INDEX_ROW:-}" ]; then
   ab open about:blank >/dev/null 2>&1
   ab open "$BASE_URL/" >/dev/null 2>&1 || ab open "$BASE_URL/" >/dev/null 2>&1
   ab wait "[data-index-row]" >/dev/null 2>&1
   ab hover "$INDEX_ROW" >/dev/null 2>&1
-  ab wait --fn "document.querySelector('[data-preview-sticker] img')?.complete" >/dev/null 2>&1
-  got="$(ev "(()=>{const c=document.querySelector('[data-preview-cover] > div'),i=document.querySelector('[data-preview-sticker] img');return [c.offsetWidth+'x'+c.offsetHeight,c.getAttribute('role'),i.offsetWidth+'x'+i.offsetHeight,getComputedStyle(i).rotate,i.getAttribute('alt')===''].join(',')})()")"
-  check "index preview: cover 280x350 labelled, sticker 72x72 at 9deg, decorative" "got $got" eq "$got" "280x350,img,72x72,9deg,true"
-  got="$(ev "new Promise((r)=>{let cls=0;new PerformanceObserver((l)=>{for(const e of l.getEntries())if(!e.hadRecentInput)cls+=e.value}).observe({type:'layout-shift',buffered:true});requestAnimationFrame(()=>requestAnimationFrame(()=>r(cls.toFixed(4))))})")"
-  check "index preview: layout shift 0" "got $got" eq "$got" 0.0000
-  ab screenshot "$SHOTS_DIR/i34-index-preview-1280.png" >/dev/null 2>&1
+  got="$(ev "document.querySelectorAll('[data-preview],[data-preview-cover],[data-cover-variant]').length")"
+  check "issue 177: hovering an index row shows no cover box" "got $got" eq "$got" 0
 else
-  echo "SKIP index preview (set INDEX_ROW=[data-index-row=batch-loads] with the dev server on tests/fixtures/index-content)"
+  echo "SKIP index hover (set INDEX_ROW=[data-index-row=batch-loads] with the dev server on tests/fixtures/index-content)"
 fi
 
 # Screenshots in both themes at 1280 and 375 (every one is viewed by the worker).

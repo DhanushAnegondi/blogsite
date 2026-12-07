@@ -2,14 +2,14 @@
 # E01 top bar and menu sheet flow (#26, #150): the 56px bar at 375 (wordmark left, Menu then Search right, 44px, scrolls
 # away), Search without its key hint, the sheet (description, nav, theme, aria-expanded), Esc and a second Menu press
 # close it and focus returns to Menu, Tab stays inside the bar and the sheet, the page behind is inert and locked while
-# its own box scrolls, opening the palette closes it, a link or the scrim closes it, widening past 1024px closes it,
+# its own box scrolls, opening the palette closes it, a link or the scrim closes it, widening past 768px closes it,
 # Search is the sheet's last control (#156), the sheet never reopens on Back/Forward (#155), no horizontal scroll at 320,
 # reduced motion, screenshots.
 # Needs a dev server on the 4-series fixture:
 #   CONTENT_DIR=tests/fixtures/shell-content npm run dev -- -p 3101
 # Env: BASE_URL (default http://localhost:3101), SHOTS_DIR (default results/e01/shots).
-# No -e: every check prints PASS/FAIL. AC-5 is checked through the Search button's bus call (the palette itself is E03):
-# the Ctrl K path is skipped until E03 lands.
+# No -e: every check prints PASS/FAIL. AC-5 is checked through the Search button and through Ctrl K (the palette, E03):
+# either one closes the sheet and opens the palette, and Esc closes the palette again (#156, #188).
 set -uo pipefail
 
 BASE_URL="${BASE_URL:-http://localhost:3101}"
@@ -44,20 +44,24 @@ SCROLLFIT="return document.documentElement.scrollWidth<=window.innerWidth"
 expanded() { ev "return document.querySelector('[data-menu-button]').getAttribute('aria-expanded')"; }
 focus_is() { ev "const a=document.activeElement;return a.closest('[data-menu-sheet]')?(a.matches('[data-theme-toggle]')?'theme':a.matches('[data-search]')?'sheet-search':'sheet:'+a.textContent):a.matches('[data-menu-button]')?'menu':a.matches('[data-search]')?'search':a.matches('[data-wordmark]')?'wordmark':a.tagName"; }
 open_menu() { ab click "[data-menu-button]" >/dev/null 2>&1; settle; }
+# The palette (E03) is a modal dialog: wait on its open state (palette_wait true|false), never a fixed pause.
+palette_wait() { ev "for(let i=0;i<200;i++){if((document.querySelector('[data-palette-dialog]')?.open??false)===$1)return 'ok';await new Promise(r=>setTimeout(r,50))}return 'timeout'" >/dev/null; }
+# sheet expanded | dialog open | html data-palette | html overflow | page inert
+palette_state() { ev "const d=document.querySelector('[data-palette-dialog]');return document.querySelector('[data-menu-button]').getAttribute('aria-expanded')+'|'+(d?.open??false)+'|'+(document.documentElement.dataset.palette??'none')+'|'+document.documentElement.style.overflow+'|'+document.querySelector('[data-page]').inert"; }
 spacer() { ev "document.getElementById('fx-spacer')?.remove();const d=document.createElement('div');d.id='fx-spacer';d.style.height='4000px';document.body.append(d);return 'ok'" >/dev/null; }
 
 # --- AC-1: the bar at 375 (and #150, Selective attention, Fitts) --------------------------------------------------
 fresh / 375 812
 got="$(ev "const t=document.querySelector('[data-top-bar]'),r=document.querySelector('[data-rail]');return getComputedStyle(r).display+'|'+t.getBoundingClientRect().height+'|'+t.tagName")"
 check "AC-1 rail is gone, the bar is a 56px header" "got $got" eq "$got" "none|56|HEADER"
-got="$(ev "const q=(s)=>document.querySelector('[data-top-bar] '+s).getBoundingClientRect();const w=q('[data-wordmark]'),m=q('[data-menu-button]'),s=q('[data-search]');return (w.right<=m.left)+'|'+(m.right<=s.left)+'|'+(s.right<=innerWidth-16+1)+'|'+(w.left>=15)")"
-check "AC-1 wordmark left, Menu then Search right, inside the 16px gutters" "got $got" eq "$got" "true|true|true|true"
+got="$(ev "const q=(s)=>document.querySelector('[data-top-bar] '+s).getBoundingClientRect();const w=q('[data-wordmark]'),m=q('[data-menu-button]'),s=q('[data-search]');const k=document.querySelector('[data-top-bar] [data-mark]').getBoundingClientRect();return (w.right<=m.left)+'|'+(m.right<=s.left)+'|'+(s.right<=innerWidth-20+1)+'|'+(Math.round(k.left)===20)")"
+check "issue 177 AC-1 mark left on the 20px gutter, Menu then Search right, inside the gutters" "got $got" eq "$got" "true|true|true|true"
 got="$(ev "const t=document.querySelector('[data-top-bar]');const kids=[...t.querySelectorAll(':scope > a, :scope > div:not([data-menu-sheet]) > *')].map((e)=>e.matches('[data-search]')?'search':e.matches('[data-menu-button]')?'menu':e.matches('[data-wordmark]')?'wordmark':'?');return kids.join(',')")"
 check "Serial position: Search is the last control in the bar" "got $got" eq "$got" "wordmark,menu,search"
 got="$(ev "const h=(s)=>document.querySelector('[data-top-bar] '+s).getBoundingClientRect().height;const m=document.querySelector('[data-menu-button]');return (h('[data-wordmark]')>=44)+'|'+(h('[data-menu-button]')>=44)+'|'+(h('[data-search]')>=44)+'|'+m.getAttribute('aria-label')+'|'+m.textContent.trim()+'|'+m.getAttribute('aria-expanded')+'|'+m.getAttribute('aria-controls')")"
 check "Fitts: wordmark, Menu and Search are 44px; Menu is named, collapsed and controls the sheet" "got $got" eq "$got" "true|true|true|Menu|Menu|false|menu-sheet"
 got="$(ev "const k=document.querySelector('[data-top-bar] [data-search] [data-key-hint]');return (k?getComputedStyle(k).display:'none')+'|'+document.querySelector('[data-top-bar] [data-search]').getAttribute('aria-label')")"
-check "#150 the Search button hides its key hint under 1024px and keeps its name" "got $got" eq "$got" "none|Search"
+check "#150 the Search button hides its key hint under 768px and keeps its name" "got $got" eq "$got" "none|Search"
 spacer
 ab scroll down 300 >/dev/null 2>&1
 settle 700
@@ -140,7 +144,12 @@ open_menu
 ab click "[data-top-bar] [data-search]" >/dev/null 2>&1
 settle
 check "AC-5 Search (the palette bus) closes the sheet first" "" eq "$(expanded)" false
-echo "SKIP AC-5 Ctrl K while the sheet is open: the palette is E03; the bus call above is the same path"
+fresh / 375 812
+open_menu
+ab press Control+k >/dev/null 2>&1
+palette_wait true
+got="$(palette_state)"
+check "AC-5 Ctrl K while the sheet is open closes the sheet and opens the palette: one overlay, page locked" "got $got" eq "$got" "false|true|open|hidden|false"
 
 # --- #156: Search is the last control in the sheet ----------------------------------------------------------------------------
 fresh / 375 812
@@ -154,9 +163,13 @@ check "#156 and Tab from it wraps to the wordmark, nothing follows it" "got $(fo
 ab press Shift+Tab >/dev/null 2>&1
 ab screenshot "$SHOTS_DIR/topbar-menu-search-375.png" >/dev/null 2>&1
 ab press Enter >/dev/null 2>&1
-settle
-got="$(ev "return document.querySelector('[data-menu-button]').getAttribute('aria-expanded')+'|'+document.documentElement.style.overflow+'|'+document.querySelector('[data-page]').inert+'|'+getComputedStyle(document.querySelector('[data-menu-sheet]')).visibility")"
-check "#156 Enter on the sheet's Search closes the sheet (the palette bus ran), unlocks scroll, the page is live" "got $got" eq "$got" "false||false|hidden"
+palette_wait true
+got="$(palette_state)"
+check "#156 Enter on the sheet's Search closes the sheet and opens the palette (data-palette=open, page locked)" "got $got" eq "$got" "false|true|open|hidden|false"
+ab press Escape >/dev/null 2>&1
+palette_wait false
+got="$(palette_state)"
+check "#156 Esc closes the palette: scroll unlocked, data-palette gone, the page is live" "got $got" eq "$got" "false|false|none||false"
 fresh / 375 812
 open_menu
 ab click "[data-menu-sheet] [data-search]" >/dev/null 2>&1
@@ -205,8 +218,8 @@ ab mouse down >/dev/null 2>&1; ab mouse up >/dev/null 2>&1
 settle
 check "Tapping the page under the sheet (the scrim) closes it" "" eq "$(expanded)" false
 
-# --- widening past 1024px closes the sheet and returns the rail --------------------------------------------------------------
-fresh / 768 900
+# --- widening past 768px closes the sheet and returns the rail --------------------------------------------------------------
+fresh / 700 900
 open_menu
 ab set viewport 1280 900 >/dev/null 2>&1
 settle 600
@@ -214,10 +227,10 @@ got="$(ev "return document.querySelector('[data-menu-button]').getAttribute('ari
 check "Widening to 1280 closes the sheet, releases the lock; the rail shows and the bar is gone" "got $got" eq "$got" "false||false|flex|none"
 fresh / 1280 900
 got="$(ev "return getComputedStyle(document.querySelector('[data-top-bar]')).display+'|'+(document.querySelector('[data-rail] [data-key-hint]')?getComputedStyle(document.querySelector('[data-rail] [data-key-hint]')).display:'none')")"
-check "#150 the 1280 rail still shows its key hint; no top bar" "got $got" eq "$got" "none|block"
+check "#150 -> issue 177: no top bar at 1280; the rail Search is icon-only (its key hint lives in the tooltip)" "got $got" eq "$got" "none|none"
 
-# --- AC-4: 320 and the tablet width, closed and open ---------------------------------------------------------------------------
-for w in 320 768 1023; do
+# --- AC-4: 320 and the widest bar width, closed and open ---------------------------------------------------------------------------
+for w in 320 700 767; do
   fresh / "$w" 700
   check "AC-4 no horizontal scroll at $w, bar closed" "" eq "$(ev "$SCROLLFIT")" true
   open_menu

@@ -197,7 +197,7 @@ export default function Palette({ open, request, takeOpener, onClose }: PaletteP
               enterKeyHint="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="h-11 min-w-0 flex-1 bg-transparent text-ui text-text placeholder:text-text-secondary focus-visible:outline-none"
+              className="h-11 min-w-0 flex-1 bg-transparent text-field-phone text-text md:text-ui placeholder:text-text-secondary focus-visible:outline-none"
             />
             <button
               type="button"

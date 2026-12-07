@@ -1,4 +1,4 @@
-// The menu sheet under 1024px (E01-REQ-29, E01-REQ-40): the one-line description, the same nav as the rail, the theme
+// The menu sheet under 768px (E01-REQ-29, E01-REQ-40): the one-line description, the same nav as the rail, the theme
 // control and Search last, in a gray-1 panel with a hairline, 44px items. It is mounted once and only changes state: closed it is `inert` and
 // invisible, so no extra node comes and goes (lessons 2026-11-29). Structure after a slide-down mobile menu (21st.dev
 // anelkabag/navbar2, no code taken). The panel is fixed from the bar's bottom edge, so a page scrolled a little still
@@ -38,7 +38,7 @@ export function MenuSheet({ open, top, items, onClose }: Props) {
         data-lenis-prevent
         data-menu-panel
         onClick={onPanelClick}
-        className="-translate-y-2 overflow-y-auto overscroll-contain border-b border-hairline bg-gray-1 px-4 pt-2 pb-4 transition-[translate] duration-(--dur-plate) ease-(--ease) md:px-6 in-data-[open=true]:translate-y-0"
+        className="-translate-y-2 overflow-y-auto overscroll-contain border-b border-hairline bg-gray-1 px-5 pt-2 pb-4 transition-[translate] duration-(--dur-plate) ease-(--ease) in-data-[open=true]:translate-y-0"
       >
         <p data-menu-description className="mt-2 mb-4 text-ui text-text-secondary">
           {DESCRIPTION}

@@ -1,7 +1,9 @@
 // AD-4: the single MDX component map. There is no mdx-components.tsx; compile.ts passes this map to every body.
-// E02 adds CodeMorph and Concept here.
+// E02 adds CodeMorph and Concept here. Inspect lives in article/inspect.tsx (client: Back keeps its open state).
 import Link from 'next/link';
 import type { ComponentPropsWithoutRef, ReactNode } from 'react';
+import { Inspect } from '../article/inspect';
+import { CodeMorph } from '../code-morph/code-morph';
 
 const isExternal = (href: string): boolean => /^(https?:)?\/\//.test(href);
 
@@ -37,9 +39,9 @@ type FigureProps = { caption?: ReactNode; children: ReactNode };
 
 function Figure({ caption, children }: FigureProps) {
   return (
-    <figure className="my-8">
+    <figure className="my-7">
       {children}
-      {caption ? <figcaption className="mt-2">{caption}</figcaption> : null}
+      {caption ? <figcaption className="mt-[10.5px] text-small leading-[16.5px] text-gray-11">{caption}</figcaption> : null}
     </figure>
   );
 }
@@ -49,25 +51,13 @@ type DiagramProps = { label: string; caption?: ReactNode; children: ReactNode };
 /** A drawing that carries meaning: one accessible name for the whole picture, children are decoration for the eye. */
 function Diagram({ label, caption, children }: DiagramProps) {
   return (
-    <figure className="my-8">
+    <figure className="my-7">
       <div role="img" aria-label={label}>
         {children}
       </div>
-      {caption ? <figcaption className="mt-2">{caption}</figcaption> : null}
+      {caption ? <figcaption className="mt-[10.5px] text-small leading-[16.5px] text-gray-11">{caption}</figcaption> : null}
     </figure>
   );
 }
 
-type InspectProps = { title: string; children: ReactNode };
-
-/** Native details/summary (EXPERIENCE a11y rules): keyboard, Back-button state and no-JS all come from the browser. */
-function Inspect({ title, children }: InspectProps) {
-  return (
-    <details className="my-6">
-      <summary className="min-h-11 cursor-pointer">{title}</summary>
-      {children}
-    </details>
-  );
-}
-
-export const mdxComponents = { a: A, img: Img, Figure, Diagram, Inspect };
+export const mdxComponents = { a: A, img: Img, Figure, Diagram, Inspect, CodeMorph };
