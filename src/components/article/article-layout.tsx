@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import type { Article, Series } from '../../content';
 import Cover from '../art/cover';
 import { PROSE } from '../prose';
@@ -25,12 +25,16 @@ export interface ArticleLayoutProps {
 export const ARTICLE_BODY = '[data-article-body]';
 
 
-/** "{Series} · {x} of {n} · {date} · {N} min read"; "x of n" only when the series lists the Article as a member. */
-function metaLine(article: Article, series: Series | undefined): string {
+/** The meta line's tokens: "{Series} · {x} of {n} · {date} · {N} min read". Only the series title may wrap; "x of n" appears only when the series lists the Article as a member. */
+function metaTokens(article: Article, series: Series | undefined): ReactNode[] {
   const index = series?.members.findIndex((m) => 'slug' in m && m.slug === article.slug) ?? -1;
-  return [series?.title ?? article.series, index >= 0 ? `${index + 1} of ${series!.members.length}` : null]
-    .filter(Boolean)
-    .join(' · ');
+  const keep = 'whitespace-nowrap';
+  return [
+    series?.title ?? article.series,
+    ...(index >= 0 ? [<span className={keep}>{`${index + 1} of ${series!.members.length}`}</span>] : []),
+    <time className={keep} dateTime={article.date}>{`${formatDate(article.date)}, ${article.date.slice(0, 4)}`}</time>,
+    <span className={keep}>{`${article.readMinutes} min read`}</span>,
+  ];
 }
 
 /**
@@ -55,7 +59,12 @@ export default function ArticleLayout({ article, articles, series, children }: A
           <div className="min-w-0">
             <Title title={article.title} summary={article.summary} />
             <p className="mt-[7px] text-ui text-gray-11 tabular-nums">
-              {metaLine(article, own)} · <time dateTime={article.date}>{`${formatDate(article.date)}, ${article.date.slice(0, 4)}`}</time> · {article.readMinutes} min read
+              {metaTokens(article, own).map((token, i) => (
+                <Fragment key={i}>
+                  {i > 0 && ' · '}
+                  {token}
+                </Fragment>
+              ))}
             </p>
           </div>
           <Cover slug={article.slug} title={article.title} variant="phone" />

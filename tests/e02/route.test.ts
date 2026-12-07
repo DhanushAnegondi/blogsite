@@ -67,7 +67,7 @@ describe('article route', () => {
     expect(plain(html)).toContain('Live trades into Kafka and Spark on one machine'); // summary
     // Series title, date and read time from the word count (1,100-word fixture: 6 min, AD-5).
     expect(html.replace(/<[^>]+>/g, '')).toContain('Pipelines · Nov 21, 2026 · 6 min read'); // #190 D3: Mon D, YYYY
-    expect(html).toMatch(/<time datetime="2026-11-21">/i);
+    expect(html).toMatch(/<time[^>]*datetime="2026-11-21"/i); // with its nowrap class (#196)
     expect(html).toMatch(/data-article-body/);
     // #190 D3: one 96x120 cover box at every width, sized before the image loads (E02-REQ-18).
     const covers = [...html.matchAll(/aria-label="Cover for Streaming trades through one laptop"[^>]*style="([^"]*)"/g)].map((m) => m[1]);
