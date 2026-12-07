@@ -1,84 +1,64 @@
 // Source: https://raw.githubusercontent.com/Ashutoshx7/VengeanceUI/main/public/r/cursor-card.json | Licence: MIT (Ashutoshx7/VengeanceUI) | Installed: 2026-12-06 | Local change: imports motion/react (pinned motion 14.14.0) instead of framer-motion, and cn from @/lib/cn (the project helper, was @/lib/utils); one eslint-disable comment on the mount effect (react-hooks/set-state-in-effect).
+// Local change: restyled as the concept slip (#57): the card only (the term, its state and its position live in article/concept.tsx), term + summary + source + Read more, site tokens, opacity-only fade on the one EASE, no image, no portal, no spring.
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { createPortal } from "react-dom";
-import { motion, useMotionValue, useSpring, AnimatePresence } from "motion/react";
-import { cn } from "@/lib/cn";
+import type { MouseEvent, Ref } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { DUR, EASE } from "../../../motion/tokens";
 
 export interface CursorCardProps {
-  children: React.ReactNode;
-  image: string;
-  description: string;
-  href?: string;
-  className?: string;
+  id: string;
+  summaryId: string;
+  term: string;
+  summary: string;
+  source: string;
+  /** An article anchor or inspect-block id; pinned cards only show Read more when it is set. */
+  more?: string;
+  open: boolean;
+  pinned: boolean;
+  /** Where the card goes (CSS px from its containing block's origin): set by article/concept.tsx. */
+  x: number;
+  y: number;
+  onReadMore: (e: MouseEvent<HTMLAnchorElement>) => void;
+  ref?: Ref<HTMLSpanElement>;
 }
 
-export function CursorCard({ children, image, description, href = "#", className }: CursorCardProps) {
-  const [isHovered, setIsHovered] = useState(false);
-  const [mounted, setMounted] = useState(false);
-
-  const x = useMotionValue(0);
-  const y = useMotionValue(0);
-
-  const springConfig = { damping: 25, stiffness: 300 };
-  const springX = useSpring(x, springConfig);
-  const springY = useSpring(y, springConfig);
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setMounted(true);
-  }, []);
-
-  const handleMouseMove = (e: React.MouseEvent) => {
-    x.set(e.clientX - 120); // Center horizontally (width 240 / 2)
-    y.set(e.clientY + 20);  // Offset vertically slightly below cursor
-  };
+/** Hover cards are fixed at the pointer and never take it; a pinned card is absolute under the term, so it scrolls with the text. */
+export function CursorCard({ id, summaryId, term, summary, source, more, open, pinned, x, y, onReadMore, ref }: CursorCardProps) {
+  const reduced = useReducedMotion();
+  const transition = { duration: reduced ? 0 : DUR.colour / 1000, ease: EASE };
 
   return (
-    <>
-      <a
-        href={href}
-        className={cn(
-          "relative inline-block font-bold text-neutral-900 dark:text-neutral-100 transition-colors",
-          "hover:bg-orange-100 dark:hover:bg-orange-900/40 rounded px-1 -mx-1",
-          className
-        )}
-        onMouseEnter={() => setIsHovered(true)}
-        onMouseLeave={() => setIsHovered(false)}
-        onMouseMove={handleMouseMove}
-      >
-        {children}
-      </a>
-
-      {mounted && typeof document !== "undefined" && createPortal(
-        <AnimatePresence>
-          {isHovered && (
-            <motion.div
-              initial={{ opacity: 0, scale: 0.8 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.8 }}
-              transition={{ duration: 0.15, ease: "easeOut" }}
-              style={{
-                x: springX,
-                y: springY,
-              }}
-              className={cn(
-                "fixed top-0 left-0 pointer-events-none z-50 w-[240px]",
-                "bg-white dark:bg-neutral-900 p-3 shadow-2xl rounded-xl border border-neutral-200 dark:border-neutral-800"
-              )}
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={image} alt="hover preview" className="w-full h-auto rounded-md mb-3 object-cover" />
-              <p className="text-sm text-neutral-600 dark:text-neutral-400 m-0 leading-relaxed">
-                {description}
-              </p>
-            </motion.div>
-          )}
-        </AnimatePresence>,
-        document.body
+    <AnimatePresence>
+      {open && (
+        <motion.span
+          ref={ref}
+          id={id}
+          data-concept-card=""
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={transition}
+          style={{ position: pinned ? "absolute" : "fixed", top: 0, left: 0, transform: `translate(${x}px, ${y}px)` }}
+          className={`z-50 block w-72 max-w-[calc(100vw-32px)] rounded-[12px] border border-gray-4 bg-gray-1 p-3.5 text-left font-normal${pinned ? "" : " pointer-events-none"}`}
+        >
+          <span data-concept-term="" className="block text-ui font-medium text-gray-12">
+            {term}
+          </span>
+          <span id={summaryId} data-concept-summary="" className="mt-1 line-clamp-3 text-[14px] leading-[22px] tracking-[-0.006em] text-gray-11">
+            {summary}
+          </span>
+          <span data-concept-source="" className="mt-2 block break-words text-small text-gray-10">
+            {source}
+          </span>
+          {pinned && more ? (
+            <a href={`#${more}`} onClick={onReadMore} className="-mb-3.5 mt-1 flex min-h-11 items-center text-ui text-gray-12 underline decoration-gray-8 decoration-[1.5px] underline-offset-[3px] hover:decoration-gray-12">
+              Read more
+            </a>
+          ) : null}
+        </motion.span>
       )}
-    </>
+    </AnimatePresence>
   );
 }
 
