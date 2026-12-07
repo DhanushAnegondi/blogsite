@@ -1,4 +1,4 @@
-import StaggerText from '@/components/vendor/vengenceui/stagger-text';
+import StaggerText from '../vendor/vengenceui/stagger-text';
 
 export interface TitleProps {
   title: string;

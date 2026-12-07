@@ -10,6 +10,7 @@ import { clearContentCache, getArticles, getSeries, type Article } from '../../s
 // E02-REQ-01/02/17/18/19 and AC-1, AC-2, AC-7 of #47. The page module is imported lazily inside each test so a missing
 // file fails its own tests (RED) instead of the whole suite at load.
 const fixtures = path.resolve(__dirname, '../fixtures/content');
+const plain = (html: string) => html.replace(/<style[\s\S]*?<\/style>|<[^>]+>/g, '');
 const loadPage = () => import('../../app/writing/[slug]/page');
 const params = (slug: string) => ({ params: Promise.resolve({ slug }) });
 
@@ -62,8 +63,8 @@ describe('article route', () => {
   it('renders the title, the meta line, the body and a fixed-size cover', async () => {
     const html = await renderPage('uj1-fixture');
     expect(html.match(/<h1[ >]/g)).toHaveLength(1);
-    expect(html).toMatch(/<h1[^>]*>Streaming trades through one laptop<\/h1>/);
-    expect(html).toContain('Live trades into Kafka and Spark on one machine'); // summary
+    expect(plain(html.match(/<h1[^>]*>.*?<\/h1>/)![0])).toBe('Streaming trades through one laptop'); // words are spans (#52)
+    expect(plain(html)).toContain('Live trades into Kafka and Spark on one machine'); // summary
     // Series title, date and read time from the word count (1,100-word fixture: 6 min, AD-5).
     expect(html.replace(/<[^>]+>/g, '')).toContain('Pipelines · 21 Nov 2026 · 6 min read');
     expect(html).toMatch(/<time datetime="2026-11-21">/i);
@@ -115,9 +116,9 @@ describe('article route', () => {
     expect(crumbs).not.toMatch(/<a\b|<button\b/); // plain text until S16 makes them links
 
     const title = renderToStaticMarkup(createElement(Title, { title: article.title, summary: article.summary }));
-    expect(title).toMatch(new RegExp(`<h1[^>]*>${article.title}</h1>`));
-    expect(title).toContain(article.summary);
-    expect(title).not.toMatch(/<a\b|<button\b|<span/); // plain text: S17 adds the per-word stagger
+    expect(plain(title.match(/<h1[^>]*>.*?<\/h1>/)![0])).toBe(article.title);
+    expect(plain(title)).toContain(article.summary);
+    expect(title).not.toMatch(/<a\b|<button\b/); // words are spans (#52), never links or controls
   });
 
   it('the fixture keeps sections of 3-6 paragraphs (Miller)', () => {
