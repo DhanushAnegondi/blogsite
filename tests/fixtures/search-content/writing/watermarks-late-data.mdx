@@ -1,0 +1,75 @@
+---
+title: Watermarks and late data in a streaming job
+date: 2026-11-28
+summary: Summary of watermarks-late-data.
+series: streaming
+sticker: wow
+status: published
+humanized: 2026-11-12
+cover: sticker
+sources:
+  - id: main
+    repo: dhanush/pipeline-patterns
+    visibility: public
+    ref: 0a1b2c3d4e5f60718293a4b5c6d7e8f901234567
+    path: src/main.py
+    url: https://github.com/dhanush/pipeline-patterns/blob/0a1b2c3/src/main.py
+  - id: secret
+    repo: dhanush/private-work
+    visibility: private
+    ref: 89abcdef0123456789abcdef0123456789abcdef
+facts:
+  - id: rows
+    text: 4,200 rows per second
+    quote: "BATCH_SIZE = 4200"
+    source: main
+    path: src/main.py
+    lines: 10-12
+headline_fact:
+  id: rows
+  value: "4,200"
+  unit: rows/s
+---
+
+Streaming jobs close windows on a guess about time. This piece writes that guess down.
+
+## Watermark strategy
+
+Paragraph 1 of the watermark section. The event time of a record and the time it reaches the job are two different clocks, and every choice in this section is about how far apart they may drift before a result is final. A late record either joins its window or is counted in a side table so the totals stay honest, and the trade is latency against completeness.
+
+Paragraph 2 of the watermark section. The event time of a record and the time it reaches the job are two different clocks, and every choice in this section is about how far apart they may drift before a result is final. A late record either joins its window or is counted in a side table so the totals stay honest, and the trade is latency against completeness.
+
+Paragraph 3 of the watermark section. The event time of a record and the time it reaches the job are two different clocks, and every choice in this section is about how far apart they may drift before a result is final. A late record either joins its window or is counted in a side table so the totals stay honest, and the trade is latency against completeness.
+
+Paragraph 4 of the watermark section. The event time of a record and the time it reaches the job are two different clocks, and every choice in this section is about how far apart they may drift before a result is final. A late record either joins its window or is counted in a side table so the totals stay honest, and the trade is latency against completeness.
+
+Paragraph 5 of the watermark section. The event time of a record and the time it reaches the job are two different clocks, and every choice in this section is about how far apart they may drift before a result is final. A late record either joins its window or is counted in a side table so the totals stay honest, and the trade is latency against completeness.
+
+Paragraph 6 of the watermark section. The event time of a record and the time it reaches the job are two different clocks, and every choice in this section is about how far apart they may drift before a result is final. A late record either joins its window or is counted in a side table so the totals stay honest, and the trade is latency against completeness.
+
+Paragraph 7 of the watermark section. The event time of a record and the time it reaches the job are two different clocks, and every choice in this section is about how far apart they may drift before a result is final. A late record either joins its window or is counted in a side table so the totals stay honest, and the trade is latency against completeness.
+
+Paragraph 8 of the watermark section. The event time of a record and the time it reaches the job are two different clocks, and every choice in this section is about how far apart they may drift before a result is final. A late record either joins its window or is counted in a side table so the totals stay honest, and the trade is latency against completeness.
+
+Paragraph 9 of the watermark section. The event time of a record and the time it reaches the job are two different clocks, and every choice in this section is about how far apart they may drift before a result is final. A late record either joins its window or is counted in a side table so the totals stay honest, and the trade is latency against completeness.
+
+Paragraph 10 of the watermark section. The event time of a record and the time it reaches the job are two different clocks, and every choice in this section is about how far apart they may drift before a result is final. A late record either joins its window or is counted in a side table so the totals stay honest, and the trade is latency against completeness.
+
+Paragraph 11 of the watermark section. The event time of a record and the time it reaches the job are two different clocks, and every choice in this section is about how far apart they may drift before a result is final. A late record either joins its window or is counted in a side table so the totals stay honest, and the trade is latency against completeness.
+
+Paragraph 12 of the watermark section. The event time of a record and the time it reaches the job are two different clocks, and every choice in this section is about how far apart they may drift before a result is final. A late record either joins its window or is counted in a side table so the totals stay honest, and the trade is latency against completeness.
+
+## Closing the window
+
+Paragraph 1 of the closing section. The event time of a record and the time it reaches the job are two different clocks, and every choice in this section is about how far apart they may drift before a result is final. A late record either joins its window or is counted in a side table so the totals stay honest, and the trade is latency against completeness.
+
+Paragraph 2 of the closing section. The event time of a record and the time it reaches the job are two different clocks, and every choice in this section is about how far apart they may drift before a result is final. A late record either joins its window or is counted in a side table so the totals stay honest, and the trade is latency against completeness.
+
+Paragraph 3 of the closing section. The event time of a record and the time it reaches the job are two different clocks, and every choice in this section is about how far apart they may drift before a result is final. A late record either joins its window or is counted in a side table so the totals stay honest, and the trade is latency against completeness.
+
+Paragraph 4 of the closing section. The event time of a record and the time it reaches the job are two different clocks, and every choice in this section is about how far apart they may drift before a result is final. A late record either joins its window or is counted in a side table so the totals stay honest, and the trade is latency against completeness.
+
+Paragraph 5 of the closing section. The event time of a record and the time it reaches the job are two different clocks, and every choice in this section is about how far apart they may drift before a result is final. A late record either joins its window or is counted in a side table so the totals stay honest, and the trade is latency against completeness.
+
+Paragraph 6 of the closing section. The event time of a record and the time it reaches the job are two different clocks, and every choice in this section is about how far apart they may drift before a result is final. A late record either joins its window or is counted in a side table so the totals stay honest, and the trade is latency against completeness.
+

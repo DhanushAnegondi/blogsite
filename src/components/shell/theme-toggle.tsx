@@ -19,7 +19,7 @@ const subscribe = (notify: () => void) => {
 const current = () => readTheme(document.documentElement.dataset.theme);
 const onServer = () => null;
 
-function flip(shown: Theme) {
+export function flip(shown: Theme) {
   const root = document.documentElement;
   const next = nextTheme(readTheme(root.dataset.theme) ?? shown);
   root.dataset.theme = next;
