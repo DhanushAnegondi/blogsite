@@ -4,6 +4,9 @@
 # box grows to 6 lines then scrolls; the button is >= 44px, inside the composer, and the only submit (Fitts, Von Restorff);
 # the ink is one 400ms tween with no overshoot and no breathing, press is 0.97 with a one-off gray ring that touch skips,
 # disabled is gray-9, the focus ring is the site ring in both themes. Until #77 a submit is "the input cleared".
+# Part [b]: a pasted and a dropped image land as thumbnails beside the text, an image alone enables the button (AC-2); a
+# 6 MiB image, a wrong type and a fifth image are refused under the input with the text kept (AC-3); attach and remove are
+# >= 44px, Tab order and focus after remove; reduced motion; submit revokes the thumbnail URLs; side-by-side Liquid shots.
 # Needs a dev server with the flag on, on the worktree's own port:
 #   ENABLE_SUGGESTIONS=1 npx next dev -p 3102
 #   BASE_URL=http://localhost:3102 bash tests/e2e/e06-prompt.sh
@@ -54,6 +57,23 @@ type_note() { ab fill "$TA" "$1" >/dev/null 2>&1; ab wait --fn "document.querySe
 
 # A colour token resolved to rgb by a probe element, so the checks never hard-code a hex.
 TOKEN='const tok = (n) => { const p = document.createElement("i"); p.style.color = `var(${n})`; document.body.append(p); const c = getComputedStyle(p).color; p.remove(); return c; };'
+
+# Fixtures are built in the page: a small real PNG drawn on a canvas (so the thumbnail shows), and byte blobs for sizes.
+MK='const mk = (name, color) => new Promise((res) => { const c = document.createElement("canvas"); c.width = 160; c.height = 120; const x = c.getContext("2d"); const g = x.createLinearGradient(0, 0, 160, 120); g.addColorStop(0, color); g.addColorStop(1, "#ffffff"); x.fillStyle = g; x.fillRect(0, 0, 160, 120); c.toBlob((b) => res(new File([b], name, { type: "image/png" })), "image/png"); }); const big = (name, bytes) => { const u = new Uint8Array(bytes); u.set([137, 80, 78, 71, 13, 10, 26, 10]); return new File([u], name, { type: "image/png" }); }; const choose = (files) => { const dt = new DataTransfer(); files.forEach((f) => dt.items.add(f)); const input = document.querySelector("input[type=file]"); input.files = dt.files; input.dispatchEvent(new Event("change", { bubbles: true })); };'
+evm() { { printf '%s\n%s\n' "$MK" "$TOKEN"; cat; } | ev; }
+COMPOSER='document.querySelector("'"$TA"'").closest("[data-prompt-input]")'
+wait_thumbs() { ab wait --fn "$COMPOSER.querySelectorAll('img').length === $1" >/dev/null 2>&1; }
+thumbs() { ev "return $COMPOSER.querySelectorAll('img').length"; }
+status() { ev "const p = $COMPOSER.nextElementSibling; return p && p.getAttribute('role') === 'status' ? p.textContent : 'NO-STATUS'"; }
+wait_status() { ab wait --fn "($COMPOSER.nextElementSibling || {}).textContent === '$1'" >/dev/null 2>&1; }
+active() { ev "const a = document.activeElement; return a.matches('$TA') ? 'textarea' : a.matches('$BTN') ? 'send' : a.matches('button[aria-label^=Remove]') ? 'remove' : a.matches('button[aria-label^=Attach]') ? 'attach' : 'other'"; }
+wait_active() { ab wait --fn "(() => { const a = document.activeElement; return $1; })()" >/dev/null 2>&1; }
+paste_png() { evm <<'JS' >/dev/null
+const dt = new DataTransfer(); dt.items.add(await mk("pasted.png", "#8a8a8a"));
+document.querySelector("main textarea").dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+return "pasted"
+JS
+}
 
 # --- AC-1: empty -> disabled; typing enables; clearing disables again ---------------------------------------------------
 fresh 1440 900
@@ -120,7 +140,7 @@ ab fill "$TA" "$(printf 'l1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\nl9\nl10')" >/dev/null 2
 ab wait --fn "(() => { const s = getComputedStyle(document.querySelector('$TA')); return Math.abs((parseFloat(s.height) - parseFloat(s.paddingTop) - parseFloat(s.paddingBottom)) / parseFloat(s.lineHeight) - 6) < 0.25 && s.overflowY === 'auto'; })()" >/dev/null 2>&1 # the 180ms growth tween has ended
 got="$(ev 'const t = document.querySelector("'"$TA"'"), s = getComputedStyle(t); const pad = parseFloat(s.paddingTop) + parseFloat(s.paddingBottom); return `rows=${((parseFloat(s.height) - pad) / parseFloat(s.lineHeight)).toFixed(2)};overflow=${s.overflowY}`')"
 check "growth: 10 lines show 6 text rows and scroll" "got $got" eq "$(le "$(kv rows)" 6.25 && ge "$(kv rows)" 5.75 && echo ok)|$(kv overflow)" "ok|auto"
-ab screenshot "$SHOTS_DIR/prompt-ours-1440.png" >/dev/null 2>&1
+ab screenshot "$SHOTS_DIR/prompt-growth-1440.png" >/dev/null 2>&1
 
 # --- Liquid: ink is one tween (no overshoot, settled by 450ms, no breathing), press 0.97 + one-off gray ring ---------------
 fresh 1440 900
@@ -154,8 +174,102 @@ for theme in light dark; do
   got="$(printf '%s\nconst b = document.querySelector("%s"); const s = getComputedStyle(b); return `on=${document.activeElement === b};width=${s.outlineWidth};style=${s.outlineStyle};color=${s.outlineColor};ring=${tok("--focus-ring")}`' "$TOKEN" "$BTN" | ev)"
   check "focus $theme: Tab from the textarea lands on the button with the 2px site ring" "got $got" eq "$(kv on)|$(kv width)|$(kv style)|$(kv color)" "true|2px|solid|$(kv ring)"
 done
+
+# --- [b] AC-2: typed text, a pasted image and a dropped image -> text and two thumbnails; an image alone still sends -----------
+fresh 1440 900
+ab fill "$TA" "Note with screenshots" >/dev/null 2>&1
+paste_png
+check "AC-2 paste: one thumbnail" "got $(thumbs)" wait_thumbs 1
+evm <<'JS' >/dev/null
+const dt = new DataTransfer(); dt.items.add(await mk("dropped.png", "#b0b0b0"));
+document.querySelector("[data-prompt-input]").dispatchEvent(new DragEvent("drop", { dataTransfer: dt, bubbles: true, cancelable: true }));
+return "dropped"
+JS
+check "AC-2 drop: two thumbnails and the text is still there" "got $(thumbs)/$(value)" wait_thumbs 2
+check "AC-2 the text stays in the textarea" "got $(value)" eq "$(value)" "Note with screenshots"
+ab screenshot "$SHOTS_DIR/prompt-ours-1440.png" >/dev/null 2>&1
+got="$(ev "const r = [...$COMPOSER.querySelectorAll('img')].map((i) => i.getBoundingClientRect()); return 'n=' + r.length + ';w=' + r.map((x) => x.width).join('/') + ';h=' + r.map((x) => x.height).join('/') + ';gap=' + (r[1].left - r[0].right)")"
+check "AC-2 thumbnails are 56px squares 8px apart" "got $got" eq "$(kv n)|$(kv w)|$(kv h)|$(kv gap)" "2|56/56|56/56|8"
+ab focus "$TA" >/dev/null 2>&1; ab press Control+a >/dev/null 2>&1; ab press Backspace >/dev/null 2>&1
+ab wait --fn "document.querySelector('$TA').value === ''" >/dev/null 2>&1
+check "AC-2 text cleared, two images: the button is still enabled" "got $(disabled)" eq "$(disabled)" false
+got="$(ev "window.__srcs = [...$COMPOSER.querySelectorAll('img')].map((i) => i.src); return 'ok'")"
+ab press Enter >/dev/null 2>&1
+check "AC-2 Enter with only images sends: both thumbnails go" "got $(thumbs)" wait_thumbs 0
+check "AC-2 submit revokes the thumbnail URLs" "got $(ev 'return Promise.all(window.__srcs.map((s) => fetch(s).then(() => "alive", () => "revoked"))).then((r) => r.join("/"))')" eq "$(ev 'return Promise.all(window.__srcs.map((s) => fetch(s).then(() => "alive", () => "revoked"))).then((r) => r.join("/"))')" "revoked/revoked"
+
+# --- [b] AC-3: refusals sit under the input, the text stays ------------------------------------------------------------------
+fresh 1440 900
+ab fill "$TA" "keep me" >/dev/null 2>&1
+evm <<'JS' >/dev/null
+choose([big("six.png", 6 * 1024 * 1024)]); return "chosen"
+JS
+check "AC-3 a 6 MiB image: the status line names the limit" "got $(status)" wait_status "Not saved: the image is over 5 MB."
+check "AC-3 the typed text is kept and no thumbnail was added" "got $(value)/$(thumbs)" eq "$(value)/$(thumbs)" "keep me/0"
+got="$(ev "const p = $COMPOSER.nextElementSibling, c = $COMPOSER.getBoundingClientRect(), r = p.getBoundingClientRect(); return 'below=' + (r.top >= c.bottom) + ';role=' + p.getAttribute('role')")"
+check "AC-3 the line is under the composer and is a status" "got $got" eq "$(kv below)|$(kv role)" "true|status"
+evm <<'JS' >/dev/null
+choose([big("exact.png", 5 * 1024 * 1024)]); return "chosen"
+JS
+check "AC-3 exactly 5 MiB is accepted and clears the line" "got $(thumbs)/$(status)" wait_status ""
+check "AC-3 the 5 MiB image is a thumbnail" "got $(thumbs)" eq "$(thumbs)" 1
+evm <<'JS' >/dev/null
+const f = new File(["plain"], "notes.txt", { type: "text/plain" }); choose([f]); return "chosen"
+JS
+check "AC-3 a text file: the type line" "got $(status)" wait_status "Not saved: the image is not a PNG, JPEG, WebP or GIF."
+evm <<'JS' >/dev/null
+const fs = []; for (let i = 0; i < 4; i++) fs.push(await mk("p" + i + ".png", "#999999")); choose(fs); return "chosen"
+JS
+check "AC-3 a fifth image: the first four stay, the count line shows" "got $(thumbs)/$(status)" wait_status "Not saved: attach at most 4 images."
+check "AC-3 four thumbnails after the refusal" "got $(thumbs)" eq "$(thumbs)" 4
+
+# --- [b] Boxes, Tab order, focus after remove ------------------------------------------------------------------------------
+fresh 1440 900
+paste_png
+wait_thumbs 1
+got="$(ev 'const b = (s) => document.querySelector(s).getBoundingClientRect(); const a = b("button[aria-label^=Attach]"), r = b("button[aria-label^=Remove]"); return `aw=${a.width};ah=${a.height};rw=${r.width};rh=${r.height}`')"
+check "attach and remove are each >= 44 x 44" "got $got" eq "$(ge "$(kv aw)" 44 && ge "$(kv ah)" 44 && ge "$(kv rw)" 44 && ge "$(kv rh)" 44 && echo ok)" ok
+ev 'return document.querySelector("button[aria-label^=Remove]").getAttribute("aria-label")' | grep -q '^Remove pasted.png$' && echo "PASS remove is labelled with the file name" || { echo "FAIL remove label"; failed=1; }
+ab focus "button[aria-label^=Remove]" >/dev/null 2>&1
+ab press Tab >/dev/null 2>&1; wait_active "a.matches('$TA')"
+t1="$(active)"
+ab press Tab >/dev/null 2>&1; wait_active "a.matches('button[aria-label^=Attach]')"
+t2="$(active)"
+ab press Tab >/dev/null 2>&1; wait_active "a.matches('$BTN')"
+t3="$(active)"
+check "Tab from remove: textarea, attach, send" "got $t1,$t2,$t3" eq "$t1,$t2,$t3" "textarea,attach,send"
+ab focus "$TA" >/dev/null 2>&1
+ab press Shift+Tab >/dev/null 2>&1; wait_active "a.matches('button[aria-label^=Remove]')"
+check "Shift+Tab from the textarea returns to remove" "got $(active)" eq "$(active)" remove
+ab click "button[aria-label^=Remove]" >/dev/null 2>&1
+check "remove: the thumbnail goes" "got $(thumbs)" wait_thumbs 0
+wait_active "a.matches('$TA')"
+check "remove: focus moves to the textarea" "got $(active)" eq "$(active)" textarea
+check "remove: the image-only note is disabled again" "got $(disabled)" eq "$(disabled)" true
+
+# --- [b] Reduced motion: no ink animation, no ring, still sends ---------------------------------------------------------------
+fresh 1440 900 reduced
+type_note "a"
+ab hover "$BTN" >/dev/null 2>&1
+ab wait --fn "parseFloat(document.querySelector('$BTN svg > ellipse').getAttribute('rx')) >= 60" >/dev/null 2>&1
+got="$(ev 'const b = document.querySelector("'"$BTN"'"); return `running=${b.getAnimations({ subtree: true }).filter((a) => a.playState === "running").length};ring=${getComputedStyle(b.querySelector("svg > circle")).display}`')"
+check "reduced motion: the ink jumped, nothing is running, no ring" "got $got" eq "$(kv running)|$(kv ring)" "0|none"
+ab click "$BTN" >/dev/null 2>&1
+check "reduced motion: the button still sends" "got $(value)" wait_value ""
+
+# --- Side-by-side shots of our Liquid button (the demo shots are taken from the vendor pages by hand) ----------------------------
+fresh 1440 900
+ab screenshot "$BTN" "$SHOTS_DIR/liquid-ours-disabled.png" >/dev/null 2>&1
+type_note "a"
+ab screenshot "$BTN" "$SHOTS_DIR/liquid-ours-rest.png" >/dev/null 2>&1
+ab hover "$BTN" >/dev/null 2>&1
+ab wait --fn "parseFloat(document.querySelector('$BTN svg > ellipse').getAttribute('rx')) >= 60" >/dev/null 2>&1
+ab screenshot "$BTN" "$SHOTS_DIR/liquid-ours-hover.png" >/dev/null 2>&1
+
 fresh 375 812
 type_note "A note to myself about the contrast of the tags in the article footer."
+paste_png
+wait_thumbs 1
 ab screenshot "$SHOTS_DIR/prompt-ours-375.png" >/dev/null 2>&1
 
 echo "info  shots in $SHOTS_DIR"
