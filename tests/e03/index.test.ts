@@ -115,6 +115,14 @@ describe('search index', () => {
     ]);
   });
 
+  it('files prose under the right heading when a paragraph repeats a later heading (#178)', () => {
+    const root = site([{ slug: 'echo', body: ['## Results', '', 'Setup', '', '## Setup', '', 'real setup text.'].join('\n') }]);
+    expect(of(buildSearchIndex(root).records, 'heading').map((r) => [r.title, r.text])).toEqual([
+      ['Results', 'Setup'],
+      ['Setup', 'real setup text.'],
+    ]);
+  });
+
   it('reads the committed fixture tree', () => {
     const index = buildSearchIndex(fixtures);
     expect(of(index.records, 'article').map((r) => r.slug)).toEqual(['attention-revisited', 'batch-loads', 'idempotent-loads']);

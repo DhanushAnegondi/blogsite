@@ -55,6 +55,7 @@ export function IndexRow({ row }: { row: IndexRowData }) {
       ref={rise}
       href={row.href}
       data-index-row={row.slug}
+      data-route-title={row.title}
       data-press
       className="-mx-[10.5px] grid grid-cols-[64px_14px_minmax(0,1fr)_auto] items-center gap-x-[14px] rounded-row px-[10.5px] py-2 text-ui text-text max-md:min-h-11 max-md:grid-cols-[14px_minmax(0,1fr)_auto] max-md:items-start max-md:gap-x-3 max-md:py-[10.5px]"
     >

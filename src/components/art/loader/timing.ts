@@ -103,11 +103,12 @@ export function navTarget(c: NavClick): string | null {
 }
 
 /**
- * "Loading {route title}": "/" is always Writing (the wordmark links there too), else the link's one-line label when it
- * has one, else the last path segment.
+ * "Loading {route title}": "/" is always Writing (the wordmark links there too), else the exact title when the link
+ * carries one (any length, like an article title), else its one-line label when it has one, else the last path segment.
  */
-export function routeTitle(pathname: string, label?: string | null): string {
+export function routeTitle(pathname: string, label?: string | null, exact?: string | null): string {
   if (pathname === '/') return 'Writing';
+  if (exact?.trim()) return exact.trim();
   const text = label?.trim() ?? '';
   if (text && !text.includes('\n') && text.length <= 60) return text;
   const last = pathname.split('/').filter(Boolean).at(-1) ?? '';
@@ -119,6 +120,12 @@ export function routeTitle(pathname: string, label?: string | null): string {
   }
   words = words.replace(/[-_]+/g, ' ').trim();
   return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** The title for a clicked link: its `data-route-title` (index rows carry the article title, their visible text is
+ *  year, title and date), else its aria-label, else its visible text. */
+export function linkTitle(pathname: string, link: Pick<HTMLElement, 'getAttribute' | 'innerText'>): string {
+  return routeTitle(pathname, link.getAttribute('aria-label') || link.innerText, link.getAttribute('data-route-title'));
 }
 
 /** The fixed deal order (EXPERIENCE.md#stickers: "3 from a fixed order"); each showing moves on by 3. */

@@ -19,8 +19,8 @@ describe('derived', () => {
   it('headings and prose text', () => {
     const d = deriveFromBody(mdx('derived-sample.mdx'));
     expect(d.headings).toEqual([
-      { depth: 2, id: 'first-section', text: 'First section' },
-      { depth: 3, id: 'sub-section', text: 'Sub section' },
+      { depth: 2, id: 'first-section', text: 'First section', line: 1 }, // after the lead paragraph
+      { depth: 3, id: 'sub-section', text: 'Sub section', line: 3 }, // the fenced code between has no prose line
     ]);
     // Prose: lead paragraph (inline code kept, it is read in the sentence), both headings, both paragraphs, 4 table cells.
     expect(d.proseText).toContain('Lead paragraph with inlineCall() kept in the prose.');
@@ -96,8 +96,8 @@ describe('derived', () => {
     writeFileSync(file, text);
     const first = getArticles(root).find((a) => a.slug === 'first-post')!;
     expect(first.headings).toEqual([
-      { depth: 2, id: 'one', text: 'One' },
-      { depth: 3, id: 'two', text: 'Two' },
+      { depth: 2, id: 'one', text: 'One', line: 0 },
+      { depth: 3, id: 'two', text: 'Two', line: 2 },
     ]);
     expect(first.wordCount).toBe(1 + 250 + 1 + 1); // "One", 250 words, "Two", "End."
     expect(first.readMinutes).toBe(2);

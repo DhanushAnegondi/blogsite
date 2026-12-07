@@ -67,6 +67,13 @@ describe('IndexList markup (E01-REQ-28, #177)', () => {
     expect(html).toContain('>Nov 10</time>');
   });
 
+  it('carries each article title as data-route-title, for the route loader line (#174)', () => {
+    const all = rows();
+    expect(all.length).toBeGreaterThanOrEqual(3);
+    for (const r of all) expect(html, r.slug).toContain(`data-index-row="${r.slug}" data-route-title="${r.title}"`);
+    expect(html.match(/data-route-title=/g)).toHaveLength(all.length);
+  });
+
   it('is a 64px year column with 37px rows from 768, 44px rows under it, and the 16px phone title under 768px', () => {
     expect(html).toContain('grid-cols-[64px_14px_minmax(0,1fr)_auto]');
     expect(html).toContain('max-md:min-h-11');

@@ -12,19 +12,13 @@ export const indexBytes = (json: string): number => Buffer.byteLength(json, 'utf
 
 export const serializeIndex = (index: SearchIndex): string => JSON.stringify(index);
 
-/** The prose under each h2/h3 heading, up to the next one. `proseText` holds one line per block, headings included, so
- *  each heading is found as the next line equal to its text. A heading with no text has no line to find and no record. */
+/** The prose under each h2/h3 heading, up to the next one. `proseText` holds one line per block, headings included, and
+ *  each heading knows its own line, so a paragraph that repeats a heading's text is not taken for it. A heading with no
+ *  text has no line and no record. */
 function sections(article: Article): { id: string; title: string; text: string }[] {
   const lines = article.proseText.split('\n');
-  const found: { id: string; title: string; line: number }[] = [];
-  let cursor = 0;
-  for (const h of article.headings) {
-    const line = h.text ? lines.indexOf(h.text, cursor) : -1;
-    if (line < 0) continue;
-    cursor = line + 1;
-    found.push({ id: h.id, title: h.text, line });
-  }
-  return found.map((h, i) => ({ id: h.id, title: h.title, text: lines.slice(h.line + 1, found[i + 1]?.line ?? lines.length).join('\n') }));
+  const found = article.headings.filter((h) => h.line >= 0);
+  return found.map((h, i) => ({ id: h.id, title: h.text, text: lines.slice(h.line + 1, found[i + 1]?.line ?? lines.length).join('\n') }));
 }
 
 export function buildSearchIndex(root?: string): SearchIndex {

@@ -6,6 +6,7 @@ import {
   GATE_MS,
   HOLD_MS,
   IDLE,
+  linkTitle,
   type LoaderState,
   navTarget,
   type NavClick,
@@ -176,6 +177,29 @@ describe('route title', () => {
     expect(routeTitle('/writing/idempotent-loads', 'Data Eng\nIdempotent loads\n12 runs')).toBe('Idempotent loads');
     expect(routeTitle('/writing/x_y', 'a'.repeat(61))).toBe('X y');
     expect(routeTitle('/series/caf%C3%A9-notes', null)).toBe('Café notes');
+  });
+});
+
+describe('link title (#174)', () => {
+  const link = (attrs: Record<string, string>, innerText = '') => ({ getAttribute: (name: string) => attrs[name] ?? null, innerText });
+  const ROW_TEXT = '2026\nIdempotent loads\nNov 1'; // an index row's visible text: year, title, date on three lines
+
+  it('takes data-route-title as the exact title, punctuation and length kept', () => {
+    const title = "Idempotent loads: why a retry (and a re-run) shouldn't double-count?"; // 68 characters, over the 60-character label cap
+    expect(title.length).toBeGreaterThan(60);
+    expect(linkTitle('/writing/idempotent-loads', link({ 'data-route-title': title }, ROW_TEXT))).toBe(title);
+    expect(linkTitle('/writing/idempotent-loads', link({ 'data-route-title': '  Idempotent loads  ' }, ROW_TEXT))).toBe('Idempotent loads');
+  });
+
+  it('without it, uses the aria-label, then the visible text, then the path', () => {
+    expect(linkTitle('/about', link({ 'aria-label': 'About me' }, 'About'))).toBe('About me');
+    expect(linkTitle('/about', link({}, 'About'))).toBe('About');
+    expect(linkTitle('/writing/idempotent-loads', link({}, ROW_TEXT))).toBe('Idempotent loads'); // three lines: the slug
+    expect(linkTitle('/writing/idempotent-loads', link({ 'data-route-title': '  ' }, ROW_TEXT))).toBe('Idempotent loads'); // blank
+  });
+
+  it('keeps "/" as Writing, whatever the link carries', () => {
+    expect(linkTitle('/', link({ 'data-route-title': 'Anything' }, 'dhanush'))).toBe('Writing');
   });
 });
 

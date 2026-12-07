@@ -23,6 +23,7 @@ function problemsOf(issue: z.core.$ZodIssue, data: unknown): FieldProblem[] {
   if (value === null || (typeof value === 'string' && value.trim() === '')) {
     return [{ field, detail: `is blank: give it a value${field === 'more' ? ' or remove the key' : ''}` }];
   }
+  if (issue.code === 'invalid_type') return [{ field, detail: 'must be text: write plain words, in quotes if it looks like a number or a date' }];
   return [{ field, detail: issue.message }];
 }
 
