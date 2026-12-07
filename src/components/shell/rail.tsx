@@ -1,4 +1,4 @@
-// The left rail at 1024px and up (E01-REQ-06, E01-REQ-08, E01-REQ-40; restyled by issue 177 to sourcetms.md 5). DOM order is
+// The left rail at 768px and up (E01-REQ-06, E01-REQ-08, E01-REQ-40; restyled by issue 177 to sourcetms.md 5). DOM order is
 // the reading order and the Tab order: identity, nav, then Theme and Search, so Search is the last control (serial
 // position). Sticky at the full viewport height so the controls stay at the bottom while the content scrolls.
 import Link from 'next/link';
@@ -12,7 +12,7 @@ export default function Rail({ items }: { items: NavItem[] }) {
   return (
     <header
       data-rail
-      className="max-lg:hidden lg:sticky lg:top-0 lg:flex lg:h-dvh lg:min-w-0 lg:flex-col lg:self-start lg:pt-[104px] lg:pr-8 lg:pb-6 lg:pl-(--rail-pad)"
+      className="max-md:hidden md:sticky md:top-0 md:flex md:h-dvh md:min-w-0 md:flex-col md:self-start md:pt-[104px] md:pr-8 md:pb-6 md:pl-(--rail-pad)"
     >
       <Link href="/" data-wordmark className="-m-1 flex min-w-0 flex-col items-start self-start rounded-sm p-1">
         <Mark />
