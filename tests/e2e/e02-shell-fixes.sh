@@ -82,5 +82,23 @@ fresh / 900 900 "[data-index-row]"
 got="$(ev "return Math.round(document.querySelector('[data-rail]').getBoundingClientRect().width)")"
 check "#187 the sidebar is 222px at 900 (the reference's width)" "got $got" eq "$got" 222
 
+# --- #202 the rail link (and so the hover plate) is as wide as the reference's: 182 / 188 / 214px at 768 / 900 / 1280 (measured live) ---
+for pair in 768:182 900:188 1280:214; do
+  w="${pair%%:*}"; want="${pair##*:}"
+  fresh / "$w" 800 "[data-rail] [data-nav-link]"
+  got="$(ev "const a=[...document.querySelectorAll('[data-rail] [data-nav-link]')];return a.length>1?a.map((e)=>Math.round(e.getBoundingClientRect().width)).join(','):'none'")"
+  check "#202 at $w every rail link is $want px wide (+-2px)" "got $got" awk -v g="$got" -v w="$want" 'BEGIN{n=split(g,a,",");ok=n>1;for(i=1;i<=n;i++){d=a[i]-w;if(d<0)d=-d;if(d>2)ok=0};exit !ok}'
+done
+fresh / 375 812 "[data-menu-button]"
+ab click "[data-menu-button]" >/dev/null 2>&1
+settle
+got="$(ev "const a=[...document.querySelectorAll('[data-menu-sheet] [data-nav-link]')];const s=document.querySelector('[data-menu-sheet]').getBoundingClientRect();return a.length>1&&a.every((e)=>e.getBoundingClientRect().right<=s.right+1)?'inside':'out'")"
+check "#202 the phone sheet links stay inside the sheet" "got $got" eq "$got" inside
+
+# --- #201 the /design headline names only sizes that hold: every body and heading size is 14 to 18px, the caption is the 12px figcaption ---
+fresh /design 1280 800 "main h1"
+got="$(ev "const t=document.querySelector('main h1').textContent;const px=(e)=>parseFloat(getComputedStyle(e).fontSize);const els=[...document.querySelectorAll('main h1, main h2, main p:not([data-trail-caption])')];const bad=els.filter((e)=>px(e)<14||px(e)>18).length;const cap=px(document.querySelector('[data-trail-caption]'));return [t.includes('Body and heading sizes here sit between 14 and 18px'),!/every size/.test(t),els.length>=5,bad,cap].join('|')")"
+check "#201 headline says body and heading sizes (not every size), they all are 14-18px, the caption stays 12px" "got $got" eq "$got" "true|true|true|0|12"
+
 [ "$failed" -eq 0 ] && echo "ALL PASS" || echo "SOME FAILED"
 exit "$failed"
