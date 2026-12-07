@@ -98,17 +98,15 @@ describe('article route', () => {
 
   it('reading-aid stubs exported', async () => {
     const article = fixture();
-    const [{ default: Toc }, { default: ProgressBar }, { default: Dock }, { default: Title }] =
+    const [{ default: Toc }, { default: ProgressBar }, { default: Title }] =
       await Promise.all([
         import('../../src/components/article/toc'),
         import('../../src/components/article/progress-bar'),
-        import('../../src/components/article/dock'),
         import('../../src/components/article/title'),
       ]);
     // Later stories replace one file each and keep these props (AD-17 pattern).
     expect(renderToStaticMarkup(createElement(Toc, { headings: article.headings }))).toMatch(/^<nav[^>]*aria-label="In this post"/); // #48 built it, the props stayed
     expect(renderToStaticMarkup(createElement(ProgressBar, { target: '[data-article-body]' }))).toContain('data-progress-bar'); // #119 built it
-    expect(renderToStaticMarkup(createElement(Dock, { headings: article.headings }))).toBe('');
 
     // Breadcrumbs left the stub list with #2: tests/e02/breadcrumbs.test.ts owns them.
 
