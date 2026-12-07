@@ -1,0 +1,176 @@
+---
+title: Streaming trades through one laptop
+date: 2026-11-21
+summary: Live trades into Kafka and Spark on one machine, with quality gates and a person who signs off on every fix.
+series: pipelines
+status: published
+humanized: 2026-11-22
+sticker: move-it
+cover: sticker
+sources:
+  - id: platform
+    repo: dhanush/streaming-platform
+    visibility: private
+    ref: 5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f
+    path: README.md
+  - id: patterns
+    repo: dhanush/pipeline-patterns
+    visibility: public
+    ref: 0a1b2c3d4e5f60718293a4b5c6d7e8f901234567
+    path: streaming/bars.py
+    url: https://github.com/dhanush/pipeline-patterns/blob/0a1b2c3/streaming/bars.py
+facts:
+  - id: bars-lines
+    text: The bars query takes 9 lines.
+    quote: .agg(first("t.price").alias("open"), max("t.price").alias("high"))
+    source: patterns
+    path: streaming/bars.py
+    lines: "1-9"
+headline_fact:
+  id: bars-lines
+  value: "9"
+  unit: lines
+---
+
+Live trades go into Kafka, and Spark Structured Streaming writes them through bronze, silver and gold tables into
+one-minute bars. Everything runs on one laptop inside Docker, so the whole platform starts with one command and stops
+with another. Nothing in it needs a cloud account, which is the point: anyone can read the code and run it.
+
+I built it to learn where streaming systems actually break. Books describe the happy path well enough. What they leave
+out is the morning after, when a late message lands in a window that already closed and a dashboard quietly shows the
+wrong number.
+
+This write-up walks through the pipeline in the order the data moves. Each part says what I tried first, what went
+wrong, and what the code does now. The fixes are small, and most of them are about being honest with time.
+
+## Getting trades in
+
+The feed sends every trade as a small JSON message over a websocket. A producer reads the socket and writes each
+message to a Kafka topic without touching it. Keeping the raw message as it arrived means every later step can be
+replayed from the start when I change my mind about parsing.
+
+My first producer parsed the JSON before writing it. That felt tidy until the feed added a field and the parser threw
+away every message for an hour. Now the producer only checks that the bytes are valid JSON and leaves the shape to the
+next layer, which can fail loudly without losing anything.
+
+Kafka keeps the messages for a few days, long enough to rebuild any table from scratch. That retention is what makes
+the rest of the design calm. A bug in a later layer costs a replay, never a gap in the history.
+
+The producer also writes a heartbeat message when the socket goes quiet. Without it, a silent feed and a dead producer
+look the same from downstream, and I spent one evening debugging a market that was simply closed.
+
+### Reading the topic
+
+Spark reads the topic as a stream and lands every message in the bronze table exactly as it came. Bronze is a log, not
+a model. It holds the message, the time Kafka received it and the partition it came from, and nothing is ever updated
+in place.
+
+The silver layer parses the JSON into typed columns and drops exact duplicates. Duplicates happen more than I expected:
+the feed resends a trade after a reconnect, and the producer has no way to know the first copy arrived.
+
+Gold turns silver into one-minute bars with an open, a high, a low, a close and a volume. This is the only layer a
+person looks at, so it is the only layer where a wrong number does real harm.
+
+```python step title="Read the topic" source="patterns:streaming/bars.py#L1-L5"
+bars = (
+    spark.readStream.format("kafka")
+    .option("subscribe", "trades")
+    .load()
+)
+```
+
+```python step title="Parse and window" source="patterns:streaming/bars.py#L1-L7"
+bars = (
+    spark.readStream.format("kafka")
+    .option("subscribe", "trades")
+    .load()
+    .select(from_json(col("value").cast("string"), schema).alias("t"))
+    .groupBy(window("t.ts", "1 minute"))
+)
+```
+
+```python step title="Hold late trades" source="patterns:streaming/bars.py#L1-L9"
+bars = (
+    spark.readStream.format("kafka")
+    .option("subscribe", "trades")
+    .load()
+    .select(from_json(col("value").cast("string"), schema).alias("t"))
+    .withWatermark("t.ts", "2 minutes")
+    .groupBy(window("t.ts", "1 minute"))
+    .agg(first("t.price").alias("open"), max("t.price").alias("high"))
+)
+```
+
+<Figure source="patterns:streaming/bars.py" caption="Bronze, silver and gold, in the order the data moves.">
+  <svg viewBox="0 0 300 40" width="100%" aria-hidden="true"><rect x="0" y="5" width="90" height="30" rx="4" fill="currentColor" opacity=".2" /><rect x="105" y="5" width="90" height="30" rx="4" fill="currentColor" opacity=".35" /><rect x="210" y="5" width="90" height="30" rx="4" fill="currentColor" opacity=".5" /></svg>
+</Figure>
+
+## Quality gates
+
+Between silver and gold sits a set of checks that Airflow runs after each batch. A check reads the batch, compares it
+with what the data should look like, and either passes it on or stops the line.
+
+Stopping the line is the important part. A failed check holds the batch in silver, and gold keeps serving the last
+good bars instead of quietly mixing in bad ones. A stale chart is a smaller problem than a wrong one.
+
+When a check fails, an analyst step reads the failure, the batch and the recent history, and writes a short note on the
+likely cause. The note proposes a fix but never applies it. A person reads it and decides.
+
+That last rule came from a bad week. Early on, the fix ran by itself, and twice it fixed the symptom while hiding the
+cause. Now nothing changes a table until someone has read why.
+
+<Inspect title="What the gate checks">
+
+Each check is a plain function over the batch: prices above zero, volumes that are whole numbers, timestamps inside the
+window, and no trade that appears twice with different prices. A check returns its verdict and the rows that broke it.
+
+</Inspect>
+
+### What a gate checks
+
+The checks are deliberately boring. Each one tests one property of the batch and says which rows broke it. A boring
+check is easy to trust, and trust is the whole job of a gate.
+
+- Prices stay above zero.
+- Volumes are whole numbers.
+- No trade id repeats.
+
+The hardest check was time. A trade can arrive after its minute has closed, and the bar it belongs to has already been
+written. The gate now holds each minute open for a short grace period before gold reads it.
+
+<p id="late-data">Late trades that miss even the grace period go to a side table with a note. They are rare, and a person decides whether to rebuild the bar. Most days the side table stays empty.</p>
+
+## What broke
+
+The first real failure was memory. Spark kept state for every minute it had ever seen because I never told it when a
+minute could be forgotten. A <Concept id="watermark">watermark</Concept> fixed that, and it also made the late data rule explicit in the code, so a slow reader no longer builds <Concept id="backpressure">backpressure</Concept> on the feed.
+
+```python source="patterns:streaming/bars.py#L20-L21"
+late = trades.where(col("ts") < current_watermark()).withColumn("note", lit("missed the grace period"))
+late.writeStream.format("delta").option("checkpointLocation", "/chk/late").toTable("late_trades")
+```
+
+The second was the clock in Docker. One container drifted away from the others, and its timestamps made trades look
+late when they were not. The containers now share the host clock, and the gate checks for drift before it checks
+anything else.
+
+The third was me. I changed the bar logic without replaying the history, so old bars and new bars followed different
+rules. Replays are now part of every change to gold, and the change is not done until the replay matches.
+
+The fourth was quieter. A reconnect after a long pause replayed trades the silver layer had already dropped as
+duplicates, and the duplicate rule compared the wrong columns. Two trades with the same price and size in the same
+second looked identical to it. The rule now keys on the `trade_id` the feed sends, and the gate counts how many rows
+each run dropped, so a sudden jump in that count is visible before anyone reads a chart.
+
+## What I would change
+
+I would write the gates before the gold layer, not after. Every bug I found late would have been caught by a check I
+wrote later anyway, and writing them first would have shaped the tables around what can be verified.
+
+> A check I can read in one breath is a check I will keep.
+
+I would also keep the analyst step even smaller. Its best notes were two sentences long and named one row. Its worst
+were long and confident, and confidence was never the thing I needed from it.
+
+Last, I would draw the pipeline before building it. Half of my mistakes were about which layer owned a rule, and a
+drawing makes ownership obvious in a way that code does not.
