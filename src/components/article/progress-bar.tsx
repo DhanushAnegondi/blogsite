@@ -46,7 +46,7 @@ export default function ProgressBar({ target }: ProgressBarProps) {
   const fill = useRef<HTMLSpanElement>(null);
   useEffect(() => whenScrollMotion((runtime) => followScroll(runtime, fill.current, document.querySelector(target))), [target]);
   return (
-    <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 top-0 z-30 h-[3.5px] bg-hairline/30">
+    <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 top-0 z-30 h-[3.5px] bg-hairline/30 print:hidden">
       <span ref={fill} data-progress-bar className="block h-full w-full origin-left bg-text/70" style={{ transform: 'scaleX(0)' }} />
     </div>
   );
