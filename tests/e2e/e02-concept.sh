@@ -42,12 +42,12 @@ ge() { awk -v a="$1" -v b="$2" 'BEGIN{exit !(a>=b)}'; }
 le() { awk -v a="$1" -v b="$2" 'BEGIN{exit !(a<=b)}'; }
 trap 'ab close >/dev/null 2>&1 || true' EXIT
 
-fresh() { # fresh <width> <height> [media...] [-- touch]: a new page load, waiting until the term has hydrated
+fresh() { # fresh <width> <height> [touch] [media...]: a new page load, waiting until the term has hydrated
   local w="$1" h="$2"
   shift 2
   ab open about:blank >/dev/null 2>&1
-  if [ "${1:-}" = touch ]; then ab set device "iPhone 14" >/dev/null 2>&1; shift; fi
-  ab set viewport "$w" "$h" >/dev/null 2>&1
+  # touch: the CLI's narrowest device is the iPhone 14 (390 wide, hover:none); `set viewport` after it drops the touch emulation.
+  if [ "${1:-}" = touch ]; then ab set device "iPhone 14" >/dev/null 2>&1; shift; else ab set viewport "$w" "$h" >/dev/null 2>&1; fi
   ab set media "${@:-light}" >/dev/null 2>&1
   ab console --clear >/dev/null 2>&1
   ab errors --clear >/dev/null 2>&1
@@ -131,8 +131,9 @@ check "AC-1 Shift+Tab back onto the term pins it again" "" eq "$(has_card)" true
 ab press Tab >/dev/null 2>&1
 check "AC-2 Tab from the term reaches Read more inside the open card" "got $(ev "return document.activeElement.textContent+'|'+!!C()")" eq "$(ev "return document.activeElement.textContent+'|'+!!C()")" "Read more|true"
 ab press Tab >/dev/null 2>&1
-card_gone
-check "AC-3 Tab past Read more (focus leaves card and term) closes the card" "" eq "$(has_card)" false
+# the next Tab stop is the second term (same paragraph), which pins its own card: the first term's card must be the one that goes
+timeout 8 agent-browser --session "$SESSION" wait --fn "document.querySelector('$TERM').getAttribute('aria-expanded')==='false'" >/dev/null 2>&1
+check "AC-3 Tab past Read more (focus leaves card and term) closes that card" "got $(expanded "$TERM")" eq "$(expanded "$TERM")" false
 
 # --- AC-2: Read more jumps to the anchor ------------------------------------------------------------------------------------
 fresh 1280 800 light
@@ -168,8 +169,8 @@ ab click "$TERM2" >/dev/null 2>&1
 ab wait --fn "document.querySelectorAll('$CARD').length===1&&document.querySelector('$TERM2').getAttribute('aria-expanded')==='true'" >/dev/null 2>&1
 check "AC-3 opening the second term closes the first (one card)" "cards=$(ev "return document.querySelectorAll('$CARD').length") first=$(expanded "$TERM")" eq "$(ev "return document.querySelectorAll('$CARD').length+'|'+T('$TERM').getAttribute('aria-expanded')+'|'+T('$TERM2').getAttribute('aria-expanded')")" "1|false|true"
 
-# --- AC-1 by touch at 375 (hover:none): one tap opens and stays; the second tap closes; a tap outside closes ----------------
-fresh 375 812 light touch
+# --- AC-1 by touch on an iPhone 14 (390 wide, hover:none): one tap opens and stays; the second tap closes; a tap outside closes ----------------
+fresh 390 844 touch light
 check "AC-1 the phone emulation has no hover (hover:none)" "" eq "$(ev "return matchMedia('(hover: none)').matches")" true
 place "$TERM" 400
 ab tap "$TERM" >/dev/null 2>&1
@@ -187,9 +188,9 @@ ab tap "main p:first-of-type, article p:first-of-type" >/dev/null 2>&1
 card_gone
 check "AC-3 a tap on body text closes the card" "" eq "$(has_card)" false
 
-# --- AC-4: placement at the edges (touch pin at 375 and 320; mouse hover at 1280, 375, 320) ------------------------------------
+# --- AC-4: placement at the edges (tap-pin at 375 and 320 wide; mouse hover at 1280, 375, 320) ------------------------------------
 for w in 375 320; do
-  fresh "$w" 812 light touch
+  fresh "$w" 812 light
   for sel in "$TERM" "$TERM2"; do
     for y in 400 700; do
       place "$sel" "$y"

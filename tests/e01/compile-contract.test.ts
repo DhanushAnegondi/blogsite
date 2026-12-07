@@ -2,7 +2,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { deriveFromBody } from '../../src/content/headings';
 import { getArticles } from '../../src/content/index';
 import { compileMdx } from '../../src/content/mdx/compile';
@@ -23,6 +23,14 @@ const mdxFixtures = readdirSync(path.join(fixtures, 'mdx')).map((name) => ({ nam
 const articleFixtures = getArticles(path.join(fixtures, 'content')).map((a) => ({ name: `article ${a.slug}`, body: a.body, headings: a.headings }));
 
 describe('compile', () => {
+  // The uj1 fixture wraps concept terms (#57); the concept check reads CONTENT_DIR, so point it at the fixtures.
+  beforeAll(() => {
+    vi.stubEnv('CONTENT_DIR', path.join(fixtures, 'content'));
+  });
+  afterAll(() => {
+    vi.unstubAllEnvs();
+  });
+
   it.each([...mdxFixtures.map((f) => ({ ...f, headings: deriveFromBody(f.body).headings })), ...articleFixtures])(
     'heading ids match loader: $name',
     async ({ body, headings }) => {
