@@ -27,14 +27,23 @@ export default function Thread({ entries, onRetry }: { entries: Entry[]; onRetry
         pinKey={entries.length}
       >
         {/* One stable child, so the conversation's resize observer keeps watching it as entries arrive. */}
-        <div className="flex flex-col gap-4">
+        {/* pb-6 holds the 24px rise inside the list, so a short thread never flashes a scrollbar. */}
+        <div className="flex flex-col gap-4 pb-6">
           {entries.length === 0 ? (
             <EmptyState kind="thread" />
           ) : (
             entries.map((entry) => (
-              <div data-entry data-status={entry.status} key={entry.id}>
-                <AIMessage from="user">
+              // tabIndex -1: "Jump to latest" moves focus here once the pill it was on unmounts.
+              <div data-entry data-status={entry.status} key={entry.id} tabIndex={-1}>
+                <AIMessage at={entry.at} copyText={entry.text || undefined} from="user">
                   {entry.text && <p className="whitespace-pre-wrap break-words">{entry.text}</p>}
+                  {entry.thumbs.length > 0 && (
+                    <div className="flex flex-wrap gap-2">
+                      {entry.thumbs.map((src, i) => (
+                        <img alt={`Attached image ${i + 1}`} className="size-[56px] rounded-row object-cover" key={src} src={src} />
+                      ))}
+                    </div>
+                  )}
                 </AIMessage>
                 <Response entry={entry} onRetry={() => onRetry(entry.id)} />
               </div>

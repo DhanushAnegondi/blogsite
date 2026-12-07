@@ -59,7 +59,7 @@ const watchPill = () => { window.__pill = false; new MutationObserver(() => { if
 const send = async (text, withPng) => {
   const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set;
   set.call(ta(), text); ta().dispatchEvent(new Event("input", { bubbles: true }));
-  if (withPng) { const dt = new DataTransfer(); dt.items.add(await png()); ta().dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true })); }
+  if (withPng) { const dt = new DataTransfer(); dt.items.add(await png()); ta().dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true })); for (let i = 0; i < 30 && !document.querySelector("[data-prompt-input] img"); i++) await frame(); }
   for (let i = 0; i < 30 && document.querySelector("[data-liquid-button]").disabled; i++) await frame();
   const before = entries().length;
   const seen = new Promise((res) => ta().addEventListener("keydown", () => requestAnimationFrame(() => { const all = entries(), last = all[all.length - 1]; const anims = last ? last.getAnimations({ subtree: true }).filter((a) => a.playState === "running") : [];
@@ -167,8 +167,9 @@ s.scrollTop = 0; s.dispatchEvent(new Event("scroll"));
 for (let i = 0; i < 60 && !document.querySelector("button[aria-label=\"Jump to latest\"]"); i++) await frame();
 const p = document.querySelector("button[aria-label=\"Jump to latest\"]");
 if (!p) return "pill=false";
+for (let i = 0; i < 60 && p.getBoundingClientRect().height < 44; i++) await frame(); // its enter scales from 0.96
 const tone = (v) => { const d = document.createElement("div"); d.style.color = `var(${v})`; document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return c; };
-const r = p.getBoundingClientRect(), cs = getComputedStyle(p);
+const r = p.getBoundingClientRect(), cs = getComputedStyle(p.querySelector("span") || p); // the 28px pill inside the 44px hit area
 return `pill=true;w=${Math.round(r.width)};h=${Math.round(r.height)};bg=${cs.backgroundColor === tone("--g2")};fg=${cs.color === tone("--g12")};shadow=${cs.boxShadow}`
 JS
 )"
@@ -226,10 +227,9 @@ JS
 check "[b] reduced motion: no new message has a running transform animation" "got $got" eq "$(kv reduced)|$(kv rise)" "true|0"
 check "[b] reduced motion: Jump to latest is at the bottom one frame after the click" "got $got" eq "$(kv pill)|$(kv instant)" "true|true"
 
-# --- [b] touch at 375: Copy is visible without hover ----------------------------------------------------------------------
+# --- [b] touch (phone, 393 wide: agent-browser has no 375 touch device and `set viewport` drops touch): Copy shows ----------------------------------------------------------------------
 ab open about:blank >/dev/null 2>&1
-ab set device "iPhone 12" >/dev/null 2>&1
-ab set viewport 375 812 >/dev/null 2>&1
+ab set device "iPhone 15" >/dev/null 2>&1
 ab set media light >/dev/null 2>&1
 ab open "$BASE_URL/suggestions" >/dev/null 2>&1
 ab wait --fn "!!document.querySelector('$TA') && !!document.querySelector('$BTN')" >/dev/null 2>&1
@@ -241,7 +241,8 @@ while (performance.now() - t0 < 1000 && c && getComputedStyle(c).opacity !== "1"
 return `touch=${matchMedia("(hover: none)").matches};op=${c ? getComputedStyle(c).opacity : ""};w=${innerWidth}`
 JS
 )"
-check "[b] touch at 375: Copy is visible without hover" "got $got" eq "$(kv touch)|$(kv op)|$(kv w)" "true|1|375"
+check "[b] touch on a phone: Copy is visible without hover" "got $got" eq "$(kv touch)|$(kv op)|$(kv w)" "true|1|393"
+ab set viewport 375 812 >/dev/null 2>&1
 ab screenshot "$SHOTS_DIR/thread-ours-375.png" >/dev/null 2>&1
 
 exit "$failed"
