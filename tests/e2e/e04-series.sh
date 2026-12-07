@@ -89,6 +89,22 @@ ab screenshot "$SHOTS_DIR/series-pipelines-1440.png" >/dev/null 2>&1
 fresh "$SERIES" 375 812
 ab screenshot "$SHOTS_DIR/series-pipelines-375.png" >/dev/null 2>&1
 
+# --- #214: desktop member rows keep the index row pitch (the row is the hit area), the phone keeps 44px ------------------
+# offsetTop, not the rect: a row still rising carries a transform. Needs at least 2 rows, else NaN fails the check.
+pitch() { # pitch <selector>: the mean distance between consecutive rows, in px
+  ev "const t = [...document.querySelectorAll('$1')].map((e) => e.offsetTop);
+return t.length >= 2 ? (t.at(-1) - t[0]) / (t.length - 1) : 'NaN'"
+}
+within1() { awk -v a="$1" -v b="$2" 'BEGIN { d = a - b; exit !(a == a + 0 && b == b + 0 && d <= 1 && d >= -1) }'; }
+fresh / 1440 800
+index_pitch="$(pitch '[data-index-row]')"
+fresh "$SERIES" 1440 800
+member_pitch="$(pitch '[data-series-member]')"
+check "#214 1440 member row pitch equals the index row pitch within 1px" "index $index_pitch, member $member_pitch" within1 "$member_pitch" "$index_pitch"
+fresh "$SERIES" 375 812
+member_pitch="$(pitch '[data-series-member]')"
+check "#214 375 member rows keep a 44px pitch" "member $member_pitch" within1 "$member_pitch" 44
+
 # --- AC-3: the planned row is a plain div with a static dashed #e07a12 square and the word "planned" ----------------------
 read -r -d '' PLANNED <<'JS'
 const p = document.querySelector('[data-series-member][data-planned]');
