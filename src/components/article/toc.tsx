@@ -85,6 +85,21 @@ const LINK =
 const INDENT = { 2: 'pl-2.5 aria-[current]:pl-[9px]', 3: 'pl-[22px] aria-[current]:pl-[21px]' } as const;
 
 /**
+ * A list taller than the window scrolls inside itself: keep the marked row in it, and with no row marked show the
+ * title and first rows again.
+ */
+export function keepMarkInView(
+  box: { scrollTop: number; clientHeight: number },
+  row: { offsetTop: number; offsetHeight: number } | null,
+): void {
+  if (!row) box.scrollTop = 0;
+  else if (row.offsetTop < box.scrollTop) box.scrollTop = row.offsetTop;
+  else if (row.offsetTop + row.offsetHeight > box.scrollTop + box.clientHeight) {
+    box.scrollTop = row.offsetTop + row.offsetHeight - box.clientHeight;
+  }
+}
+
+/**
  * The sticky "In this post" list from 1280px (E02-REQ-05/06, issue 190 D1). The layout owns the breakpoint: this renders inside a slot
  * that is only shown at 1280px and up, and that slot stretches the full article height so this root can be
  * `position: sticky` (no transformed ancestor: Lenis moves the document, not a wrapper). Links are plain `#id` anchors:
@@ -109,15 +124,10 @@ export default function Toc({ headings }: TocProps) {
     });
   }, [headings]);
 
-  // A list taller than the window scrolls inside itself; keep the marked row in it.
   useEffect(() => {
     const box = nav.current;
-    const row = current ? [...(box?.querySelectorAll('a') ?? [])].find((a) => a.dataset.id === current) : null;
-    if (!box || !row) return;
-    if (row.offsetTop < box.scrollTop) box.scrollTop = row.offsetTop;
-    else if (row.offsetTop + row.offsetHeight > box.scrollTop + box.clientHeight) {
-      box.scrollTop = row.offsetTop + row.offsetHeight - box.clientHeight;
-    }
+    if (!box) return;
+    keepMarkInView(box, current ? [...box.querySelectorAll('a')].find((a) => a.dataset.id === current) ?? null : null);
   }, [current]);
 
   if (headings.length === 0) return null;
