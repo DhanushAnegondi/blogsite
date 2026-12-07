@@ -383,7 +383,7 @@ My report does not claim the paper as a whole reproduced.
 
 Of the claims I checked, 3 reproduced, 3 reproduced at scale, 2 partially reproduced, 3 did not reproduce and 1 could not be reproduced here.
 
-Label smoothing is the partial one. Without it BLEU fell to 33.85 plus or minus 0.64, as in the paper, but perplexity was lower with smoothing, 7.75 against 9.77 without it, where the paper has smoothing hurting perplexity. The repo's explanation is that without smoothing the model over-fits this small dataset.
+Label smoothing is one of the two partial ones. Without it BLEU fell to 33.85 plus or minus 0.64, as in the paper, but perplexity was lower with smoothing, 7.75 against 9.77 without it, where the paper has smoothing hurting perplexity. The repo's explanation is that without smoothing the model over-fits this small dataset.
 
 Self-attention's wall time did not behave. I expected it to grow far more slowly with length than the RNN's, but it grew 11.4x from n 16 to 256, over the bound of 8.3 I had set. It is FLOP-bound at these lengths, though still 6.5x faster than the RNN at n 256.
 
