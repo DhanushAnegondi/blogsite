@@ -78,12 +78,45 @@ ab wait --load load >/dev/null 2>&1
 got="$(ev 'getComputedStyle(document.querySelector("h1"),"::selection").backgroundColor')"
 check "AC-4 ::selection background #ffe52f" "got $got" eq "$got" "rgb(255, 229, 47)"
 
-# AC-5: type roles. The skip link stands in for a rail link; probes use the role tokens the real components will use.
+# AC-5: type roles (#177: sourcetms.md, Inter only, 14px root, 14/21 UI, 13/19.5 meta, code 0.875em of its parent).
 got="$(ev '(()=>{const s=getComputedStyle(document.querySelector("a"));return `${s.fontFamily.toLowerCase().includes("inter")} ${s.fontSize} ${s.lineHeight}`})()')"
-check "AC-5 UI text is Inter 14px/22px" "got $got" eq "$got" "true 14px 22px"
-probe='(()=>{const m=document.createElement("time");m.style.cssText="font:inherit;font-size:var(--text-meta);line-height:var(--text-meta--line-height)";m.textContent="2026-12-06";const c=document.createElement("code");c.style.cssText="font-family:var(--font-mono);font-size:var(--text-code);line-height:var(--text-code--line-height)";c.textContent="select 1";document.body.append(m,c);const a=getComputedStyle(m),b=getComputedStyle(c);const r=`${a.fontFamily.toLowerCase().includes("inter")} ${a.fontSize}/${a.lineHeight} ${b.fontFamily.toLowerCase().includes("jetbrains")} ${b.fontSize}/${b.lineHeight}`;m.remove();c.remove();return r})()'
+check "AC-5 UI text is Inter 14px/21px" "got $got" eq "$got" "true 14px 21px"
+got="$(ev '(()=>{const h=getComputedStyle(document.documentElement),b=getComputedStyle(document.body);return [h.fontSize,b.letterSpacing,b.webkitFontSmoothing||"n/a"].join(" ")})()')"
+check "#177 root 14px, body tracking -0.006em (-0.084px), antialiased" "got $got" eq "$got" "14px -0.084px antialiased"
+probe='(()=>{const m=document.createElement("time");m.style.cssText="font:inherit;font-size:var(--text-meta);line-height:var(--text-meta--line-height)";m.textContent="2026-12-06";const c=document.createElement("code");c.style.cssText="font-family:var(--font-mono);font-size:var(--text-code)";c.textContent="select 1";document.body.append(m,c);const a=getComputedStyle(m),b=getComputedStyle(c);const r=`${a.fontFamily.toLowerCase().includes("inter")} ${a.fontSize}/${a.lineHeight} ${b.fontFamily.toLowerCase().includes("jetbrains")} ${b.fontSize}`;m.remove();c.remove();return r})()'
 got="$(ev "$probe")"
-check "AC-5 meta Inter 12/16, code JetBrains Mono 13/22" "got $got" eq "$got" "true 12px/16px true 13px/22px"
+check "AC-5 meta Inter 13/19.5, code JetBrains Mono at 0.875em (12.25px in 14px text)" "got $got" eq "$got" "true 13px/19.5px true 12.25px"
+got="$(ev '(()=>{const css=[...document.styleSheets].map(s=>{try{return [...s.cssRules].map(r=>r.cssText).join("")}catch{return ""}}).join("");return [/pirata/i.test(css),[...document.fonts].some(f=>/pirata/i.test(f.family))].join(",")})()')"
+check "#177 no Pirata One @font-face and no Pirata face in document.fonts" "got $got" eq "$got" "false,false"
+
+# #177 AC-1: the measured elements at 1280 (sourcetms.md 5 and 10.3). Index rows need fixture content (CONTENT_DIR).
+el() { # el <selector> -> "family size/line weight"
+  ev "(()=>{const e=document.querySelector('$1');if(!e)return 'missing';const s=getComputedStyle(e);return [s.fontFamily.split(',')[0].replace(/[\"']/g,'').split(' ')[0],s.fontSize+'/'+s.lineHeight,s.fontWeight].join(' ')})()"
+}
+got="$(el '[data-rail] [data-rail-name]')"; check "#177 rail name Inter 14px/20.3px 500" "got $got" eq "$got" "Inter 14px/20.3px 500"
+got="$(el '[data-rail] [data-rail-line]')"; check "#177 rail muted line Inter 14px/20.3px 400" "got $got" eq "$got" "Inter 14px/20.3px 400"
+got="$(ev "(()=>{const i=document.querySelector('[data-rail] [data-wordmark] img, [data-rail] [data-wordmark] [data-mark]');if(!i)return 'missing';const r=i.getBoundingClientRect();return r.width+'x'+r.height})()")"
+check "#177 rail mark is 32x32" "got $got" eq "$got" "32x32"
+got="$(el '[data-rail] [data-nav-link]')"; check "#177 rail nav Inter 14px/21px 400" "got $got" eq "$got" "Inter 14px/21px 400"
+got="$(el 'main h1')"; check "#177 index h1 Inter 14px/22.4px 500" "got $got" eq "$got" "Inter 14px/22.4px 500"
+if [ "$(ev "!!document.querySelector('[data-index-row]')")" = true ]; then
+  got="$(el '[data-index-row] [data-index-title]')"; check "#177 index row title Inter 14px/21px 400" "got $got" eq "$got" "Inter 14px/21px 400"
+  got="$(el '[data-index-row] time')"; check "#177 index row date Inter 14px/21px 400" "got $got" eq "$got" "Inter 14px/21px 400"
+  got="$(el '[data-index-row] [data-index-year]')"; check "#177 index year Inter 14px/21px 400" "got $got" eq "$got" "Inter 14px/21px 400"
+  got="$(ev "(()=>{const r=document.querySelector('[data-index-row]'),g=r.querySelector('[data-index-glyph]').getBoundingClientRect(),y=r.querySelector('[data-index-year]').getBoundingClientRect(),c=getComputedStyle(r);return [Math.round(g.width)+'x'+Math.round(g.height),Math.round(y.width),c.paddingLeft,c.borderTopLeftRadius].join(' ')})()")"
+  check "#177 row: 14px glyph, 64px year column, 10.5px side padding, 6px radius" "got $got" eq "$got" "14x14 64 10.5px 6px"
+else
+  echo "SKIP row checks (no rows: start the server with CONTENT_DIR=tests/fixtures/index-content)"
+fi
+ab set viewport 375 812 >/dev/null 2>&1
+open_page
+if [ "$(ev "!!document.querySelector('[data-index-row]')")" = true ]; then
+  got="$(el '[data-index-row] [data-index-title]')"; check "#177 phone row title Inter 16px/24px 400" "got $got" eq "$got" "Inter 16px/24px 400"
+fi
+got="$(ev "(()=>{const m=document.querySelector('[data-top-bar] [data-wordmark]'),i=m.querySelector('img,[data-mark]').getBoundingClientRect(),r=m.getBoundingClientRect();return [Math.round(i.width)+'x'+Math.round(i.height),r.width>=44&&r.height>=44,m.textContent.trim()===''].join(' ')})()")"
+check "#177 phone top bar: the 32px mark only, in a 44px link, no text" "got $got" eq "$got" "32x32 true true"
+ab set viewport 1280 800 >/dev/null 2>&1
+open_page
 
 # AC-7: keyboard focus ring.
 ab press Tab >/dev/null 2>&1
