@@ -282,6 +282,18 @@ facts:
   source: attn
   path: REPRODUCTION.md
   lines: "134"
+- id: noscale-arm
+  text: The noscale_h8 arm overrides one field of the base model, scale, and sets it to False
+  quote: '"noscale_h8": Arm({"scale": False}),'
+  source: attn
+  path: src/attention/train.py
+  lines: "55"
+- id: fig-hand-example
+  text: The figure works the attention equation on a hand example, with the scores, the scale, the softmax rows and the product with V, and its bottom row repeats it with the causal mask
+  quote: 'Eq. 1 on hand example E1: scores, the 1/sqrt(d_k) scale, the softmax rows and the product with V; the bottom row repeats it with the causal mask, where illegal scores become -inf and get weight exactly 0.'
+  source: attn
+  path: scripts/build_results.py
+  lines: "58"
 headline_fact:
   id: headline-no-scale
   value: "8.59"
@@ -309,7 +321,33 @@ Footnote 4 of the paper gives the reason for the scale, and the paper never test
 
 A dot product of two unit-variance vectors of length `d_k` has variance `d_k`. My check measured 0.992 to 0.997 of `d_k` for `d_k` from 1 to 1024. So without the scale the softmax input has a standard deviation of `sqrt(d_k)`, about 22.6 for `d_k` 512, and one key wins almost all of the weight.
 
+<Figure source="attn:docs/figures/01-scaled-dot-product.svg" caption="The attention equation worked on a hand example: the scores, the scale, the softmax rows and the product with V. The bottom row repeats it with the causal mask. It comes from the figures folder of my attention repo.">
+  <img src="/writing/attention-rebuilt/01-scaled-dot-product.svg" alt="A hand example of scaled dot-product attention drawn as a grid of scores, scaled scores, softmax weights and outputs, repeated with a causal mask" width="717" height="557" />
+</Figure>
+
 I measured the effect at initialization. With `d_k` 512 and no scale, softmax entropy falls from 2.357 to 0.127, and the softmax Jacobian norm is 4x smaller, 0.069 against 0.305. With the scale, entropy is flat, a 0.75% spread, for `d_k` from 8 to 512.
+
+The scale is one branch of `scaled_dot_product_attention` in `src/attention/attention.py`. The `noscale_h8` run is the base model with its `scale` field set to `False` in `src/attention/train.py`, and `noscale_h1` does the same with the single-head settings.
+
+```python step title="The scale" source="attn:src/attention/attention.py#L9-L20"
+def scaled_dot_product_attention(
+    q: Tensor, k: Tensor, v: Tensor, mask: Tensor | None = None, scale: bool = True
+) -> tuple[Tensor, Tensor]:
+    """Eq. 1: softmax(Q K^T / sqrt(d_k)) V. `mask` is boolean, True = may attend; it must
+    broadcast to [..., T, S]. Returns (output, weights); the softmax runs over the key axis."""
+    scores = q @ k.transpose(-2, -1)
+    if scale:
+        scores = scores / math.sqrt(q.size(-1))
+    if mask is not None:  # Sec. 3.2.3: illegal connections set to -inf before the softmax
+        scores = scores.masked_fill(~mask, float("-inf"))
+    weights = torch.softmax(scores, dim=-1)
+    return weights @ v, weights
+```
+
+```python step title="The scale turned off" source="attn:src/attention/train.py#L55-L56"
+    "noscale_h8": Arm({"scale": False}),
+    "noscale_h1": Arm({**H1, "scale": False}),
+```
 
 A saturated softmax passes no gradient to the scores, and training shows what that costs. Without the scale, BLEU on Multi30k fell from 35.34 to 8.59 with 8 heads, and to 1.76 with 1 head and `d_k` 256.
 
