@@ -11,7 +11,7 @@ import { useSyncExternalStore } from 'react';
 import { keyHint } from '../src/components/shell/key-hint';
 
 // The root not-found ships inside every route's first load, so the QSL art (12 KB gzip) is its own chunk, fetched only when a
-// 404 renders it (#191). Still server-rendered: the card is in the 404's first HTML.
+// 404 renders it (issue 191). Still server-rendered: the card is in the 404's first HTML.
 const QslCard = dynamic(() => import('../src/components/art/qsl/qsl-card'));
 
 const noop = () => () => {};

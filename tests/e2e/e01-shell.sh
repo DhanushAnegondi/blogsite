@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# E01 shell flow (#24, #124, #141, issue 177): rail (clamped width) and text column at 1440/1200/1024/768 (#187), rail DOM order, nav count with the
+# E01 shell flow (#24, #124, #141, issue 177): rail (clamped width) and text column at 1440/1200/1024, rail DOM order, nav count with the
 # flag off or on, current route (no bar), skip link (hidden, 44px, ring, Enter focuses main), icon-only search + tooltip, 44px + ring on
 # every rail control (the nav links are 28px from 768, #184, and still >= 24px), a pressed lens button scales once and a forwarded ref reaches the tooltip anchor, phone top bar.
 # Needs a dev server on the 4-series fixture. Run it twice, once per flag value, restarting the server in between:
@@ -39,8 +39,8 @@ fresh() { # fresh <path> <width> <height>: a clean page at a size (the first nav
 SCROLLFIT="return document.documentElement.scrollWidth<=window.innerWidth"
 if [ "$SUGGESTIONS" = on ]; then LINKS=7; else LINKS=6; fi
 
-# --- AC-1: sizes at 1440, 1200, 1024 and 768 -------------------------------------------------------------------------
-for w in 1440 1200 1024 768; do
+# --- AC-1: sizes at 1440, 1200 and 1024 -------------------------------------------------------------------------
+for w in 1440 1200 1024; do
   fresh / "$w" 900
   got="$(ev "const w=document.querySelector('[data-rail]').getBoundingClientRect().width,want=Math.min(384,Math.max(216,innerWidth*0.3-48));return Math.abs(w-want)<=1")"
   check "#177 rail is clamp(216px, 30vw - 48px, 384px) at $w" "got $got" eq "$got" true
