@@ -4,6 +4,9 @@
 # the log's visible box in that same frame, with no "Jump to latest" flash (AC-2, Doherty); a long thread scrolls inside a
 # bounded log above the composer and a send pins to the newest entry even after the reader scrolled up (pinKey); the entry
 # turns saved and suggestions.md holds the notes; a refused, a 404 and an unreachable POST each mark the entry failed.
+# Part [b]: a message holds 56px thumbnails, a <time> and one 44px Copy action; it rises (transform only) without a
+# scrollbar flash; the gray 44px "Jump to latest" pill moves focus to the newest entry; reduced motion: no rise and an
+# instant jump; Shift+Tab from the composer reaches the newest Copy; on a touch device Copy shows without hover.
 # Needs a dev server with the flag on and a fresh notes folder, on the worktree's own port:
 #   rm -rf scratch/e06-thread && ENABLE_SUGGESTIONS=1 SUGGESTIONS_DIR=scratch/e06-thread npx next dev -p 3102
 #   BASE_URL=http://localhost:3102 bash tests/e2e/e06-thread.sh
@@ -59,7 +62,9 @@ const send = async (text, withPng) => {
   if (withPng) { const dt = new DataTransfer(); dt.items.add(await png()); ta().dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true })); }
   for (let i = 0; i < 30 && document.querySelector("[data-liquid-button]").disabled; i++) await frame();
   const before = entries().length;
-  const seen = new Promise((res) => ta().addEventListener("keydown", () => requestAnimationFrame(() => { const all = entries(), last = all[all.length - 1]; res({ added: all.length - before, empty: !!document.querySelector("[data-empty=thread]"), last: last ? last.textContent : "", inView: last ? inView(last) : false }); }), { capture: true, once: true }));
+  const seen = new Promise((res) => ta().addEventListener("keydown", () => requestAnimationFrame(() => { const all = entries(), last = all[all.length - 1]; const anims = last ? last.getAnimations({ subtree: true }).filter((a) => a.playState === "running") : [];
+const keys = (prop) => anims.filter((a) => a.effect.getKeyframes().some((k) => prop in k)).length;
+res({ added: all.length - before, empty: !!document.querySelector("[data-empty=thread]"), last: last ? last.textContent : "", inView: last ? inView(last) : false, rise: keys("transform"), fade: keys("opacity"), over: scroller().scrollHeight - scroller().clientHeight }); }), { capture: true, once: true }));
   ta().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", bubbles: true, cancelable: true }));
   return seen;
 };'
@@ -153,5 +158,90 @@ return `view=${r.inView};last=${r.last.includes("after scrolling up")}`
 JS
 )"
 check "pinKey: after scrolling up, a send shows the new entry in view" "got $got" eq "$(kv view)|$(kv last)" "true|true"
+
+# --- [b] pill: gray, 44px hit area, a click lands on the newest entry and focuses it ------------------------------------
+PILL='button[aria-label="Jump to latest"]'
+got="$(evl <<'JS'
+const s = scroller();
+s.scrollTop = 0; s.dispatchEvent(new Event("scroll"));
+for (let i = 0; i < 60 && !document.querySelector("button[aria-label=\"Jump to latest\"]"); i++) await frame();
+const p = document.querySelector("button[aria-label=\"Jump to latest\"]");
+if (!p) return "pill=false";
+const tone = (v) => { const d = document.createElement("div"); d.style.color = `var(${v})`; document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return c; };
+const r = p.getBoundingClientRect(), cs = getComputedStyle(p);
+return `pill=true;w=${Math.round(r.width)};h=${Math.round(r.height)};bg=${cs.backgroundColor === tone("--g2")};fg=${cs.color === tone("--g12")};shadow=${cs.boxShadow}`
+JS
+)"
+check "[b] pill appears after scrolling up" "got $got" eq "$(kv pill)" true
+check "[b] pill hit area is at least 44x44" "got $got" awk -v w="$(kv w)" -v h="$(kv h)" 'BEGIN{exit !(w>=44 && h>=44)}'
+check "[b] pill is gray-2 on gray-12 with no shadow" "got $got" eq "$(kv bg)|$(kv fg)|$(kv shadow)" "true|true|none"
+ab click "$PILL" >/dev/null 2>&1
+ab wait --fn "!!document.activeElement && document.activeElement.matches('[data-entry]:last-child')" >/dev/null 2>&1
+got="$(evl <<'JS'
+const s = scroller();
+return `focus=${document.activeElement.matches("[data-entry]:last-child")};bottom=${s.scrollHeight - s.scrollTop - s.clientHeight <= 1}`
+JS
+)"
+check "[b] Jump to latest lands at the bottom and focuses the newest entry" "got $got" eq "$(kv focus)|$(kv bottom)" "true|true"
+
+# --- [b] message: thumbnails, <time>, Copy only at 44px, transform-only rise, no scrollbar flash; keyboard -------------
+fresh 1440 900
+got="$(evl <<'JS'
+const a = await send("thumb note", true);
+const b = await send("second note", false);
+const e = entries()[0], img = e.querySelector("img"), t = e.querySelector("time"), btns = [...e.querySelectorAll("button")];
+const br = btns[0] ? btns[0].getBoundingClientRect() : { width: 0, height: 0 };
+return `imgs=${e.querySelectorAll("img").length};iw=${img ? img.offsetWidth : 0};ih=${img ? img.offsetHeight : 0};alt=${img ? img.alt : ""};dt=${t ? !isNaN(Date.parse(t.dateTime)) : false};hm=${t ? /^\d\d:\d\d$/.test(t.textContent) : false};btns=${btns.length};label=${btns[0] ? btns[0].getAttribute("aria-label") : ""};bw=${Math.round(br.width)};bh=${Math.round(br.height)};rise=${a.rise}${b.rise};fade=${a.fade}${b.fade};over=${a.over}`
+JS
+)"
+check "[b] a pasted image shows as one 56px thumbnail, alt Attached image 1" "got $got" eq "$(kv imgs)|$(kv iw)|$(kv ih)|$(kv alt)" "1|56|56|Attached image 1"
+check "[b] the time is a <time> with a datetime, shown HH:mm" "got $got" eq "$(kv dt)|$(kv hm)" "true|true"
+check "[b] one action, Copy, with a 44x44 hit area" "got $got" eq "$(kv btns)|$(kv label)|$(kv bw)|$(kv bh)" "1|Copy|44|44"
+check "[b] each new message rises (a running transform animation), no opacity animation" "got $got" eq "$(kv rise)|$(kv fade)" "11|00"
+check "[b] the rise does not overflow a short thread (no scrollbar flash)" "got $got" awk -v o="$(kv over)" 'BEGIN{exit !(o!="" && o<=1)}'
+ev 'const t0 = performance.now(); while (performance.now() - t0 < 2000 && [...document.querySelectorAll("[data-entry]")].some((e) => e.dataset.status !== "saved")) await new Promise((r) => requestAnimationFrame(r)); return 1' >/dev/null
+ab screenshot "$SHOTS_DIR/thread-ours-1440.png" >/dev/null 2>&1
+ab focus "$TA" >/dev/null 2>&1
+ab press Shift+Tab >/dev/null 2>&1
+got="$(ev 'const a = document.activeElement, all = document.querySelectorAll("[data-entry]"); return `label=${a.getAttribute("aria-label")};newest=${all[all.length - 1].contains(a)}`')"
+check "[b] Shift+Tab from the composer lands on the newest message's Copy" "got $got" eq "$(kv label)|$(kv newest)" "Copy|true"
+
+# --- [b] reduced motion: no rise, and Jump to latest scrolls instantly --------------------------------------------------
+ab open about:blank >/dev/null 2>&1
+ab set media light reduced-motion >/dev/null 2>&1
+ab open "$BASE_URL/suggestions" >/dev/null 2>&1
+ab wait --fn "!!document.querySelector('$TA') && !!document.querySelector('$BTN')" >/dev/null 2>&1
+got="$(evl <<'JS'
+let rise = 0;
+for (let i = 1; i <= 14; i++) { const r = await send(`calm note ${i}\nsecond line`, false); rise += r.rise; }
+const s = scroller();
+s.scrollTop = 0; s.dispatchEvent(new Event("scroll"));
+for (let i = 0; i < 60 && !document.querySelector("button[aria-label=\"Jump to latest\"]"); i++) await frame();
+const p = document.querySelector("button[aria-label=\"Jump to latest\"]");
+if (p) p.click();
+await frame();
+return `reduced=${matchMedia("(prefers-reduced-motion: reduce)").matches};rise=${rise};pill=${!!p};instant=${s.scrollHeight - s.scrollTop - s.clientHeight <= 1}`
+JS
+)"
+check "[b] reduced motion: no new message has a running transform animation" "got $got" eq "$(kv reduced)|$(kv rise)" "true|0"
+check "[b] reduced motion: Jump to latest is at the bottom one frame after the click" "got $got" eq "$(kv pill)|$(kv instant)" "true|true"
+
+# --- [b] touch at 375: Copy is visible without hover ----------------------------------------------------------------------
+ab open about:blank >/dev/null 2>&1
+ab set device "iPhone 12" >/dev/null 2>&1
+ab set viewport 375 812 >/dev/null 2>&1
+ab set media light >/dev/null 2>&1
+ab open "$BASE_URL/suggestions" >/dev/null 2>&1
+ab wait --fn "!!document.querySelector('$TA') && !!document.querySelector('$BTN')" >/dev/null 2>&1
+got="$(evl <<'JS'
+await send("touch note", true);
+const c = entries()[0].querySelector("button[aria-label=Copy]");
+const t0 = performance.now();
+while (performance.now() - t0 < 1000 && c && getComputedStyle(c).opacity !== "1") await frame();
+return `touch=${matchMedia("(hover: none)").matches};op=${c ? getComputedStyle(c).opacity : ""};w=${innerWidth}`
+JS
+)"
+check "[b] touch at 375: Copy is visible without hover" "got $got" eq "$(kv touch)|$(kv op)|$(kv w)" "true|1|375"
+ab screenshot "$SHOTS_DIR/thread-ours-375.png" >/dev/null 2>&1
 
 exit "$failed"
