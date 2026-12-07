@@ -71,7 +71,7 @@ for w in 1280 375; do
   got="$(ev "const els = [...$B].flatMap((b) => [...b.querySelectorAll('[role=tab], button[aria-label]')]); return els.length + '|' + Math.round(Math.min(...els.map((e) => Math.min(e.getBoundingClientRect().width, e.getBoundingClientRect().height))))")"
   check "Fitts: 3 tabs + 2 copy buttons, smallest side >= 44px at $w (count|min)" "got $got" eq "${got%%|*}|$(ge "${got##*|}" 44 && echo ok)" "5|ok"
   check "INV-9 no horizontal page scroll at $w" "" eq "$(ev "return document.documentElement.scrollWidth <= innerWidth")" true
-  [ "$w" = 1280 ] && ab screenshot "$SHOTS_DIR/i51-codemorph-1280.png" >/dev/null 2>&1
+  if [ "$w" = 1280 ]; then ev "$B[0].scrollIntoView({ block: 'center' }); return 1" >/dev/null; ab screenshot "$SHOTS_DIR/i51-codemorph-1280.png" >/dev/null 2>&1; fi
   got="$(ev "const b = $B; return [...b].map((x) => [...x.querySelectorAll('[data-step]')].map((p) => p.textContent.split('\n').length + '=' + p.querySelectorAll('[data-line]').length).join(',')).join(';')")"
   check "D5: panel textContent lines = fence lines = data-line count at $w" "got $got" eq "$got" "5=5,7=7,9=9;2=2"
 done
@@ -116,24 +116,32 @@ ring "dark OS, hard load with stored light" dark light
 ring "light OS, hard load with stored dark" light dark
 
 # --- AC-3: copy puts the selected step's code on the clipboard (step 1, then step 2) ------------------------------------
+# agent-browser cannot read the clipboard (clipboard-read stays denied after a CDP Browser.grantPermissions), so the
+# script stubs navigator.clipboard.writeText before a real click and compares what the button wrote (plan #51 [ACK]).
 fresh "$ARTICLE" 1280 800 light
-copied() { # copied <step>: click copy on block 0 with that step selected, compare the clipboard to the panel's textContent
-  ev "$B[0].querySelectorAll('[role=tab]')[$1].click(); return 1" >/dev/null
-  local xy # a real click: the clipboard write needs a user gesture
-  xy="$(ev "const c = $B[0].querySelector('button[aria-label=\"Copy code\"]'); c.scrollIntoView({ block: 'center' }); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); const r = c.getBoundingClientRect(); return Math.round(r.x + r.width / 2) + ' ' + Math.round(r.y + r.height / 2)")"
+stub() { ev "window.__copied = null; navigator.clipboard.writeText = (t) => { window.__copied = t; return $1; }; return 1" >/dev/null; }
+click_copy() { # a real click on block 0's copy button: the clipboard write needs a user gesture
+  local xy
+  xy="$(ev "const c = $B[0].querySelector('[role=status]').previousElementSibling; c.scrollIntoView({ block: 'center' }); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); const r = c.getBoundingClientRect(); return Math.round(r.x + r.width / 2) + ' ' + Math.round(r.y + r.height / 2)")"
   ab mouse move ${xy% *} ${xy#* } >/dev/null 2>&1
   ab mouse down >/dev/null 2>&1
   ab mouse up >/dev/null 2>&1
-  until_true "$B[0].querySelector('button[aria-label=Copied]') !== null || /failed/.test($B[0].querySelector('[role=status]')?.textContent ?? '')" >/dev/null
-  local want got
-  want="$(ev "return encodeURIComponent($B[0].querySelectorAll('[data-step]')[$1].textContent)")"
-  got="$(ab clipboard read --json 2>/dev/null | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{const d=JSON.parse(s).data;process.stdout.write(encodeURIComponent(typeof d==='string'?d:d.text))}catch(e){process.stdout.write('unreadable')}})")"
-  check "AC-3 clipboard = step $(($1 + 1)) panel textContent" "clipboard ${got:0:80}... want ${want:0:80}..." eq "$got" "$want"
+}
+copied() { # copied <step>: select that step on block 0, click copy, compare the written text to the panel's textContent
+  ev "$B[0].querySelectorAll('[role=tab]')[$1].click(); return 1" >/dev/null
+  stub 'Promise.resolve()'
+  click_copy
+  until_true "window.__copied !== null" >/dev/null
+  check "AC-3 copy writes step $(($1 + 1)): written text = that panel's textContent, and no other step's" "" eq "$(ev "const p = [...$B[0].querySelectorAll('[data-step]')]; return p.map((x) => x.textContent === window.__copied).join(',')")" "$([ "$1" = 0 ] && echo true,false,false || echo false,true,false)"
 }
 copied 0
 check "AC-3 the copy button says Copied, the live region announces it" "" eq "$(ev "return ($B[0].querySelector('button[aria-label=Copied]') !== null) + '|' + $B[0].querySelector('[role=status]')?.textContent")" "true|Copied"
 copied 1
-check "AC-3 step 2 differs from step 1 (the check above is not vacuous)" "" eq "$(ev "const p = $B[0].querySelectorAll('[data-step]'); return p[0].textContent !== p[1].textContent")" true
+fresh "$ARTICLE" 1280 800 light
+stub "Promise.reject(new DOMException('denied', 'NotAllowedError'))"
+click_copy
+until_true "$B[0].querySelector('[role=status]').textContent !== ''" >/dev/null
+check "AC-3 a refused write: label stays Copy code, the live region says Copy failed" "" eq "$(ev "return ($B[0].querySelector('button[aria-label=\"Copy code\"]') !== null) + '|' + $B[0].querySelector('[role=status]').textContent")" "true|Copy failed"
 
 # --- AC-4: reduced motion: the chosen (final) step shows, zero animations ---------------------------------------------
 fresh "$ARTICLE" 1280 800 light reduced-motion

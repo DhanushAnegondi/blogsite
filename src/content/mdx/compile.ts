@@ -8,17 +8,8 @@ import remarkGfm from 'remark-gfm';
 import { mdxComponents } from '../../components/mdx/map';
 import { deriveFromBody, type Heading } from '../headings';
 import rehypeHeadingIds from './rehype-heading-ids';
-import remarkCodeMorph, { type CodeMorphStep } from './remark-code-morph';
+import remarkCodeMorph from './remark-code-morph';
 import remarkConcepts from './remark-concepts';
-
-/**
- * Until the map holds the code-morph component (#51), a CodeMorph node renders its last step (the final code, as the
- * reduced-motion state does) as plain text, still without a `pre` (INV-16). The map entry wins once it exists; #51
- * deletes this.
- */
-function CodeMorphPending({ steps }: { steps: CodeMorphStep[] }) {
-  return createElement('code', { 'data-code-morph': '', className: 'block overflow-x-auto whitespace-pre font-mono' }, steps.at(-1)!.code);
-}
 
 /** Until the map holds the concept card (#55), a concept link reads as its words, tagged with its id. #55 deletes this. */
 function ConceptPending({ id, children }: { id: string; children?: ReactNode }) {
@@ -41,7 +32,7 @@ export async function compileMdx(
       ...(runtime as object as Pick<typeof runtime, 'Fragment' | 'jsx' | 'jsxs'>),
       remarkPlugins: [remarkGfm, remarkCodeMorph, remarkConcepts],
       rehypePlugins: [[rehypeHeadingIds, { headings }]],
-      useMDXComponents: () => ({ CodeMorph: CodeMorphPending, Concept: ConceptPending, ...mdxComponents }),
+      useMDXComponents: () => ({ Concept: ConceptPending, ...mdxComponents }),
     },
   );
   return Content;
