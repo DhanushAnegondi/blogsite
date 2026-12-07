@@ -23,8 +23,13 @@ export function HighlightPlate({ ref, selected = false }: { ref: Ref<HTMLDivElem
   );
 }
 
-/** Slide the plate onto `row`. From hidden it appears in place (opacity only), so it never flies in from a stale row. */
+/**
+ * Slide the plate onto `row`. From hidden it appears in place (opacity only), so it never flies in from a stale row.
+ * A row that is not laid out (a closed dialog: display none, offsetHeight 0) hides the plate instead, so no 0px box is
+ * written for the next reveal to grow from (issue 207).
+ */
 export function movePlate(plate: HTMLElement, row: HTMLElement) {
+  if (!row.offsetHeight) return hidePlate(plate);
   const reveal = !plate.hasAttribute('data-shown');
   if (reveal) plate.style.transitionProperty = 'opacity';
   plate.style.transform = `translateY(${row.offsetTop}px)`;
