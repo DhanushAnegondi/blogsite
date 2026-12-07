@@ -212,6 +212,7 @@
     color: var(--text);
     /* A scroll lock (src/motion/scroll.ts) removes the scrollbar; the reserved gutter keeps the page from shifting. */
     scrollbar-gutter: stable;
+    scrollbar-width: thin; /* sourcetms.md 3: a 10px bar, not 15px, so the text column is as wide as the reference's (issue 197) */
   }
 
   body {
