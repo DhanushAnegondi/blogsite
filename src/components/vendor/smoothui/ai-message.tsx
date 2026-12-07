@@ -1,60 +1,52 @@
-// Source: https://smoothui.dev/r/ai-message.json | Licence: MIT (educlopez/smoothui) | Installed: 2026-12-07 | Local change: imports cn from the project helper ../../../lib/cn (was @/lib/utils; no @ alias in vitest); SmoothButton (smooth-button, needs @base-ui/react) replaced by a native <button type="button"> with variant/size/shape props dropped (the restyle stories own the look)
+// Source: https://smoothui.dev/r/ai-message.json | Licence: MIT (educlopez/smoothui) | Installed: 2026-12-07 | Local change: imports cn from the project helper ../../../lib/cn (was @/lib/utils; no @ alias in vitest); SmoothButton (smooth-button, needs @base-ui/react) replaced by a native <button type="button">; issue 77: the user bubble takes the gray-3 fill, gray-12 text and text-ui; Copy is the only action (no model, so no Retry or votes; avatar and bubble-less turns dropped) with a 44px hit area, shown on hover, focus-within and always on touch; the stamp is a <time> from an ISO `at`; a new message rises 24px in 400ms on the one curve (transform only, none under reduced motion)
 "use client";
 
 import { cn } from "../../../lib/cn";
-import { Check, Copy, RotateCcw, ThumbsDown, ThumbsUp } from "lucide-react";
+import { Check, Copy } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 
 const COPIED_RESET_MS = 1600;
-const ACTION_STAGGER_MS = 30;
 
 /**
  * The reveal is CSS so it needs no state and cannot desync from the pointer.
- * `motion`'s `animate` target was not being re-applied on state change here, and
- * a hover fade does not need a spring — a 200ms ease-out is the whole effect.
+ * Opacity stays 1 in the rise, so the message is visible in the frame it mounts.
  */
 const ACTION_STYLES = `
+.ai-message-rise { animation: ai-message-rise 400ms var(--ease); }
+@keyframes ai-message-rise { from { transform: translateY(24px); } }
 .ai-message-action {
   opacity: 0;
-  transform: translateX(var(--ai-message-slide)) scale(0.9);
+  transform: translateX(6px); /* no scale: the hit area stays 44px while hidden */
   transition:
-    opacity 200ms cubic-bezier(.23, 1, .32, 1),
-    transform 200ms cubic-bezier(.23, 1, .32, 1),
-    background-color 150ms ease,
-    color 150ms ease;
+    opacity 180ms var(--ease),
+    transform 180ms var(--ease),
+    color 150ms var(--ease);
 }
-.ai-message-action-agent { --ai-message-slide: -6px; }
-.ai-message-action-user { --ai-message-slide: 6px; }
 .ai-message-root:hover .ai-message-action,
 .ai-message-root:focus-within .ai-message-action {
   opacity: 1;
-  transform: translateX(0) scale(1);
+  transform: none;
 }
-.ai-message-pop { animation: ai-message-pop 250ms cubic-bezier(.23, 1, .32, 1); }
+@media (hover: none) {
+  .ai-message-action { opacity: 1; transform: none; }
+}
+.ai-message-pop { animation: ai-message-pop 250ms var(--ease); }
 @keyframes ai-message-pop {
   0% { transform: scale(1); }
   45% { transform: scale(1.25); }
   100% { transform: scale(1); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ai-message-action { transition-duration: 0ms; transition-delay: 0ms !important; transform: none; }
-  .ai-message-root:hover .ai-message-action,
-  .ai-message-root:focus-within .ai-message-action { transform: none; }
-  .ai-message-pop { animation: none; }
+  .ai-message-rise, .ai-message-pop { animation: none; }
+  .ai-message-action { transition-duration: 0ms; transform: none; }
 }
 `;
 
 export type AIMessageAuthor = "user" | "assistant";
 
 export interface AIMessageProps {
-  /** Rendered to the side of the bubble — an avatar or an orb. */
-  avatar?: ReactNode;
-  /**
-   * Draw the tinted bubble. Turn it off for assistant turns that carry their own
-   * surfaces — reasoning traces, tool calls, diffs — where a bubble around a
-   * stack of cards reads as a box inside a box.
-   */
-  bubble?: boolean;
+  /** ISO time of the message, shown as HH:mm in a <time>. */
+  at?: string;
   children: ReactNode;
   className?: string;
   /** Plain text handed to the clipboard. Omit to hide the copy action. */
@@ -65,32 +57,21 @@ export interface AIMessageProps {
    * accessibility linters.
    */
   from?: AIMessageAuthor;
-  onRetry?: () => void;
-  onVote?: (vote: "up" | "down") => void;
-  /** Preformatted timestamp, e.g. "14:32". */
-  timestamp?: string;
 }
 
 /**
- * A chat message with actions that stay out of the way.
- *
- * The action row slides out of the bubble's own edge rather than fading in from
- * nowhere, so it reads as belonging to that message. It is revealed on hover and
- * on focus-within, because a hover-only control row is unreachable by keyboard.
+ * A chat message with a Copy action that stays out of the way: revealed on hover
+ * and on focus-within (a hover-only control is unreachable by keyboard), and
+ * always shown on touch, where there is no hover to reveal it.
  */
 const AIMessage = ({
-  avatar,
-  bubble = true,
+  at,
   children,
   className,
   copyText,
-  onRetry,
-  onVote,
   from = "assistant",
-  timestamp,
 }: AIMessageProps) => {
   const [hasCopied, setHasCopied] = useState(false);
-  const [vote, setVote] = useState<"up" | "down" | null>(null);
 
   const isUser = from === "user";
 
@@ -114,59 +95,14 @@ const AIMessage = ({
     }
   };
 
-  const actions = [
-    copyText
-      ? {
-          active: hasCopied,
-          icon: hasCopied ? Check : Copy,
-          key: "copy",
-          label: hasCopied ? "Copied" : "Copy",
-          onClick: copy,
-        }
-      : null,
-    onRetry
-      ? {
-          active: false,
-          icon: RotateCcw,
-          key: "retry",
-          label: "Retry",
-          onClick: onRetry,
-        }
-      : null,
-    // Voting on your own message makes no sense, so the feedback pair is
-    // assistant-only even when the consumer passes `onVote` for the thread.
-    onVote && !isUser
-      ? {
-          active: vote === "up",
-          icon: ThumbsUp,
-          key: "up",
-          label: "Good response",
-          onClick: () => {
-            setVote("up");
-            onVote("up");
-          },
-        }
-      : null,
-    onVote && !isUser
-      ? {
-          active: vote === "down",
-          icon: ThumbsDown,
-          key: "down",
-          label: "Bad response",
-          onClick: () => {
-            setVote("down");
-            onVote("down");
-          },
-        }
-      : null,
-  ].filter((action): action is NonNullable<typeof action> => action !== null);
+  const Icon = hasCopied ? Check : Copy;
 
   return (
     <div
       className={cn(
         // The reveal is scoped to this class rather than Tailwind's `group`, so a
         // `group` ancestor elsewhere on the page cannot reveal every row at once.
-        "ai-message-root flex w-full gap-2.5",
+        "ai-message-root ai-message-rise flex w-full",
         isUser ? "flex-row-reverse" : "flex-row",
         className
       )}
@@ -174,16 +110,11 @@ const AIMessage = ({
       {/* biome-ignore lint/security/noDangerouslySetInnerHtml: a static, local stylesheet with no interpolation */}
       <style dangerouslySetInnerHTML={{ __html: ACTION_STYLES }} />
 
-      {avatar ? <div className="mt-0.5 shrink-0">{avatar}</div> : null}
-
       <div className={cn("flex min-w-0 flex-col gap-1", isUser && "items-end")}>
         <div
           className={cn(
-            "w-fit max-w-prose text-sm leading-relaxed",
-            bubble && "rounded-2xl px-3.5 py-2.5",
-            bubble && isUser && "rounded-br-md bg-foreground text-background",
-            bubble && !isUser && "rounded-bl-md bg-muted text-foreground",
-            !bubble && "text-foreground"
+            "w-fit max-w-prose space-y-2 rounded-2xl px-3.5 py-2.5 text-ui text-gray-12",
+            isUser ? "rounded-br-md bg-gray-3" : "rounded-bl-md bg-gray-4"
           )}
         >
           {children}
@@ -195,51 +126,34 @@ const AIMessage = ({
             isUser ? "flex-row-reverse" : "flex-row"
           )}
         >
-          {/* The timestamp comes first so it stays pinned to the edge the
-              bubble is anchored to — left for the assistant, right for the
-              user. Putting the (always-mounted, invisible) action slots before
-              it pushed it toward the middle of the row, where it read as
-              floating in nothing. */}
-          {timestamp ? (
-            <span className="text-muted-foreground text-xs tabular-nums">
-              {timestamp}
-            </span>
+          {/* The time comes first so it stays pinned to the edge the bubble is
+              anchored to. The action is always mounted, only faded, so the row's
+              height never changes as the pointer moves down a thread. */}
+          {at ? (
+            <time className="text-meta text-text-secondary tabular-nums" dateTime={at}>
+              {new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}
+            </time>
           ) : null}
 
-          {/* Always mounted, only faded — mounting the row on hover changed its
-              height, so every message below jumped as the pointer moved down a
-              thread. The reveal is plain CSS rather than a motion `animate`
-              target: the group already knows about hover and focus-within, so no
-              state, no listeners, and the row cannot get stuck half-revealed. */}
-          {actions.map((action, index) => {
-            const Icon = action.icon;
-            return (
-              <button
-                aria-label={action.label}
-                aria-pressed={action.active}
-                className={cn(
-                  "ai-message-action",
-                  isUser ? "ai-message-action-user" : "ai-message-action-agent",
-                  action.active ? "text-foreground" : "text-muted-foreground"
-                )}
-                key={action.key}
-                onClick={action.onClick}
-                style={{ transitionDelay: `${index * ACTION_STAGGER_MS}ms` }}
-                type="button"
-              >
-                <Icon
-                  aria-hidden="true"
-                  className={
-                    action.key === "copy" && hasCopied
-                      ? "ai-message-pop"
-                      : undefined
-                  }
-                  key={action.key === "copy" && hasCopied ? "copied" : "idle"}
-                  size={14}
-                />
-              </button>
-            );
-          })}
+          {copyText ? (
+            <button
+              aria-label={hasCopied ? "Copied" : "Copy"}
+              aria-pressed={hasCopied}
+              className={cn(
+                "ai-message-action grid size-[44px] place-items-center rounded-row",
+                hasCopied ? "text-gray-12" : "text-text-secondary hover:text-gray-12"
+              )}
+              onClick={copy}
+              type="button"
+            >
+              <Icon
+                aria-hidden="true"
+                className={hasCopied ? "ai-message-pop" : undefined}
+                key={hasCopied ? "copied" : "idle"}
+                size={16}
+              />
+            </button>
+          ) : null}
         </div>
       </div>
     </div>

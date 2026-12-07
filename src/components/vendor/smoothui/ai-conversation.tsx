@@ -1,7 +1,8 @@
-// Source: https://smoothui.dev/r/ai-conversation.json | Licence: MIT (educlopez/smoothui) | Installed: 2026-12-07 | Local change: imports cn from the project helper ../../../lib/cn (was @/lib/utils; no @ alias in vitest); SmoothButton (smooth-button, needs @base-ui/react) replaced by a native <button type="button"> with variant/size/shape props dropped (the restyle stories own the look)
+// Source: https://smoothui.dev/r/ai-conversation.json | Licence: MIT (educlopez/smoothui) | Installed: 2026-12-07 | Local change: imports cn from the project helper ../../../lib/cn (was @/lib/utils; no @ alias in vitest); SmoothButton (smooth-button, needs @base-ui/react) replaced by a native <button type="button"> with variant/size/shape props dropped (the restyle stories own the look); issue 77: the content follow is instant (a smooth follow leaves a new message under the fold and un-pins on its first scroll event), a pinKey change pins whatever isPinned says (a send means "I am at the end"), the scroller takes max-h-[inherit] (h-full under a max-height-only parent resolves to auto and never scrolls); the pill is gray-2 on gray-12 with a gray-6 hairline and no shadow, a 28px pill in a 44px hit area, enters in 180ms on the one curve, and its click focuses the newest entry (the pill unmounts once pinned)
 "use client";
 
 import { cn } from "../../../lib/cn";
+import { EASE } from "../../../motion/tokens";
 import { ArrowDown } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
@@ -13,11 +14,6 @@ import {
   useState,
 } from "react";
 
-const SPRING_DEFAULT = {
-  bounce: 0.1,
-  duration: 0.25,
-  type: "spring" as const,
-};
 /**
  * How close to the bottom still counts as "at the bottom".
  *
@@ -34,6 +30,8 @@ export interface AIConversationProps {
    * Used to decide when to follow the bottom.
    */
   contentKey?: string | number;
+  /** Changes when the reader sends: pins to the bottom even if they had scrolled up. */
+  pinKey?: number;
 }
 
 /**
@@ -48,6 +46,7 @@ const AIConversation = ({
   children,
   className,
   contentKey,
+  pinKey,
 }: AIConversationProps) => {
   const shouldReduceMotion = useReducedMotion();
   const viewportRef = useRef<HTMLDivElement | null>(null);
@@ -83,9 +82,13 @@ const AIConversation = ({
   // the reader never sees a flash of the pre-scroll position.
   useLayoutEffect(() => {
     if (isPinned) {
-      scrollToBottom(shouldReduceMotion ? "auto" : "smooth");
+      scrollToBottom("auto");
     }
-  }, [contentKey, isPinned, scrollToBottom, shouldReduceMotion]);
+  }, [contentKey, isPinned, scrollToBottom]);
+
+  useLayoutEffect(() => {
+    scrollToBottom("auto");
+  }, [pinKey, scrollToBottom]);
 
   useEffect(() => {
     const viewport = viewportRef.current;
@@ -104,7 +107,7 @@ const AIConversation = ({
   return (
     <div className={cn("relative min-h-0 w-full", className)}>
       <div
-        className="h-full overflow-y-auto overscroll-contain"
+        className="max-h-[inherit] overflow-y-auto overscroll-contain"
         onScroll={measure}
         ref={viewportRef}
       >
@@ -126,18 +129,22 @@ const AIConversation = ({
                 ? { opacity: 1, scale: 1, y: 0 }
                 : { opacity: 0, scale: 0.96, y: 8 }
             }
-            transition={shouldReduceMotion ? { duration: 0 } : SPRING_DEFAULT}
+            transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.18, ease: EASE }}
           >
             <button
               aria-label="Jump to latest"
-              className="border border-border bg-background/90 py-1.5 pr-3 pl-2.5 text-xs shadow-sm backdrop-blur"
-              onClick={() =>
-                scrollToBottom(shouldReduceMotion ? "auto" : "smooth")
-              }
+              className="grid min-h-[44px] place-items-center"
+              onClick={() => {
+                scrollToBottom(shouldReduceMotion ? "auto" : "smooth");
+                const newest = viewportRef.current?.firstElementChild?.lastElementChild;
+                if (newest instanceof HTMLElement) newest.focus({ preventScroll: true });
+              }}
               type="button"
             >
-              <ArrowDown aria-hidden="true" size={13} />
-              Jump to latest
+              <span className="flex h-[28px] items-center gap-1 rounded-full border border-gray-6 bg-gray-2 pr-3 pl-2.5 text-meta text-gray-12">
+                <ArrowDown aria-hidden="true" size={13} />
+                Jump to latest
+              </span>
             </button>
           </motion.div>
         )}
