@@ -64,7 +64,7 @@ function match(term: string, list: string[]): number {
 
 /** Records that match every word of `query`, best first. An empty or one-letter query matches nothing. */
 export function rank(index: SearchIndex, query: string): Hit[] {
-  const terms = words(query).filter((t) => Array.from(t).length >= MIN_PREFIX);
+  const terms = [...new Set(words(query).filter((t) => Array.from(t).length >= MIN_PREFIX))]; // #179: a pasted repeat scans once
   if (terms.length === 0) return [];
   const scored: { hit: Hit; tier: number; quality: number; at: number }[] = [];
   prepare(index).forEach((p, at) => {

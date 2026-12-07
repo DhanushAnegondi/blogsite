@@ -2,7 +2,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { deriveFromBody } from '../../src/content/headings';
 import { getArticles } from '../../src/content/index';
 import { compileMdx } from '../../src/content/mdx/compile';
@@ -23,6 +23,14 @@ const mdxFixtures = readdirSync(path.join(fixtures, 'mdx')).map((name) => ({ nam
 const articleFixtures = getArticles(path.join(fixtures, 'content')).map((a) => ({ name: `article ${a.slug}`, body: a.body, headings: a.headings }));
 
 describe('compile', () => {
+  // The uj1 fixture wraps concept terms (#57); the concept check reads CONTENT_DIR, so point it at the fixtures.
+  beforeAll(() => {
+    vi.stubEnv('CONTENT_DIR', path.join(fixtures, 'content'));
+  });
+  afterAll(() => {
+    vi.unstubAllEnvs();
+  });
+
   it.each([...mdxFixtures.map((f) => ({ ...f, headings: deriveFromBody(f.body).headings })), ...articleFixtures])(
     'heading ids match loader: $name',
     async ({ body, headings }) => {
@@ -83,7 +91,7 @@ describe('compile', () => {
   });
 
   it('component map is the single map', async () => {
-    expect(Object.keys(mdxComponents).sort()).toEqual(['CodeMorph', 'Diagram', 'Figure', 'Inspect', 'a', 'img']);
+    expect(Object.keys(mdxComponents).sort()).toEqual(['CodeMorph', 'Concept', 'Diagram', 'Figure', 'Inspect', 'a', 'img']);
     expect(['mdx-components.tsx', 'src/mdx-components.tsx', 'app/mdx-components.tsx'].some((f) => existsSync(path.join(root, f)))).toBe(false);
     // The map is what the compiled MDX uses: Inspect becomes a native details/summary (EXPERIENCE a11y rules).
     const markup = await html('<Inspect title="More">\n\nBody.\n\n</Inspect>');

@@ -1,7 +1,8 @@
 // AD-4: the single MDX component map. There is no mdx-components.tsx; compile.ts passes this map to every body.
-// E02 adds CodeMorph and Concept here. Inspect lives in article/inspect.tsx (client: Back keeps its open state).
+// E02 adds CodeMorph and Concept here. Inspect lives in article/inspect.tsx (client: Back keeps its open state); Concept in article/concept.tsx.
 import Link from 'next/link';
 import type { ComponentPropsWithoutRef, ReactNode } from 'react';
+import { Concept } from '../article/concept';
 import { Inspect } from '../article/inspect';
 import { CodeMorph } from '../code-morph/code-morph';
 
@@ -60,4 +61,4 @@ function Diagram({ label, caption, children }: DiagramProps) {
   );
 }
 
-export const mdxComponents = { a: A, img: Img, Figure, Diagram, Inspect, CodeMorph };
+export const mdxComponents = { a: A, img: Img, Figure, Diagram, Inspect, CodeMorph, Concept };

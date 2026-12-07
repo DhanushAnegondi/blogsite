@@ -127,6 +127,26 @@ describe('rank', () => {
     expect(JSON.stringify(idx)).toBe(before);
   });
 
+  it('#179 a pasted repeat of one word ranks like the word, under 50ms on a 200 KB index', () => {
+    // 1,000 records of ~35 words, every one holding `batch` last, so each repeated term would rescan every record. The
+    // filler words are under MIN_FUZZY letters, so the time is the scan itself, not the typo check (the ranker's base cost
+    // on a 200 KB index is the E03-REQ-15 test below).
+    const filler = Array.from({ length: 34 }, (_, i) => `w${i}`).join(' ');
+    const idx = index(...Array.from({ length: 1000 }, (_, i) => article(`a-${i}`, `Record ${i}`, `${filler} batch`)));
+    expect(JSON.stringify(idx).length).toBeGreaterThan(200_000);
+    const single = rank(idx, 'batch'); // warm-up: builds the token cache
+    // Best of 3: a loaded runner (the full suite in parallel) can stall one call; a call over 1s is #179 itself, no retry.
+    const times: number[] = [];
+    let pasted = single;
+    do {
+      const t0 = performance.now();
+      pasted = rank(idx, 'batch '.repeat(5000));
+      times.push(performance.now() - t0);
+    } while (times.length < 3 && Math.min(...times) >= 50 && Math.max(...times) < 1000);
+    expect(slugs(pasted)).toEqual(slugs(single));
+    expect(Math.min(...times)).toBeLessThan(50);
+  });
+
   it('answers under 50ms on the real index', () => {
     // The real content/ once it holds an Article, the committed fixture until then (E03-REQ-15 does the same).
     const root = getArticles(contentRoot()).length > 0 ? contentRoot() : fixtures;

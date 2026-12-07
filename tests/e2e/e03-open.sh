@@ -184,9 +184,11 @@ ab mouse wheel 600 >/dev/null 2>&1
 ev "await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));return 'ok'" >/dev/null
 got="$(ev "return (document.elementFromPoint(640,700).closest('[data-palette-scrim]')!==null)+'|'+Math.round(scrollY)")"
 check "AC-90 a wheel over the backdrop does not scroll the page" "got $got" eq "$got" "true|$y0"
+# The index lands first (a non-empty status), so React does not re-render the list and move the cap after the injection.
+ev "for(let i=0;i<200&&!document.querySelector('[data-palette-dialog] [role=status]')?.textContent;i++)await new Promise(r=>setTimeout(r,50));return 'ok'" >/dev/null
 ev "const l=document.querySelector('[data-results] [role=listbox]');for(let i=0;i<20;i++){const o=document.createElement('div');o.setAttribute('role','option');o.textContent='Fixture row '+i;o.style.height='44px';l.append(o)}return 'ok'" >/dev/null
-got="$(ev "const r=document.querySelector('[data-results]');return r.clientHeight+'|'+(r.scrollHeight>r.clientHeight)")"
-check "AC-90 the results box caps at 8 rows of 44px (352px) and overflows with 20 rows" "got $got" eq "$got" "352|true"
+got="$(ev "const r=document.querySelector('[data-results]'),b=r.getBoundingClientRect(),o=[...r.querySelectorAll('[role=listbox] [role=option]')];return (o[7].getBoundingClientRect().bottom<=b.bottom+1)+'|'+(o[8].getBoundingClientRect().top>=b.bottom-1)+'|'+(r.scrollHeight>r.clientHeight)")"
+check "AC-90 the results box shows 8 options fully visible and overflows with 20 more rows" "got $got" eq "$got" "true|true|true"
 got="$(ev "const r=document.querySelector('[data-results]').getBoundingClientRect();return Math.round(r.left+r.width/2)+' '+Math.round(r.top+r.height/2)")"
 ab mouse move ${got% *} ${got#* } >/dev/null 2>&1
 ab mouse wheel 200 >/dev/null 2>&1
@@ -214,6 +216,9 @@ check "Phone: the panel is full width with 16px gutters, never clipped" "got $go
 got="$(ev "return getComputedStyle(document.querySelector('[data-palette-input]')).fontSize")"
 check "#189 phone: the palette input is 16px at 375, so iOS does not zoom on focus" "got $got" eq "$got" "16px"
 ab screenshot "$SHOTS_DIR/palette-open-375.png" >/dev/null 2>&1
+# A one-hit query: the empty-query list (#62) fills a phone, and a tap lands on the scrim's centre, now under the panel.
+ab fill "[data-palette-input]" idempotent >/dev/null 2>&1
+ev "for(let i=0;i<200&&document.querySelector('[data-palette-dialog] [role=status]')?.textContent!=='1 result';i++)await new Promise(r=>setTimeout(r,50));return 'ok'" >/dev/null
 ab tap "[data-palette-scrim]" >/dev/null 2>&1
 until_closed >/dev/null
 check "AC-5 touch: a tap on the scrim closes it, focus back on the top bar's Search" "got $(closed_state)|$(focus_is)" eq "$(closed_state)|$(focus_is)" "false|none||bar:Search"

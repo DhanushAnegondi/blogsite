@@ -1,13 +1,29 @@
 'use client';
 // The code-morph island: step tabs (APG tabs, automatic activation, roving tabindex), copy, and the sideways-wheel
-// guard. It reads panels from the server HTML (D5). Every step change goes through select(); #56 adds the morph there.
+// guard. It reads panels from the server HTML (D5). Every step change goes through select(), which hands it to the morph.
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { PILL, PILL_FACE, ROW, TABLIST, type IslandProps } from './code-morph-island';
 import { CopyButton } from './copy-button';
 
+// #56: the morph runner (Motion + the diff) loads on the first hover or focus of the tabs; until it is in, a step
+// change swaps at once.
+let runner: typeof import('./morph-runner') | null = null;
+let loading: Promise<void> | null = null;
+const loadRunner = () => {
+  loading ??= import('./morph-runner')
+    .then(async (m) => {
+      await m.ready();
+      runner = m;
+    })
+    .catch(() => {
+      loading = null; // offline or a failed chunk: the next hover tries again
+    });
+};
+
 export default function Tabs({ id, labels }: IslandProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [selected, setSelected] = useState(0);
+  const stopMorph = useRef(() => {});
   const block = () => ref.current!.closest<HTMLElement>('[data-code-morph]')!;
 
   useEffect(() => {
@@ -22,12 +38,16 @@ export default function Tabs({ id, labels }: IslandProps) {
   }, []);
 
   function select(next: number) {
-    block()
-      .querySelectorAll<HTMLElement>('[data-step]')
-      .forEach((panel, i) => {
+    if (next === selected) return;
+    const root = block();
+    const swap = () =>
+      root.querySelectorAll<HTMLElement>('[data-step]').forEach((panel, i) => {
         panel.classList.toggle('invisible', i !== next);
         panel.setAttribute('aria-hidden', String(i !== next));
       });
+    stopMorph.current(); // a change mid-morph ends the running one at rest, then morphs from there
+    if (runner) stopMorph.current = runner.runMorph(root, selected, next, swap);
+    else swap();
     setSelected(next);
   }
 
@@ -43,7 +63,7 @@ export default function Tabs({ id, labels }: IslandProps) {
   return (
     <div ref={ref} className={ROW}>
       {labels.length > 1 && (
-        <div role="tablist" aria-label="Code steps" className={TABLIST} onKeyDown={onKeyDown}>
+        <div role="tablist" aria-label="Code steps" className={TABLIST} onKeyDown={onKeyDown} onPointerOver={loadRunner} onFocus={loadRunner}>
           {labels.map((label, i) => (
             <button
               key={i}
