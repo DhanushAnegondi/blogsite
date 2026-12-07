@@ -67,9 +67,10 @@ off)
   check "AC-3 an RSC fetch of /suggestions answers 404" "got $got" eq "$got" 404
   ab open about:blank >/dev/null 2>&1
   ab set viewport 1440 900 >/dev/null 2>&1
-  open_page /nope "!!document.querySelector('[data-not-found-line]')"
+  NOT_FOUND="document.querySelector('[data-not-found-line]')?.textContent.startsWith('Nothing at')"
+  open_page /nope "$NOT_FOUND" || { echo "FAIL /nope never showed the no-signal card"; failed=1; }
   nope="$(ev "$H1")"
-  open_page /suggestions "!!document.querySelector('[data-not-found-line]')&&document.querySelector('[data-not-found-line]').textContent.startsWith('Nothing at')"
+  open_page /suggestions "$NOT_FOUND" || { echo "FAIL /suggestions never showed the no-signal card"; failed=1; }
   check "AC-3 /suggestions shows the no-signal card" "" eq "$(ev "!!document.querySelector('main figure svg')&&!!document.querySelector('[data-not-found-line]')")" true
   check "AC-3 its h1 reads 'Page not found', exactly like /nope (Jakob)" "got $(ev "$H1") vs $nope" eq "$(ev "$H1")|$nope" "Page not found|Page not found"
   got="$(ev "document.querySelectorAll('a[href=\"/suggestions\"]').length")"
