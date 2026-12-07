@@ -72,7 +72,10 @@ export default function PaletteRoot(props: PaletteRootProps) {
     const offBus = onPaletteOpen(() => {
       if (!isOpen.current) {
         const active = document.activeElement;
-        opener.current = active instanceof HTMLElement && active !== document.body ? active : null;
+        // Reopened while the close still runs: focus is still in the palette, and the opener from before still holds.
+        if (!active?.closest('[data-palette-dialog]')) {
+          opener.current = active instanceof HTMLElement && active !== document.body ? active : null;
+        }
         isOpen.current = true;
       }
       setState((s) => ({ open: true, request: s.request + 1 }));

@@ -121,7 +121,7 @@ export default function Palette({ open, request, takeOpener, onClose }: PaletteP
   }, [open, request]);
 
   // While open: the html flag, the scroll lock, and Back/Forward (or a page restored from the back-forward cache)
-  // close it, so history never shows a palette the reader did not just open (#155).
+  // close it, so history never shows a palette the reader did not just open (bug 155).
   useEffect(() => {
     if (!open) return;
     const html = document.documentElement;
@@ -167,7 +167,7 @@ export default function Palette({ open, request, takeOpener, onClose }: PaletteP
         onClose();
       }}
       onClose={() => open && onClose()}
-      className="fixed inset-0 m-0 size-full max-h-none max-w-none touch-none overflow-hidden overscroll-contain border-0 bg-transparent p-0 text-text backdrop:bg-transparent"
+      className="fixed inset-0 m-0 size-full max-h-none max-w-none touch-pinch-zoom overflow-hidden overscroll-contain border-0 bg-transparent p-0 text-text backdrop:bg-transparent"
     >
       <div ref={scrim} aria-hidden="true" data-palette-scrim onClick={onClose} className="absolute inset-0 bg-gray-1/80" />
       <div
