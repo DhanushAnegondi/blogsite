@@ -61,6 +61,36 @@ the feed resends a trade after a reconnect, and the producer has no way to know 
 Gold turns silver into one-minute bars with an open, a high, a low, a close and a volume. This is the only layer a
 person looks at, so it is the only layer where a wrong number does real harm.
 
+```python step title="Read the topic" source="patterns:streaming/bars.py#L1-L5"
+bars = (
+    spark.readStream.format("kafka")
+    .option("subscribe", "trades")
+    .load()
+)
+```
+
+```python step title="Parse and window" source="patterns:streaming/bars.py#L1-L7"
+bars = (
+    spark.readStream.format("kafka")
+    .option("subscribe", "trades")
+    .load()
+    .select(from_json(col("value").cast("string"), schema).alias("t"))
+    .groupBy(window("t.ts", "1 minute"))
+)
+```
+
+```python step title="Hold late trades" source="patterns:streaming/bars.py#L1-L9"
+bars = (
+    spark.readStream.format("kafka")
+    .option("subscribe", "trades")
+    .load()
+    .select(from_json(col("value").cast("string"), schema).alias("t"))
+    .withWatermark("t.ts", "2 minutes")
+    .groupBy(window("t.ts", "1 minute"))
+    .agg(first("t.price").alias("open"), max("t.price").alias("high"))
+)
+```
+
 <Figure caption="Bronze, silver and gold, in the order the data moves.">
   <svg viewBox="0 0 300 40" width="100%" aria-hidden="true"><rect x="0" y="5" width="90" height="30" rx="4" fill="currentColor" opacity=".2" /><rect x="105" y="5" width="90" height="30" rx="4" fill="currentColor" opacity=".35" /><rect x="210" y="5" width="90" height="30" rx="4" fill="currentColor" opacity=".5" /></svg>
 </Figure>
@@ -105,6 +135,11 @@ whether to rebuild the bar. Most days the side table stays empty.
 
 The first real failure was memory. Spark kept state for every minute it had ever seen because I never told it when a
 minute could be forgotten. A watermark fixed that, and it also made the late data rule explicit in the code.
+
+```python source="patterns:streaming/bars.py#L20-L21"
+late = trades.where(col("ts") < current_watermark()).withColumn("note", lit("missed the grace period"))
+late.writeStream.format("delta").option("checkpointLocation", "/chk/late").toTable("late_trades")
+```
 
 The second was the clock in Docker. One container drifted away from the others, and its timestamps made trades look
 late when they were not. The containers now share the host clock, and the gate checks for drift before it checks
