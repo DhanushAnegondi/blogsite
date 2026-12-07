@@ -51,6 +51,11 @@ jobs:
       - name: Build
         if: steps.pkg.outputs.present == 'true'
         run: npm run build
+      - name: First-load JS budget (AD-11)
+        if: steps.pkg.outputs.present == 'true'
+        run: |
+          bash tests/firstload.sh . index
+          bash tests/firstload.sh . about
       - name: Raw-sticker guard on the build output
         if: steps.pkg.outputs.present == 'true'
         env:
