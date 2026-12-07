@@ -8,8 +8,8 @@
 # Needs a dev server on the 4-series fixture:
 #   CONTENT_DIR=tests/fixtures/shell-content npm run dev -- -p 3101
 # Env: BASE_URL (default http://localhost:3101), SHOTS_DIR (default results/e01/shots).
-# No -e: every check prints PASS/FAIL. AC-5 is checked through the Search button's bus call (the palette itself is E03):
-# the Ctrl K path is skipped until E03 lands.
+# No -e: every check prints PASS/FAIL. AC-5 is checked through the Search button and through Ctrl K (the palette, E03):
+# either one closes the sheet and opens the palette, and Esc closes the palette again (#156, #188).
 set -uo pipefail
 
 BASE_URL="${BASE_URL:-http://localhost:3101}"
@@ -44,6 +44,10 @@ SCROLLFIT="return document.documentElement.scrollWidth<=window.innerWidth"
 expanded() { ev "return document.querySelector('[data-menu-button]').getAttribute('aria-expanded')"; }
 focus_is() { ev "const a=document.activeElement;return a.closest('[data-menu-sheet]')?(a.matches('[data-theme-toggle]')?'theme':a.matches('[data-search]')?'sheet-search':'sheet:'+a.textContent):a.matches('[data-menu-button]')?'menu':a.matches('[data-search]')?'search':a.matches('[data-wordmark]')?'wordmark':a.tagName"; }
 open_menu() { ab click "[data-menu-button]" >/dev/null 2>&1; settle; }
+# The palette (E03) is a modal dialog: wait on its open state (palette_wait true|false), never a fixed pause.
+palette_wait() { ev "for(let i=0;i<200;i++){if((document.querySelector('[data-palette-dialog]')?.open??false)===$1)return 'ok';await new Promise(r=>setTimeout(r,50))}return 'timeout'" >/dev/null; }
+# sheet expanded | dialog open | html data-palette | html overflow | page inert
+palette_state() { ev "const d=document.querySelector('[data-palette-dialog]');return document.querySelector('[data-menu-button]').getAttribute('aria-expanded')+'|'+(d?.open??false)+'|'+(document.documentElement.dataset.palette??'none')+'|'+document.documentElement.style.overflow+'|'+document.querySelector('[data-page]').inert"; }
 spacer() { ev "document.getElementById('fx-spacer')?.remove();const d=document.createElement('div');d.id='fx-spacer';d.style.height='4000px';document.body.append(d);return 'ok'" >/dev/null; }
 
 # --- AC-1: the bar at 375 (and #150, Selective attention, Fitts) --------------------------------------------------
@@ -140,7 +144,12 @@ open_menu
 ab click "[data-top-bar] [data-search]" >/dev/null 2>&1
 settle
 check "AC-5 Search (the palette bus) closes the sheet first" "" eq "$(expanded)" false
-echo "SKIP AC-5 Ctrl K while the sheet is open: the palette is E03; the bus call above is the same path"
+fresh / 375 812
+open_menu
+ab press Control+k >/dev/null 2>&1
+palette_wait true
+got="$(palette_state)"
+check "AC-5 Ctrl K while the sheet is open closes the sheet and opens the palette: one overlay, page locked" "got $got" eq "$got" "false|true|open|hidden|false"
 
 # --- #156: Search is the last control in the sheet ----------------------------------------------------------------------------
 fresh / 375 812
@@ -154,9 +163,13 @@ check "#156 and Tab from it wraps to the wordmark, nothing follows it" "got $(fo
 ab press Shift+Tab >/dev/null 2>&1
 ab screenshot "$SHOTS_DIR/topbar-menu-search-375.png" >/dev/null 2>&1
 ab press Enter >/dev/null 2>&1
-settle
-got="$(ev "return document.querySelector('[data-menu-button]').getAttribute('aria-expanded')+'|'+document.documentElement.style.overflow+'|'+document.querySelector('[data-page]').inert+'|'+getComputedStyle(document.querySelector('[data-menu-sheet]')).visibility")"
-check "#156 Enter on the sheet's Search closes the sheet (the palette bus ran), unlocks scroll, the page is live" "got $got" eq "$got" "false||false|hidden"
+palette_wait true
+got="$(palette_state)"
+check "#156 Enter on the sheet's Search closes the sheet and opens the palette (data-palette=open, page locked)" "got $got" eq "$got" "false|true|open|hidden|false"
+ab press Escape >/dev/null 2>&1
+palette_wait false
+got="$(palette_state)"
+check "#156 Esc closes the palette: scroll unlocked, data-palette gone, the page is live" "got $got" eq "$got" "false|false|none||false"
 fresh / 375 812
 open_menu
 ab click "[data-menu-sheet] [data-search]" >/dev/null 2>&1
