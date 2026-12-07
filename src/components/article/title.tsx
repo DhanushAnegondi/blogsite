@@ -13,10 +13,10 @@ export interface TitleProps {
 export default function Title({ title, summary }: TitleProps) {
   return (
     <>
-      <h1 className="text-title text-text">
+      <h1 className="text-h1-phone text-balance text-gray-12 md:text-h1">
         <StaggerText>{title}</StaggerText>
       </h1>
-      <p className="mt-1.5 text-ui text-text-secondary">
+      <p className="mt-[10.5px] text-ui text-text-secondary">
         <StaggerText>{summary}</StaggerText>
       </p>
     </>

@@ -59,20 +59,22 @@ done
 fresh /writing/nope 1280 800
 check "AC-3 /writing/nope renders the 404 page, not an article" "" eq "$(ev "return document.querySelectorAll('[data-article-body]').length+'|'+/404/.test(document.body.innerText)")" "0|true"
 
-# --- AC-4: column and type at 1440 ------------------------------------------------------------------------------------
+# --- AC-4: column and type at 1440 (sourcetms.md 7 after the restyle, #190) ------------------------------------------------------------------------------------
 fresh "$ARTICLE" 1440 900
 ab wait "[data-article-body] p" >/dev/null 2>&1
 read -r -d '' TYPE <<'JS'
 const body = document.querySelector('[data-article-body]');
 const col = body.closest('article').getBoundingClientRect().width;
+const rail = document.querySelector('[data-rail]').getBoundingClientRect();
 const ps = [...body.querySelectorAll(':scope > p')];
-const cs = getComputedStyle(ps[0]);
+const lead = getComputedStyle(ps[0]);
+const cs = getComputedStyle(ps[1]);
 const fl = getComputedStyle(ps[0], '::first-letter');
 const gaps = ps.slice(1).map((p, i) => p.previousElementSibling === ps[i] ? Math.round(p.getBoundingClientRect().top - ps[i].getBoundingClientRect().bottom) : null).filter((g) => g !== null);
-const above = (sel) => [...body.querySelectorAll(sel)].map((h) => Math.round(h.getBoundingClientRect().top - h.previousElementSibling.getBoundingClientRect().bottom));
+const above = (sel) => [...body.querySelectorAll(sel)].filter((h) => h.previousElementSibling.tagName === 'P').map((h) => Math.round(h.getBoundingClientRect().top - h.previousElementSibling.getBoundingClientRect().bottom));
 return [
-  'col=' + Math.round(col), 'size=' + cs.fontSize, 'lh=' + cs.lineHeight, 'font=' + (/Inter/i.test(cs.fontFamily) ? 'inter' : cs.fontFamily),
-  'capFont=' + (/Pirata/i.test(fl.fontFamily) ? 'pirata' : fl.fontFamily), 'capSize=' + fl.fontSize, 'capFloat=' + fl.float,
+  'col=' + Math.round(col), 'form=' + (document.body.clientWidth - 2 * rail.width - 80), 'lead=' + lead.fontSize + '/' + lead.lineHeight, 'size=' + cs.fontSize, 'lh=' + cs.lineHeight, 'font=' + (/Inter/i.test(cs.fontFamily) ? 'inter' : cs.fontFamily),
+  'capSize=' + fl.fontSize, 'capFloat=' + fl.float,
   'gaps=' + [...new Set(gaps)].join(','), 'h2=' + [...new Set(above(':scope > h2'))].join(','), 'h3=' + [...new Set(above(':scope > h3'))].join(','),
   'h2w=' + getComputedStyle(body.querySelector('h2')).fontWeight, 'pirataElsewhere=' + [...document.querySelectorAll('main *')].filter((e) => /Pirata/i.test(getComputedStyle(e).fontFamily)).length,
 ].join(';');
@@ -80,13 +82,14 @@ JS
 got="$(printf '%s' "$TYPE" | ev)"
 echo "info  1440 type: $got"
 kv() { printf '%s' "$got" | tr ';' '\n' | awk -F= -v k="$1" '$1==k{print $2}'; }
-check "AC-4 column is 620px wide" "col $(kv col)" eq "$(kv col)" 620
-check "AC-4 body is Inter 17/28" "$(kv font) $(kv size)/$(kv lh)" eq "$(kv font) $(kv size)/$(kv lh)" "inter 17px/28px"
-check "AC-4 ::first-letter is a Pirata One 78px drop cap, floated" "$(kv capFont) $(kv capSize) $(kv capFloat)" eq "$(kv capFont) $(kv capSize) $(kv capFloat)" "pirata 78px left"
-check "AC-4 20px between paragraphs" "gaps $(kv gaps)" eq "$(kv gaps)" 20
-check "AC-4 48px above every h2" "got $(kv h2)" eq "$(kv h2)" 48
-check "DESIGN.md 32px above every h3" "got $(kv h3)" eq "$(kv h3)" 32
-check "design.md h2 weight 500" "got $(kv h2w)" eq "$(kv h2w)" 500
+# The shell owns the column (#190 AC-3): layout width - 2 x rail - 80 (body.clientWidth: the stable gutter is outside it).
+check "AC-4 column = layout width - 2 x rail - 80 (+-1px)" "col $(kv col), want $(kv form)" near "$(kv col)" "$(kv form)" 1
+check "AC-4 body is Inter 17/28.05" "$(kv font) $(kv size)/$(kv lh)" eq "$(kv font) $(kv size)/$(kv lh)" "inter 17px/28.05px"
+check "AC-4 first paragraph is the 18/28.8 lead with no drop cap (D2: ::first-letter 18px, no float)" "$(kv lead) $(kv capSize) $(kv capFloat)" eq "$(kv lead) $(kv capSize) $(kv capFloat)" "18px/28.8px 18px none"
+check "AC-4 24px between paragraphs" "gaps $(kv gaps)" eq "$(kv gaps)" 24
+check "AC-4 24px above every h2 that follows a paragraph" "got $(kv h2)" eq "$(kv h2)" 24
+check "sourcetms 7 36px above every h3 that follows a paragraph" "got $(kv h3)" eq "$(kv h3)" 36
+check "sourcetms 7 h2 weight 600" "got $(kv h2w)" eq "$(kv h2w)" 600
 check "INV-13 Pirata One on no element in main (the drop cap is a pseudo-element)" "got $(kv pirataElsewhere)" eq "$(kv pirataElsewhere)" 0
 
 # --- AC-6: source list ------------------------------------------------------------------------------------------------
@@ -96,7 +99,13 @@ const priv = items.find((li) => li.textContent.includes('streaming-platform'));
 const pub = items.find((li) => li.textContent.includes('pipeline-patterns'));
 const a = pub && pub.querySelector('a');
 const r = a ? a.getBoundingClientRect() : { width: 0, height: 0 };
+const sec = document.querySelector('section[aria-label="Sources"]');
+const h2 = getComputedStyle(sec.querySelector('h2'));
+const list = getComputedStyle(sec.querySelector('ol,ul'));
+const li = getComputedStyle(items[0]);
+const gap = items.length > 1 ? Math.round((items[1].getBoundingClientRect().top - items[0].getBoundingClientRect().bottom) * 100) / 100 : -1;
 return [
+  'h2=' + h2.fontSize + '/' + h2.lineHeight + '/' + h2.fontWeight, 'listMy=' + list.marginTop + '/' + list.marginBottom, 'li=' + li.fontSize + '/' + li.lineHeight, 'gap=' + gap,
   'n=' + items.length, 'privLinks=' + (priv ? priv.querySelectorAll('a,[href]').length : -1), 'privText=' + (priv ? /private repo/.test(priv.textContent) : false),
   'pubHref=' + (a ? a.getAttribute('href') : 'none'), 'pubBox=' + Math.round(r.width) + 'x' + Math.round(r.height),
   'last=' + (document.querySelector('section[aria-label="Sources"]').compareDocumentPosition(document.querySelector('[data-article-body]')) & Node.DOCUMENT_POSITION_PRECEDING ? 'after-body' : 'before-body'),
@@ -108,8 +117,13 @@ check "AC-6 two sources, as in the frontmatter" "n $(kv n)" eq "$(kv n)" 2
 check "AC-6 private repo named with no link (INV-18)" "links $(kv privLinks), text $(kv privText)" eq "$(kv privLinks)|$(kv privText)" "0|true"
 check "AC-6 public source links its frontmatter url" "href $(kv pubHref)" eq "$(kv pubHref)" "https://github.com/dhanush/pipeline-patterns/blob/0a1b2c3/streaming/bars.py"
 check "AC-6 source list sits after the body" "" eq "$(kv last)" after-body
+check "sourcetms 7 Sources h2 is the article h2 (16/20.8/600)" "got $(kv h2)" eq "$(kv h2)" "16px/20.8px/600"
+check "sourcetms 7 Sources list my 21px, items 15/20.6, 8.75px apart" "$(kv listMy) $(kv li) gap $(kv gap)" eq "$(kv listMy) $(kv li) $(kv gap)" "21px/21px 15px/20.6px 8.75"
+# Hit rows: 44px under 768 only; from 768 the row pitch follows the reference (#184 lead decision, WCAG 2.5.8 spacing).
+fresh "$ARTICLE" 375 812
+got="$(printf '%s' "$SOURCES" | ev)"
 h="$(kv pubBox)"; h="${h#*x}"
-check "INV-6 source link is at least 44px tall" "box $(kv pubBox)" ge "$h" 44
+check "INV-6 375px source link is at least 44px tall" "box $(kv pubBox)" ge "$h" 44
 
 # --- AC-5 + UX laws: cover box, CLS, LCP, no animation on prose while scrolling, per tier ----------------------------------
 read -r -d '' VITALS <<'JS'
@@ -145,7 +159,7 @@ return [
   'anims=' + bodyAnims, 'styleMutations=' + styleMutations, 'wide=' + (document.documentElement.scrollWidth > innerWidth),
 ].join(';');
 JS
-for tier in "1440 900 180x225" "1280 800 180x225" "768 1024 180x225" "375 812 96x120" "320 640 96x120"; do
+for tier in "1440 900 96x120" "1280 800 96x120" "768 1024 96x120" "375 812 96x120" "320 640 96x120"; do # D3: one 96x120 box at every width
   set -- $tier
   w="$1" hgt="$2" box="$3"
   fresh "$ARTICLE" "$w" "$hgt"

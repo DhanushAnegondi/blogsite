@@ -57,8 +57,8 @@ export function Inspect({ title, children }: InspectProps) {
   }, []);
 
   return (
-    <details ref={ref} data-inspect="" className="group my-6 rounded-tile border border-hairline bg-tile">
-      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-4 rounded-tile px-4 text-ui font-medium text-text marker:hidden [&::-webkit-details-marker]:hidden after:size-2 after:shrink-0 after:rotate-45 after:border-r-[1.5px] after:border-b-[1.5px] after:border-current after:transition-transform after:duration-(--dur-plate) after:content-[''] group-open:after:-rotate-135">
+    <details ref={ref} data-inspect="" className="group my-6 rounded-[12px] border border-hairline bg-tile">
+      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-4 rounded-[12px] px-4 text-ui font-medium text-text marker:hidden [&::-webkit-details-marker]:hidden after:size-2 after:shrink-0 after:rotate-45 after:border-r-[1.5px] after:border-b-[1.5px] after:border-current after:transition-transform after:duration-(--dur-plate) after:content-[''] group-open:after:-rotate-135">
         {title}
       </summary>
       <div className="px-4 pt-1">{children}</div>

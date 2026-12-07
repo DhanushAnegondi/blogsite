@@ -17,6 +17,13 @@ const onServer = () => '';
 const onLive = () => true;
 const notLive = () => false;
 
+// sourcetms.md 9: label left, where it goes right. The index is first: it is the way back.
+const ELSEWHERE = [
+  { href: '/', label: 'Writing', hint: 'the index, newest first' },
+  { href: '/about', label: 'About', hint: 'who writes this' },
+  { href: '/design', label: 'Design', hint: 'how this site is set' },
+];
+
 export default function NotFoundCard() {
   const hint = keyHint(useSyncExternalStore(noop, platform, onServer));
   const pathname = usePathname();
@@ -25,25 +32,40 @@ export default function NotFoundCard() {
   return (
     <>
       <QslCard variant="no-signal" path={path} sticker="/stickers/hello-160@2x.webp" />
-      <p data-not-found-line className="mt-6 text-body text-text">
-        {path ? `Nothing at ${path}.` : 'Nothing here.'} The index lists everything that is live.
+      <h1 className="mt-6 text-h1-phone md:text-label md:font-medium">Page not found</h1>
+      <p data-not-found-line className="mt-2 max-w-[60ch] text-label text-text-secondary">
+        {path ? (
+          <>
+            Nothing at <code className="rounded-cover bg-gray-3 px-[5.25px] py-[1.75px] font-mono text-[0.92em]">{path}</code>.
+          </>
+        ) : (
+          'Nothing here.'
+        )}{' '}
+        The index lists everything that is live.
       </p>
-      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-3">
-        <Link
-          href="/"
-          data-not-found-index
-          className="inline-flex h-11 items-center rounded-row border border-hairline px-4 text-ui text-text hover:bg-gray-3"
-        >
-          Go to the index
-        </Link>
-        <p data-not-found-hint className="text-ui text-gray-11 max-lg:hidden">
-          Or press{' '}
-          <kbd data-key-hint className="rounded-sm border border-b-2 border-hairline px-1.5 font-sans text-meta text-gray-11">
-            {hint}
-          </kbd>{' '}
-          to search.
-        </p>
-      </div>
+      <h2 className="mt-12 text-label font-medium">Elsewhere</h2>
+      <ul className="mt-3 list-none p-0">
+        {ELSEWHERE.map(({ href, label, hint: what }, i) => (
+          <li key={href}>
+            <Link
+              href={href}
+              data-not-found-row
+              data-not-found-index={i === 0 ? '' : undefined}
+              className="relative isolate -mx-[10.5px] flex min-h-11 items-center justify-between gap-4 rounded-row px-[10.5px] text-ui text-gray-12 before:absolute before:inset-x-0 before:inset-y-1 before:-z-10 before:opacity-0 before:transition-opacity before:dot-plate hover:before:opacity-100 focus-visible:before:opacity-100"
+            >
+              <span>{label}</span>
+              <span className="text-text-secondary">{what} →</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <p data-not-found-hint className="mt-6 text-label text-text-secondary max-lg:hidden">
+        Or press{' '}
+        <kbd data-key-hint className="rounded-cover border border-hairline px-1.5 font-sans text-small text-gray-11">
+          {hint}
+        </kbd>{' '}
+        to search.
+      </p>
     </>
   );
 }

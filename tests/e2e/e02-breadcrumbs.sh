@@ -108,6 +108,7 @@ check "AC-2 exactly one crumb has aria-current=page, the last one" "$(ev "return
 check "AC-2 the current crumb is a link to this very page" "" eq "$(ev "return document.querySelector('$NAV a[aria-current=page]').pathname")" "$ARTICLE"
 check "crumbs: separators are hidden from assistive tech, the list is an ol of 3" "" eq "$(ev "const n=document.querySelector('$NAV');return n.querySelectorAll('ol > li').length+'|'+[...n.querySelectorAll('svg')].every((s)=>s.getAttribute('aria-hidden')==='true')")" "3|true"
 check "crumbs: current is gray-12 (text), the others gray-11 (text-secondary)" "" eq "$(ev "const a=[...document.querySelectorAll('$NAV a')].map((x)=>getComputedStyle(x).color);return String(a[2]===getComputedStyle(document.body).color&&a[0]===a[1]&&a[0]!==a[2])")" true
+check "sourcetms 10.3 D3: every crumb is 14px/21px (text-ui)" "" eq "$(ev "return [...new Set([...document.querySelectorAll('$NAV li')].map((l)=>getComputedStyle(l).fontSize+'/'+getComputedStyle(l).lineHeight))].join(',')")" "14px/21px"
 check "crumbs: every link carries data-press (the 0.97 press from the shared rule)" "" eq "$(ev "return document.querySelectorAll('$NAV a[data-press]').length")" 3
 
 # --- UX / INV-6 (Fitts): every crumb at least 44x44 at 375 and 1280, and the whole box is the hit area -----------------------

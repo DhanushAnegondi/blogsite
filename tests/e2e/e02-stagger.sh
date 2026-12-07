@@ -140,7 +140,9 @@ done
 fresh "$ARTICLE" 1280 800
 snap="$(ab snapshot 2>/dev/null)"
 check "AC-3 snapshot: heading level 1 named with the full title" "" eq "$(printf '%s' "$snap" | grep -c "heading \"$TITLE\" \[.*level=1")" 1
-check "AC-3 snapshot: the line is read once (one node per word, no hidden second copy)" "" eq "$(printf '%s' "$snap" | grep -c 'StaticText "Streaming"$')|$(printf '%s' "$snap" | grep -c "StaticText \"$TITLE\"")" "1|0"
+# Scoped to the h1's subtree: the breadcrumb's last crumb names the page with the whole title (#2), which is not the h1.
+h1tree="$(printf '%s' "$snap" | awk -v t="heading \"$TITLE\" [" 'i && match($0,/^ */) && RLENGTH<=d {exit} i {print} index($0,t) && /level=1/ {i=1; match($0,/^ */); d=RLENGTH}')"
+check "AC-3 snapshot: the line is read once (one node per word, no hidden second copy)" "" eq "$(printf '%s' "$h1tree" | grep -c 'StaticText "Streaming"$')|$(printf '%s' "$h1tree" | grep -c "StaticText \"$TITLE\"")|$(printf '%s' "$snap" | grep -c 'StaticText "Streaming"$')" "1|0|1"
 ab screenshot "$SHOTS_DIR/stagger-1280.png" >/dev/null 2>&1
 fresh "$ARTICLE" 375 812
 ab screenshot "$SHOTS_DIR/stagger-375.png" >/dev/null 2>&1

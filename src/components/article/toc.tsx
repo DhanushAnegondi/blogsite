@@ -76,17 +76,17 @@ export function trackHeadings(
   };
 }
 
-// Mockup article.html: 12/16 links in a 1px gray-4 rail, the current one gray-12 on a 2px rail (the padding gives the
+// sourcetms.md 10.3: 14/21 links (gray-11) in a 1px gray-4 rail, the current one gray-12 on a 2px rail (the padding gives the
 // pixel back, so nothing shifts). Rows are 44px (INV-6); h3 sits 12px deeper. The colour change takes --dur-colour, which
 // is 0 under reduced motion (INV-4). Focus rings are inset: the list scrolls when it is taller than the window, which
 // would clip an outside ring.
 const LINK =
-  'flex min-h-11 items-center border-l border-hairline py-1 text-meta text-text-secondary transition-colors duration-(--dur-colour) ease-(--ease) hover:text-text focus-visible:-outline-offset-2 aria-[current]:border-l-2 aria-[current]:border-gray-12 aria-[current]:text-text';
+  'flex min-h-11 items-center border-l border-hairline py-1 text-ui text-text-secondary transition-colors duration-(--dur-colour) ease-(--ease) hover:text-text focus-visible:-outline-offset-2 aria-[current]:border-l-2 aria-[current]:border-gray-12 aria-[current]:text-text';
 const INDENT = { 2: 'pl-2.5 aria-[current]:pl-[9px]', 3: 'pl-[22px] aria-[current]:pl-[21px]' } as const;
 
 /**
- * The sticky "In this post" list from 1200px (E02-REQ-05/06). The layout owns the breakpoint: this renders inside a slot
- * that is only shown at 1200px and up, and that slot stretches the full article height so this root can be
+ * The sticky "In this post" list from 1280px (E02-REQ-05/06, issue 190 D1). The layout owns the breakpoint: this renders inside a slot
+ * that is only shown at 1280px and up, and that slot stretches the full article height so this root can be
  * `position: sticky` (no transformed ancestor: Lenis moves the document, not a wrapper). Links are plain `#id` anchors:
  * the provider sends mouse clicks through `scrollToId`, and keyboard or reduced-motion activation scrolls natively to
  * the same --anchor-offset. The mark is set on the links already in the page, so a runtime that never loads leaves a
@@ -128,7 +128,7 @@ export default function Toc({ headings }: TocProps) {
       data-lenis-prevent
       className="sticky top-12 max-h-[calc(100dvh-6rem)] overflow-y-auto"
     >
-      <p className="mb-2 text-meta font-medium text-text">In this post</p>
+      <p className="mb-2 text-ui font-medium text-text">In this post</p>
       {headings.map((h) => (
         <a
           key={h.id}

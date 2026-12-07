@@ -1,6 +1,6 @@
 'use client';
 
-// The top bar under 1024px (E01-REQ-07, E01-REQ-29, E01-REQ-39): 56px, the compact wordmark left, Menu then Search right
+// The top bar under 1024px (E01-REQ-07, E01-REQ-29, E01-REQ-39): 56px, the 32px mark left (issue 177), Menu then Search right
 // (Search last, E01-REQ-40). It scrolls away with the page. Menu opens the sheet (menu-sheet.tsx); while it is open the
 // page behind is locked (lockScroll, AD-19) and inert, Tab stays in the bar and the sheet, Esc or a second Menu press
 // closes it and focus goes back to Menu. At most one overlay: opening the palette closes the sheet.
@@ -13,6 +13,7 @@ import { IconButton } from '../ui/icons';
 import { MENU_SHEET_ID, MenuSheet } from './menu-sheet';
 import { sheetOn, wrapTab, type SheetState } from './menu-sheet-logic';
 import type { NavItem } from './nav-items';
+import { Mark } from './identity';
 import { SearchButton } from './search-button';
 
 const FOCUSABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -78,9 +79,9 @@ export default function TopBar({ items }: { items: NavItem[] }) {
   };
 
   return (
-    <header ref={header} data-top-bar className="flex h-14 items-center justify-between px-4 md:px-6 lg:hidden">
-      <Link href="/" data-wordmark className="inline-flex min-h-11 items-center rounded-sm font-display text-wordmark-compact text-gray-12">
-        dhanush
+    <header ref={header} data-top-bar className="flex h-14 items-center justify-between px-5 md:px-10 lg:hidden">
+      <Link href="/" data-wordmark aria-label="Dhanush Anegondi, home" className="-ml-1.5 inline-flex size-11 items-center justify-center rounded-sm">
+        <Mark />
       </Link>
       <div className="flex items-center gap-1">
         <IconButton

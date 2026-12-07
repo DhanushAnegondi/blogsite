@@ -57,19 +57,28 @@ describe('key hint (EXPERIENCE: Paradox of the active user)', () => {
 describe('search button (E01-REQ-40, AC-6)', () => {
   afterEach(() => vi.resetModules());
 
-  it('shows the key hint inline and a click opens the palette through the bus', async () => {
+  it('is icon-only (#177): the name and the key hint live in its tooltip; a click opens the palette through the bus', async () => {
     let captured: Record<string, unknown> = {};
+    let tip: { label?: string; shortcut?: string } = {};
     vi.doMock('../../src/components/ui/icons', () => ({
       IconButton: (props: Record<string, unknown>) => {
         captured = props;
-        return createElement('button', null, props.children as ReactNode);
+        return createElement('button', { 'aria-label': props.label as string }, props.children as ReactNode);
+      },
+    }));
+    vi.doMock('../../src/components/ui/tooltip', () => ({
+      useTooltip: (o: { label: string; shortcut?: string }) => {
+        tip = o;
+        return { 'aria-label': o.label };
       },
     }));
     const { SearchButton } = await import('../../src/components/shell/search-button');
     const html = renderToStaticMarkup(createElement(SearchButton));
-    expect(html).toContain('Search');
-    expect(html).toContain('Ctrl K');
+    expect(html).toBe('<button aria-label="Search"></button>'); // no visible text, no kbd chip
+    expect(tip).toEqual({ label: 'Search', shortcut: 'Ctrl K' });
     expect(captured.icon).toBe('search');
+    expect(captured['aria-keyshortcuts']).toBe('Control+K Meta+K');
+    vi.doUnmock('../../src/components/ui/tooltip');
     const opened = vi.fn();
     const off = onPaletteOpen(opened);
     (captured.onClick as () => void)();

@@ -57,7 +57,9 @@ describe('top bar (E01-REQ-07, E01-REQ-29)', () => {
     vi.doMock('../../src/components/ui/icons', () => mockIcons(seen));
     vi.doMock('next/navigation', () => ({ usePathname: () => '/' }));
     const { default: TopBar } = await import('../../src/components/shell/top-bar');
-    return { html: renderToStaticMarkup(createElement(TopBar, { items })), seen };
+    const { TooltipGroup } = await import('../../src/components/ui/tooltip');
+    // The shell mounts the TooltipGroup; Search reads it for its label and shortcut (icon-only since issue 177).
+    return { html: renderToStaticMarkup(createElement(TooltipGroup, null, createElement(TopBar, { items }))), seen };
   }
 
   it('lists wordmark, Menu, then Search in the bar, with Menu collapsed', async () => {
@@ -89,7 +91,7 @@ describe('top bar (E01-REQ-07, E01-REQ-29)', () => {
     const sheet = html.slice(html.indexOf('id="menu-sheet"'));
     const search = sheet.indexOf('data-search');
     expect(search).toBeGreaterThan(sheet.lastIndexOf('About'));
-    expect(sheet.slice(search)).toContain('Search');
+    expect(sheet.slice(sheet.lastIndexOf('<button', search), search)).toContain('aria-label="Search"'); // icon-only: the name is the label
     const after = sheet.slice(sheet.indexOf('</button>', search));
     expect(after).not.toMatch(/<button|<a /);
   }, 30_000);
