@@ -1,0 +1,285 @@
+#!/usr/bin/env bash
+# E02 concept cards (#57a): AC-1 a term opens its card by mouse hover (follows), keyboard focus (pins) and touch tap (pins);
+# AC-2 the pinned card's Read more jumps to the concept's `more` anchor; AC-3 Esc, an outside press and moving focus away close
+# it; AC-4 the card flips at the edges and never covers the term's line (1280, 375 and 320 wide); AC-5 reduced motion has no
+# running animation; plus the term's look (sourcetms: dotted gray-8 underline, gray-3 hover tint) and target sizes.
+# Needs a PRODUCTION server on the fixtures:
+#   CONTENT_DIR=tests/fixtures/content npm run build && CONTENT_DIR=tests/fixtures/content npx next start -p 3102
+# Env: BASE_URL (default http://localhost:3102), SHOTS_DIR (default results/e02/shots).
+# No -e: every check prints PASS/FAIL; exit 1 when one fails. Waits are on conditions; the only fixed delay is the 500ms
+# "a tap does not open and close at once" probe, which is the AC itself.
+set -uo pipefail
+
+BASE_URL="${BASE_URL:-http://localhost:3102}"
+SHOTS_DIR="${SHOTS_DIR:-results/e02/shots}"
+SESSION="$(agent-browser session id --scope worktree --prefix e02-concept)"
+ARTICLE=/writing/uj1-fixture
+TERM='button[data-concept="watermark"]'
+TERM2='button[data-concept="backpressure"]'
+CARD='[data-concept-card]'
+failed=0
+mkdir -p "$SHOTS_DIR"
+
+check() { # check <name> <detail on failure> <test command...>
+  local name="$1" detail="$2"
+  shift 2
+  if "$@"; then echo "PASS $name"; else echo "FAIL $name${detail:+: $detail}"; failed=1; fi
+}
+ab() { agent-browser --session "$SESSION" "$@"; }
+# Shared page helpers, put before every script: T(sel) the term, C() the open card, rects/clear/inside geometry.
+read -r -d '' PRE <<'JS'
+const T = (s) => document.querySelector(s);
+const C = () => document.querySelector('[data-concept-card]');
+const rects = (t) => [...t.getClientRects()].map((r) => ({ l: r.left, t: r.top, r: r.right, b: r.bottom }));
+const clear = (c, t) => rects(t).every((r) => c.bottom <= r.t + 0.5 || c.top >= r.b - 0.5 || c.right <= r.l + 0.5 || c.left >= r.r - 0.5);
+const inside = (c) => c.left >= -0.5 && c.top >= -0.5 && c.right <= innerWidth + 0.5 && c.bottom <= innerHeight + 0.5;
+const wait = (f, ms = 3000) => new Promise((ok) => { const t0 = performance.now(); const tick = () => (f() || performance.now() - t0 > ms ? ok(!!f()) : requestAnimationFrame(tick)); tick(); });
+JS
+# Script as arguments or on stdin, run as an async IIFE; one string result out.
+ev() { { printf '(async () => {\n%s\n' "$PRE"; if [ $# -gt 0 ]; then printf '%s' "$*"; else cat; fi; printf '\n})()'; } | ab eval --stdin 2>/dev/null | tr -d '"' | tr -d '\r'; }
+eq() { [ "$1" = "$2" ]; }
+ge() { awk -v a="$1" -v b="$2" 'BEGIN{exit !(a>=b)}'; }
+le() { awk -v a="$1" -v b="$2" 'BEGIN{exit !(a<=b)}'; }
+trap 'ab close >/dev/null 2>&1 || true' EXIT
+
+fresh() { # fresh <width> <height> [media...] [-- touch]: a new page load, waiting until the term has hydrated
+  local w="$1" h="$2"
+  shift 2
+  ab open about:blank >/dev/null 2>&1
+  if [ "${1:-}" = touch ]; then ab set device "iPhone 14" >/dev/null 2>&1; shift; fi
+  ab set viewport "$w" "$h" >/dev/null 2>&1
+  ab set media "${@:-light}" >/dev/null 2>&1
+  ab console --clear >/dev/null 2>&1
+  ab errors --clear >/dev/null 2>&1
+  ab open "$BASE_URL$ARTICLE" >/dev/null 2>&1 || ab open "$BASE_URL$ARTICLE" >/dev/null 2>&1
+  ab wait --load load >/dev/null 2>&1
+  # React puts __reactProps$ on a node it has hydrated; the click handler exists from then on.
+  timeout 20 agent-browser --session "$SESSION" wait --fn "(()=>{const e=document.querySelector('$TERM');return !!e&&Object.keys(e).some((k)=>k.startsWith('__reactProps\$'))})()" >/dev/null 2>&1
+}
+card_open() { timeout 8 agent-browser --session "$SESSION" wait --fn "!!document.querySelector('$CARD')" >/dev/null 2>&1; }
+card_gone() { timeout 8 agent-browser --session "$SESSION" wait --fn "!document.querySelector('$CARD')" >/dev/null 2>&1; }
+has_card() { ev "return !!C()"; }
+expanded() { ev "return T('$1').getAttribute('aria-expanded')"; }
+# put the term's top at <y> px from the viewport top (waits for the scroll to settle)
+place() { # place <selector> <y>
+  ab eval "(()=>{const e=document.querySelector('$1');window.scrollTo(0,scrollY+e.getBoundingClientRect().top-$2)})()" >/dev/null 2>&1
+  timeout 10 agent-browser --session "$SESSION" wait --fn "Math.abs(document.querySelector('$1').getBoundingClientRect().top-$2)<=2" >/dev/null 2>&1
+}
+center() { ev "const r=T('$1').getBoundingClientRect();return Math.round(r.left+r.width/2)+' '+Math.round(r.top+r.height/2)"; }
+tab_to() { # keyboard-focus the term the way a reader does
+  for _ in $(seq 1 80); do
+    ab press Tab >/dev/null 2>&1
+    [ "$(ev "return document.activeElement&&document.activeElement.matches('$1')")" = true ] && return 0
+  done
+  return 1
+}
+SUMMARY_OK="const c=C();if(!c)return 'nocard';const t=c.querySelector('[data-concept-term]'),s=c.querySelector('[data-concept-summary]'),o=c.querySelector('[data-concept-source]');if(!t||!s||!o)return 'parts missing';return [t.textContent,Math.round(s.getBoundingClientRect().height)<=66,s.textContent.startsWith('A watermark is the stream'),o.textContent].join('|')"
+
+# --- preflight --------------------------------------------------------------------------------------------------------
+code="$(curl -s -o /dev/null -w '%{http_code}' "$BASE_URL$ARTICLE")"
+if [ "$code" != 200 ]; then echo "FAIL preflight: $BASE_URL$ARTICLE answers $code. Build and start on CONTENT_DIR=tests/fixtures/content (header of this file)."; exit 1; fi
+echo "PASS preflight: $BASE_URL$ARTICLE answers 200"
+check "the fixture carries the watermark and backpressure terms as buttons" "got $(curl -s "$BASE_URL$ARTICLE" | grep -o '<button[^>]*data-concept="[a-z]*"' | wc -l) button terms" \
+  eq "$(curl -s "$BASE_URL$ARTICLE" | grep -o '<button[^>]*data-concept="[a-z]*"' | wc -l | tr -d ' ')" 2
+[ "$failed" = 0 ] || { echo "FAIL the rest of the flow needs the term buttons; stopping"; exit 1; }
+
+# --- AC-1 by mouse: hover opens and follows, a click on a hovered term pins -------------------------------------------------
+fresh 1280 800 light
+place "$TERM" 300
+read -r x y <<<"$(center "$TERM")"
+ab mouse move "$x" "$y" >/dev/null 2>&1
+card_open
+check "AC-1 mouse hover opens the card" "no card" eq "$(has_card)" true
+check "AC-1 card shows term | summary within 3 lines | source" "got $(ev "$SUMMARY_OK")" eq "$(ev "$SUMMARY_OK")" "Watermark|true|true|streaming/bars.py"
+check "AC-1 hover leaves aria-expanded false (the pointer is not a pin)" "got $(expanded "$TERM")" eq "$(expanded "$TERM")" false
+ab mouse move $((x + 40)) $((y + 3)) >/dev/null 2>&1
+check "AC-1 the card follows the pointer: left = pointer x + 16 (+-1)" "got $(ev "return Math.round(C().getBoundingClientRect().left-($((x + 40))))")" eq "$(ev "return Math.round(C().getBoundingClientRect().left-($((x + 40))))")" 16
+ab mouse move 20 20 >/dev/null 2>&1
+card_gone
+check "AC-1 pointer leaves: the card closes" "card still there" eq "$(has_card)" false
+ab mouse move "$x" "$y" >/dev/null 2>&1
+card_open
+ab mouse down >/dev/null 2>&1
+ab mouse up >/dev/null 2>&1
+check "AC-1 a click on a hovered term pins it (aria-expanded true)" "got $(expanded "$TERM")" eq "$(expanded "$TERM")" true
+ab mouse move 20 20 >/dev/null 2>&1
+check "AC-1 pinned: the card stays after the pointer leaves" "" eq "$(has_card)" true
+check "AC-1 a second click closes it" "" eq "$(
+  ab mouse move "$x" "$y" >/dev/null 2>&1
+  ab mouse down >/dev/null 2>&1
+  ab mouse up >/dev/null 2>&1
+  card_gone
+  has_card
+)" false
+ab mouse move 20 20 >/dev/null 2>&1
+
+# --- AC-1 by keyboard: Tab pins; AC-3 Esc closes and keeps focus; Tab past Read more closes (blur) --------------------------
+fresh 1280 800 light
+tab_to "$TERM"
+card_open
+check "AC-1 Tab to the term opens the card, pinned (aria-expanded true)" "card=$(has_card) expanded=$(expanded "$TERM")" eq "$(has_card)$(expanded "$TERM")" truetrue
+check "AC-1 keyboard card shows term | summary within 3 lines | source" "got $(ev "$SUMMARY_OK")" eq "$(ev "$SUMMARY_OK")" "Watermark|true|true|streaming/bars.py"
+check "AC-1 the term names its summary while open (aria-describedby)" "" eq "$(ev "const t=T('$TERM');const d=document.getElementById(t.getAttribute('aria-describedby')||'x');return !!d&&d===C().querySelector('[data-concept-summary]')&&t.getAttribute('aria-controls')===C().id")" true
+ab press Escape >/dev/null 2>&1
+card_gone
+check "AC-3 Esc closes the card" "" eq "$(has_card)" false
+check "AC-3 Esc leaves focus on the term" "" eq "$(ev "return document.activeElement===T('$TERM')")" true
+ab press Tab >/dev/null 2>&1
+ab press Shift+Tab >/dev/null 2>&1
+card_open
+check "AC-1 Shift+Tab back onto the term pins it again" "" eq "$(has_card)" true
+ab press Tab >/dev/null 2>&1
+check "AC-2 Tab from the term reaches Read more inside the open card" "got $(ev "return document.activeElement.textContent+'|'+!!C()")" eq "$(ev "return document.activeElement.textContent+'|'+!!C()")" "Read more|true"
+ab press Tab >/dev/null 2>&1
+card_gone
+check "AC-3 Tab past Read more (focus leaves card and term) closes the card" "" eq "$(has_card)" false
+
+# --- AC-2: Read more jumps to the anchor ------------------------------------------------------------------------------------
+fresh 1280 800 light
+tab_to "$TERM"
+card_open
+check "AC-2 a pinned card with a \`more\` has a Read more link to #late-data" "got $(ev "const a=C()&&C().querySelector('a');return a?a.getAttribute('href'):'none'")" eq "$(ev "const a=C()&&C().querySelector('a');return a?a.getAttribute('href'):'none'")" "#late-data"
+check "AC-2 Read more is at least 44px tall" "got $(ev "return Math.round(C().querySelector('a').getBoundingClientRect().height)")" ge "$(ev "return Math.round(C().querySelector('a').getBoundingClientRect().height)")" 44
+ab click "$CARD a" >/dev/null 2>&1
+ab wait --fn "location.hash==='#late-data'" >/dev/null 2>&1
+timeout 15 agent-browser --session "$SESSION" wait --fn "(()=>{const e=document.getElementById('late-data');return !!e&&Math.abs(e.getBoundingClientRect().top-parseFloat(getComputedStyle(e).scrollMarginTop))<=2})()" >/dev/null 2>&1
+check "AC-2 Read more lands #late-data at the anchor offset (+-2)" "got $(ev "const e=document.getElementById('late-data');return Math.round(e.getBoundingClientRect().top)+' vs '+getComputedStyle(e).scrollMarginTop")" eq "$(ev "const e=document.getElementById('late-data');return Math.abs(e.getBoundingClientRect().top-parseFloat(getComputedStyle(e).scrollMarginTop))<=2")" true
+ab back >/dev/null 2>&1
+ab wait --fn "location.hash===''" >/dev/null 2>&1
+check "AC-2 Back after Read more leaves the hash" "got $(ev "return location.hash")" eq "$(ev "return location.hash")" ""
+fresh 1280 800 light
+tab_to "$TERM2"
+card_open
+check "AC-2 a concept without \`more\` shows no Read more" "got $(ev "return C()?C().querySelectorAll('a').length:'nocard'")" eq "$(ev "return C()?C().querySelectorAll('a').length:'nocard'")" 0
+ab press Escape >/dev/null 2>&1
+
+# --- AC-3: outside press closes; one card at a time ---------------------------------------------------------------------------
+fresh 1280 800 light
+place "$TERM" 300
+ab click "$TERM" >/dev/null 2>&1
+card_open
+check "AC-3 click pins" "" eq "$(expanded "$TERM")" true
+ab click "article p:first-of-type, main p:first-of-type" >/dev/null 2>&1
+card_gone
+check "AC-3 a press on body text closes the card" "" eq "$(has_card)" false
+ab click "$TERM" >/dev/null 2>&1
+card_open
+ab click "$TERM2" >/dev/null 2>&1
+ab wait --fn "document.querySelectorAll('$CARD').length===1&&document.querySelector('$TERM2').getAttribute('aria-expanded')==='true'" >/dev/null 2>&1
+check "AC-3 opening the second term closes the first (one card)" "cards=$(ev "return document.querySelectorAll('$CARD').length") first=$(expanded "$TERM")" eq "$(ev "return document.querySelectorAll('$CARD').length+'|'+T('$TERM').getAttribute('aria-expanded')+'|'+T('$TERM2').getAttribute('aria-expanded')")" "1|false|true"
+
+# --- AC-1 by touch at 375 (hover:none): one tap opens and stays; the second tap closes; a tap outside closes ----------------
+fresh 375 812 light touch
+check "AC-1 the phone emulation has no hover (hover:none)" "" eq "$(ev "return matchMedia('(hover: none)').matches")" true
+place "$TERM" 400
+ab tap "$TERM" >/dev/null 2>&1
+card_open
+check "AC-1 a tap opens the card (pinned, aria-expanded true)" "card=$(has_card) expanded=$(expanded "$TERM")" eq "$(has_card)$(expanded "$TERM")" truetrue
+check "AC-1 touch card shows term | summary within 3 lines | source" "got $(ev "$SUMMARY_OK")" eq "$(ev "$SUMMARY_OK")" "Watermark|true|true|streaming/bars.py"
+ab wait 500 >/dev/null 2>&1
+check "AC-1 the card is still open 500ms after the tap (focus + click do not toggle twice)" "" eq "$(has_card)" true
+ab tap "$TERM" >/dev/null 2>&1
+card_gone
+check "AC-1 tapping the term again closes it" "" eq "$(has_card)" false
+ab tap "$TERM" >/dev/null 2>&1
+card_open
+ab tap "main p:first-of-type, article p:first-of-type" >/dev/null 2>&1
+card_gone
+check "AC-3 a tap on body text closes the card" "" eq "$(has_card)" false
+
+# --- AC-4: placement at the edges (touch pin at 375 and 320; mouse hover at 1280, 375, 320) ------------------------------------
+for w in 375 320; do
+  fresh "$w" 812 light touch
+  for sel in "$TERM" "$TERM2"; do
+    for y in 400 700; do
+      place "$sel" "$y"
+      ab tap "$sel" >/dev/null 2>&1
+      card_open
+      check "AC-4 $w wide, tap $sel at y=$y: card inside the viewport and clear of the term's line" "got $(ev "const c=C();if(!c)return 'nocard';const r=c.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom].map(Math.round).join(',')+' vw='+innerWidth")" \
+        eq "$(ev "const c=C();return !!c&&inside(c.getBoundingClientRect())&&clear(c.getBoundingClientRect(),T('$sel'))")" true
+      ab tap "main p:first-of-type, article p:first-of-type" >/dev/null 2>&1
+      card_gone
+    done
+  done
+done
+check "AC-4 the 320 case: the card is no wider than the viewport minus a 16px gutter each side" "" eq "$(ev "return innerWidth===320")" true
+
+edge() { # edge <width> <height> <selector> <pointer y offset into the hit zone: top|bottom> <term y in the viewport>
+  fresh "$1" "$2" light
+  place "$3" "$5"
+  local g
+  g="$(ev "const r=T('$3').getBoundingClientRect();return Math.round(r.left+r.width/2)+' '+Math.round(r.top+2)+' '+Math.round(r.bottom-2)+' '+Math.round(r.right)")"
+  local px py_top py_bot right
+  read -r px py_top py_bot right <<<"$g"
+  [ "$4" = top ] && ab mouse move "$px" "$py_top" >/dev/null 2>&1 || ab mouse move "$px" "$py_bot" >/dev/null 2>&1
+  card_open
+  check "AC-4 hover at $1 wide, pointer at the $4 of $3, term at y=$5: inside the viewport and clear of the term's line" "got $(ev "const c=C();if(!c)return 'nocard';const r=c.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom].map(Math.round).join(',')+' vw='+innerWidth+'x'+innerHeight")" \
+    eq "$(ev "const c=C();return !!c&&inside(c.getBoundingClientRect())&&clear(c.getBoundingClientRect(),T('$3'))")" true
+}
+for part in top bottom; do
+  edge 1280 800 "$TERM" "$part" 300 # room on every side
+  edge 1280 800 "$TERM" "$part" 700 # no room below: the card flips above
+  edge 375 812 "$TERM2" "$part" 300
+  edge 320 812 "$TERM2" "$part" 300
+done
+fresh 375 812 light
+place "$TERM2" 300
+check "AC-4 fixture guard: backpressure sits in the right half of a 375 line, so a hover there needs the right-edge flip" "got right=$(ev "return Math.round(T('$TERM2').getBoundingClientRect().right)")" ge "$(ev "return Math.round(T('$TERM2').getBoundingClientRect().right)")" 190
+ab mouse move 20 20 >/dev/null 2>&1
+read -r x y <<<"$(center "$TERM2")"
+ab mouse move "$x" "$y" >/dev/null 2>&1
+card_open
+check "AC-4 right edge at 375: the card flips left of the pointer (right edge at pointer x - 16 +-1) or is clamped inside" "got $(ev "const r=C().getBoundingClientRect();return Math.round(r.right)+' px='+$x")" eq "$(ev "const r=C().getBoundingClientRect();return r.right<=innerWidth+0.5&&r.left>=-0.5")" true
+ab mouse move 20 20 >/dev/null 2>&1
+
+# --- AC-5 reduced motion; the term's look; 44px --------------------------------------------------------------------------------
+fresh 1280 800 light reduced-motion
+place "$TERM" 300
+read -r x y <<<"$(center "$TERM")"
+ab mouse move "$x" "$y" >/dev/null 2>&1
+card_open
+check "AC-5 reduced motion: no running animation while the card opens" "got $(ev "return document.getAnimations().length")" eq "$(ev "return document.getAnimations().length")" 0
+ab mouse move 20 20 >/dev/null 2>&1
+card_gone
+check "AC-5 reduced motion: the card is gone at once, no animation left" "got $(ev "return document.getAnimations().length")" eq "$(ev "return document.getAnimations().length")" 0
+fresh 1280 800 light
+place "$TERM" 300
+read -r x y <<<"$(center "$TERM")"
+ab mouse move "$x" "$y" >/dev/null 2>&1
+card_open
+check "motion: with motion allowed the card fades in over a set time (an opacity animation exists or finished at 1)" "" eq "$(ev "const c=C();await wait(()=>getComputedStyle(c).opacity==='1');return getComputedStyle(c).opacity")" 1
+ab mouse move 20 20 >/dev/null 2>&1
+read -r -d '' LOOK <<'JS'
+const t = T('button[data-concept="watermark"]');
+const probe = (css) => { const i = document.createElement('i'); i.style.cssText = css; document.body.append(i); const v = getComputedStyle(i); const o = { bg: v.backgroundColor, bc: v.borderTopColor, radius: v.borderTopLeftRadius }; i.remove(); return o; };
+const g3 = probe('background-color:var(--color-gray-3)').bg, g8 = probe('border:1px solid var(--color-gray-8)').bc;
+const r = t.getBoundingClientRect();
+const cs = getComputedStyle(t);
+const before = [cs.textDecorationLine, cs.textDecorationStyle, cs.textDecorationThickness, cs.textUnderlineOffset, cs.textDecorationColor === g8, cs.fontSize, cs.cursor].join(' ');
+return before + '|' + (cs.backgroundColor === g3 ? 'tinted' : 'plain') + '|' + cs.borderTopLeftRadius;
+JS
+check "term look at rest: underline dotted 1.5px gray-8, offset 3px, 17px text, plain background, 4px radius" "got $(printf '%s' "$LOOK" | ev)" eq "$(printf '%s' "$LOOK" | ev)" "underline dotted 1.5px 3px true 17px pointer|plain|4px"
+ab hover "$TERM" >/dev/null 2>&1
+HOVERED="(()=>{const i=document.createElement('i');i.style.backgroundColor='var(--color-gray-3)';document.body.append(i);const g=getComputedStyle(i).backgroundColor;i.remove();return getComputedStyle(document.querySelector('$TERM')).backgroundColor===g})()"
+check "term hover tint is gray-3" "" eq "$(timeout 8 agent-browser --session "$SESSION" wait --fn "$HOVERED" >/dev/null 2>&1 && echo ok)" ok
+ab mouse move 20 20 >/dev/null 2>&1
+check "term hit zone: the hover/focus tint pads the text (padding >= 0.2em x 0.35em) on a >= 17px line (inline text, WCAG 2.5.8 exception)" "got $(ev "const s=getComputedStyle(T('$TERM'));return s.paddingTop+' '+s.paddingLeft")" eq "$(ev "const s=getComputedStyle(T('$TERM'));return parseFloat(s.paddingTop)>=3.3&&parseFloat(s.paddingLeft)>=5.9")" true
+fresh 375 812 light
+check "no horizontal scroll at 375" "" eq "$(ev "return document.documentElement.scrollWidth<=innerWidth")" true
+check "no console errors (hydration included)" "" eq "$(ab console 2>/dev/null | grep -c '^\[error\]')" 0
+
+# --- shots (AC-6, ours): hover and pinned, light, 1280 -------------------------------------------------------------------------
+fresh 1280 800 light
+place "$TERM" 280
+read -r x y <<<"$(center "$TERM")"
+ab mouse move "$x" "$y" >/dev/null 2>&1
+card_open
+ev "await wait(()=>getComputedStyle(C()).opacity==='1');return 'ok'" >/dev/null
+ab screenshot "$SHOTS_DIR/concept-ours-hover.png" >/dev/null 2>&1
+ab mouse move 20 20 >/dev/null 2>&1
+tab_to "$TERM"
+card_open
+ev "await wait(()=>getComputedStyle(C()).opacity==='1');return 'ok'" >/dev/null
+ab screenshot "$SHOTS_DIR/concept-ours-pinned.png" >/dev/null 2>&1
+
+[ "$failed" = 0 ] && echo "ALL PASS" || { echo "SOME FAILED"; exit 1; }

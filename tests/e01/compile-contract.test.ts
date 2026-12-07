@@ -83,7 +83,7 @@ describe('compile', () => {
   });
 
   it('component map is the single map', async () => {
-    expect(Object.keys(mdxComponents).sort()).toEqual(['CodeMorph', 'Diagram', 'Figure', 'Inspect', 'a', 'img']);
+    expect(Object.keys(mdxComponents).sort()).toEqual(['CodeMorph', 'Concept', 'Diagram', 'Figure', 'Inspect', 'a', 'img']);
     expect(['mdx-components.tsx', 'src/mdx-components.tsx', 'app/mdx-components.tsx'].some((f) => existsSync(path.join(root, f)))).toBe(false);
     // The map is what the compiled MDX uses: Inspect becomes a native details/summary (EXPERIENCE a11y rules).
     const markup = await html('<Inspect title="More">\n\nBody.\n\n</Inspect>');
