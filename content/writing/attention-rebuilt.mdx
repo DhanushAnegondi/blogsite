@@ -252,6 +252,12 @@ facts:
   source: attn
   path: REPRODUCTION.md
   lines: "84"
+- id: c04-limit
+  text: The limit was RNN growth of at least 8 and self-attention growth of at most half the RNN's
+  quote: 'RNN >= 8, SA <= RNN/2'
+  source: attn
+  path: REPRODUCTION.md
+  lines: "84"
 - id: timing
   text: Self-attention wall time grew 11.4x from n 16 to 256 against a bound of 8.3, and is FLOP-bound at these lengths, though still 6.5x faster than the RNN at n 256
   quote: grew 11.4x from n 16 to 256 against a bound of 8.3. It is FLOP-bound at these lengths, though still 6.5x faster than the RNN at n 256.
@@ -309,11 +315,11 @@ The model is written from scratch and trained at a fraction of the paper's size.
 
 The repo uses no `nn.Transformer` and no `nn.MultiheadAttention`; every part is written in `src/attention/`. That covers scaled dot-product attention with padding and causal masks, multi-head attention, the post-LN encoder-decoder, the learning-rate schedule, <Concept id="label-smoothing">label smoothing</Concept>, beam search and BLEU.
 
-The paper trained on WMT14 EN-DE with 4.5M sentence pairs. I trained on Multi30k EN-DE with 29k pairs.
+The paper trained on WMT14 EN-DE with 4.5M pairs. I trained on Multi30k EN-DE with 29k pairs.
 
 The paper's model is N 6, `d_model` 512 and 65M parameters. Mine is N 3, `d_model` 256 and about 10M. Batches shrank from 25k tokens to 2k, and training from 100K steps on 8 P100s to 26 epochs, or 5,642 steps, on 1 GPU.
 
-Because of those cuts, every trained number in the repo is labeled "at scale", and the repo lists 23 differences from the paper, including details the paper does not state.
+Because of those cuts, the repo labels its trained numbers "at scale", and it lists 23 differences from the paper, including details the paper does not state.
 
 ## Without the scale, attention is almost one-hot before training starts
 
@@ -365,9 +371,9 @@ The learning rate grows linearly for the warmup steps, then decays. The paper wa
 
 On Multi30k, post-LN without warmup collapsed from 35.34 to 2.62 BLEU, and its loss stayed stuck for 5 or more epochs. Pre-LN, the layout later models use, still reached 31.06 without warmup, against 35.86 with it. X02 has a single seed per arm, so the exact gap between 2.62 and 31.06 could move.
 
-## The scale-free results held, and so did heads and dropout
+## The size-independent results held, and so did heads and dropout
 
-The results that do not depend on scale held.
+The results that do not depend on model or data size held.
 
 Footnote 4's variance held, and so did the parameter counts: the paper's base is 65M parameters and its big model 213M, and the rebuild counts 63.08M, a little under, and 214.25M, a little over. The Table 1 path lengths, measured on the built layers at n 32, are 1 for self-attention, 31 for an RNN and 16 for a k 3 convolution.
 
@@ -375,27 +381,27 @@ The base model translates. Its test BLEU is 36.76 plus or minus 0.69 over 3 seed
 
 Heads behaved as the paper says at this scale. On Multi30k, 1 head scored 33.51 plus or minus 0.45 against 35.52 plus or minus 0.17 for 8 heads, and 32 heads scored 18.18. The base, 1-head and no-label-smoothing arms got 3 seeds each.
 
-Dropout did too. Without it BLEU was 32.63, and validation NLL rose 0.399 after its minimum, against 0.045 for the base model.
+Dropout did too, on a single seed. Without it BLEU was 32.63, and validation NLL rose 0.399 after its minimum, against 0.045 for the base model.
 
 ## Label smoothing split, and some claims did not hold
 
 My report does not claim the paper as a whole reproduced.
 
-Of the claims I checked, 3 reproduced, 3 reproduced at scale, 2 partially reproduced, 3 did not reproduce and 1 could not be reproduced here.
+The repo gives each of the paper's claims one verdict: 3 reproduced, 3 reproduced at scale, 2 partially reproduced, 3 did not reproduce and 1 could not be reproduced here.
 
 Label smoothing is one of the two partial ones. Without it BLEU fell to 33.85 plus or minus 0.64, as in the paper, but perplexity was lower with smoothing, 7.75 against 9.77 without it, where the paper has smoothing hurting perplexity. The repo's explanation is that without smoothing the model over-fits this small dataset.
 
-Self-attention's wall time did not behave. I expected it to grow far more slowly with length than the RNN's, but it grew 11.4x from n 16 to 256, over the bound of 8.3 I had set. It is FLOP-bound at these lengths, though still 6.5x faster than the RNN at n 256.
+Self-attention's wall time did not behave. I expected it to grow far more slowly with length than the RNN's, but it grew 11.4x from n 16 to 256, over the bound of 8.3 I had set, half the RNN's own growth. It is FLOP-bound at these lengths, though still 6.5x faster than the RNN at n 256.
 
 Two smaller claims also failed, each on a single seed. Shrinking `d_k` to 16 cost 0.15 BLEU, inside seed noise. Learned positions missed the bound I had set for "identical" by 0.16 BLEU.
 
 ## What this rebuild cannot tell you
 
-A laptop run cannot confirm the paper's headline tables.
+A laptop run cannot confirm Tables 2 and 4 of the paper.
 
 Table 2 would need the data and about 100x the GPU time. Table 4 needs the LDC licence for the WSJ Penn Treebank.
 
-The first thing I would change is the seed count. Three arms got 3 seeds and the other rows got one, so the trained halves of X01 and X02, the `d_k` result and the learned-positions miss all rest on single runs.
+The first thing I would change is the seed count. Three arms got 3 seeds and the other rows got one, so the trained halves of X01 and X02, and the `d_k`, dropout and learned-positions results all rest on single runs.
 
 The one I am least sure about is pre-LN. It reached 31.06 without warmup against 35.86 with it, one run each, and I do not know whether "mostly does not need warmup" survives 3 seeds.
 
