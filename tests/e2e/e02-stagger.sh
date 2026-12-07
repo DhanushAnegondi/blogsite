@@ -109,6 +109,9 @@ check "AC-2 server HTML has the h1 text (no JavaScript needed to see it)" "got '
 check "AC-1 server HTML wraps every h1 word in its own span" "got $(printf '%s' "$h1html" | grep -o '<span' | wc -l) spans" eq "$(printf '%s' "$h1html" | grep -o '<span' | wc -l | tr -d ' ')" "$(( $(printf '%s' "$TITLE" | wc -w) + 1 ))"
 check "AC-2 server HTML never sets opacity or visibility on the h1 words" "" eq "$(printf '%s' "$h1html" | grep -ci 'opacity\|visibility\|hidden')" 0
 
+# The browser's very first page load pays for launching Chrome (LCP read 3 to 12s on it), which says nothing about the page.
+fresh "$ARTICLE" 1280 800
+
 for tier in "1280 800" "375 812"; do
   set -- $tier
   tag="${1}px"
