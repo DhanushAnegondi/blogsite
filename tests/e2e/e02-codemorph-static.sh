@@ -76,6 +76,24 @@ for w in 1280 375; do
   check "D5: panel textContent lines = fence lines = data-line count at $w" "got $got" eq "$got" "5=5,7=7,9=9;2=2"
 done
 
+# --- #198: a one-letter step title still gives a 44px-wide tab; #200: at 375 and 320 the tabs stay one row and scroll --
+fresh "$ARTICLE" 1280 800 light
+got="$(ev "const t = $B[0].querySelector('[role=tab]'); t.firstElementChild.textContent = 'A'; return Math.round(t.getBoundingClientRect().width)")"
+check "#198 a one-letter step title: the tab is still >= 44px wide (${got}px)" "" ge "${got:-0}" 44
+for w in 375 320; do
+  fresh "$ARTICLE" "$w" 812 light
+  got="$(ev "const l = $B[0].querySelector('[role=tablist]'); const r = [...l.querySelectorAll('[role=tab]')].map((t) => t.getBoundingClientRect()); return new Set(r.map((x) => Math.round(x.top))).size + '|' + (l.scrollWidth > l.clientWidth) + '|' + Math.round(Math.min(...r.map((x) => Math.min(x.width, x.height)))) + '|' + Math.round(l.getBoundingClientRect().height)")"
+  IFS='|' read -r rows over min bar <<<"$got"
+  check "#200 at $w: the 3 tabs share one row (rows $rows)" "got $got" eq "$rows" 1
+  check "#200 at $w: the tab row scrolls sideways (overflows $over)" "got $got" eq "$over" true
+  check "#200 at $w: every tab is >= 44px both ways, the bar is under 60px tall (min $min, bar ${bar}px)" "got $got" eq "$(ge "${min:-0}" 44 && lt "${bar:-999}" 60 && echo ok)" ok
+  ab press Tab >/dev/null 2>&1
+  ev "$B[0].querySelector('[role=tab][aria-selected=true]').focus(); return 1" >/dev/null
+  key End >/dev/null
+  got="$(ev "const t = document.activeElement, l = t.closest('[role=tablist]'), cs = getComputedStyle(t), g = parseFloat(cs.outlineOffset) + parseFloat(cs.outlineWidth), a = t.getBoundingClientRect(), c = l.getBoundingClientRect(); return getComputedStyle(l).overflowX === 'visible' || (a.left - g >= c.left - 0.5 && a.right + g <= c.right + 0.5 && a.top - g >= c.top - 0.5 && a.bottom + g <= c.bottom + 0.5)")"
+  check "#200 at $w: the focus ring of the last tab is not clipped by the scrolling row (0.5px for text widths)" "got $got" eq "$got" true
+done
+
 # --- AC-2: arrows/Home/End move and select (wrapping), Enter selects, focus ring in both themes; Doherty -------------
 fresh "$ARTICLE" 1280 800 light
 check "AC-2 roving tabindex: only the selected tab is in the Tab order" "" eq "$(ev "return [...$B[0].querySelectorAll('[role=tab]')].map((t) => t.tabIndex).join(',')")" "0,-1,-1"
@@ -131,17 +149,23 @@ copied() { # copied <step>: select that step on block 0, click copy, compare the
   ev "$B[0].querySelectorAll('[role=tab]')[$1].click(); return 1" >/dev/null
   stub 'Promise.resolve()'
   click_copy
-  until_true "window.__copied !== null" >/dev/null
+  # the Copied label lasts 1.4s and each eval round trip is slow under load, so the page itself records that it saw both
+  until_true "window.__copied !== null && $B[0].querySelector('[role=status]').textContent === 'Copied' && (window.__sawCopied = $B[0].querySelector('button[aria-label=Copied]') !== null)" >/dev/null
   check "AC-3 copy writes step $(($1 + 1)): written text = that panel's textContent, and no other step's" "" eq "$(ev "const p = [...$B[0].querySelectorAll('[data-step]')]; return p.map((x) => x.textContent === window.__copied).join(',')")" "$([ "$1" = 0 ] && echo true,false,false || echo false,true,false)"
 }
 copied 0
-check "AC-3 the copy button says Copied, the live region announces it" "" eq "$(until_true "$B[0].querySelector('button[aria-label=Copied]') !== null && $B[0].querySelector('[role=status]')?.textContent === 'Copied'")" true
+check "AC-3 the copy button says Copied, the live region announces it" "" eq "$(ev "return window.__sawCopied")" true
+# #199: the polite live region is emptied when the label resets, so the next copy changes it and is announced again
+check "#199 the live region empties after the Copied label resets" "" eq "$(until_true "$B[0].querySelector('[role=status]').textContent === ''")" true
+click_copy
+check "#199 a second copy is announced again" "" eq "$(until_true "$B[0].querySelector('[role=status]').textContent === 'Copied'")" true
 copied 1
 fresh "$ARTICLE" 1280 800 light
 stub "Promise.reject(new DOMException('denied', 'NotAllowedError'))"
 click_copy
 until_true "$B[0].querySelector('[role=status]').textContent !== ''" >/dev/null
 check "AC-3 a refused write: label stays Copy code, the live region says Copy failed" "" eq "$(ev "return ($B[0].querySelector('button[aria-label=\"Copy code\"]') !== null) + '|' + $B[0].querySelector('[role=status]').textContent")" "true|Copy failed"
+check "#199 Copy failed empties too, so a repeated failure is announced again" "" eq "$(until_true "$B[0].querySelector('[role=status]').textContent === ''")" true
 
 # --- AC-4: reduced motion: the chosen (final) step shows, zero animations ---------------------------------------------
 fresh "$ARTICLE" 1280 800 light reduced-motion

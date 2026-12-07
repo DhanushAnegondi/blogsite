@@ -7,14 +7,15 @@ import { IconButton } from '../ui/icons';
 const COPIED_MS = 1400; // EXPERIENCE#17
 
 export function CopyButton({ selected }: { selected: number }) {
-  const [copied, setCopied] = useState(false);
   const [status, setStatus] = useState('');
+  const copied = status === 'Copied';
 
+  // The live region empties with the label, so the next copy (or failure) changes it and is announced again.
   useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), COPIED_MS);
+    if (!status) return;
+    const timer = setTimeout(() => setStatus(''), COPIED_MS);
     return () => clearTimeout(timer);
-  }, [copied]);
+  }, [status]);
 
   return (
     <>
@@ -27,7 +28,6 @@ export function CopyButton({ selected }: { selected: number }) {
           const panel = e.currentTarget.closest('[data-code-morph]')?.querySelector(`[data-step="${selected}"]`);
           try {
             await navigator.clipboard.writeText(panel?.textContent ?? '');
-            setCopied(true);
             setStatus('Copied');
           } catch {
             setStatus('Copy failed');
