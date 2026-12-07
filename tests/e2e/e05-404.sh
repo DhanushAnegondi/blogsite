@@ -39,7 +39,7 @@ check "AC-1 an unknown route with a query answers 404" "" eq "$(status '/writing
 check "AC-1 the index still answers 200" "" eq "$(status /)" 200
 html="$(curl -s "$BASE_URL/writing/atlas")"
 check "no JavaScript: the server HTML is the card with 'Nothing here.' (never the prerender path)" "" grep -q 'Nothing here\.' <<<"$html"
-check "no JavaScript: the index row is in the HTML as a link to /" "" grep -Eq '<a[^>]*href="/"[^>]*data-not-found-index[^>]*>' <<<"$html"
+check "no JavaScript: the index row is in the HTML as a link to /" "" grep -Eq 'href="/"' <<<"$(grep -o '<a[^>]*data-not-found-index[^>]*>' <<<"$html")"
 
 ab open about:blank >/dev/null 2>&1
 ab set viewport 1280 800 >/dev/null 2>&1
