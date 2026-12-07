@@ -1,15 +1,142 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
 import type { Heading } from '../../content/headings';
+import { whenScrollMotion, type ScrollMotionSetup } from '../../motion/scroll';
 
 export interface TocProps {
   /** The Article's h2/h3 list from the loader, in document order; `id` is the anchor in the page (AD-4). */
   headings: readonly Heading[];
 }
 
-/**
- * Stub (#47, AD-17 pattern): the sticky "In this post" list from 1200px (E02-REQ-05/06). S8 (#48) replaces this file and
- * keeps the props. The layout owns the breakpoint: this renders inside a slot that is only shown at 1200px and up, and
- * that slot stretches the full article height so the list's own root can be `position: sticky`.
- */
-const Toc: (props: TocProps) => null = () => null;
+/** A heading that is in the page: its anchor id and its element. */
+export interface TocItem {
+  id: string;
+  el: Element;
+}
 
-export default Toc;
+// The reading line: a heading is "passed" once its top is a quarter of the window from the top. A line at the very top
+// would leave a last heading the page cannot scroll that far unmarked, and an anchor jump lands the heading at
+// --anchor-offset (24px), well inside this line.
+const LINE = 'top 25%';
+/** The last section runs to the end of the prose; the sources and the end card below it mark nothing. */
+const BODY_END = 'bottom 25%';
+/** Body height changes (an Inspect block opens, a font or image lands) move every later heading: re-measure after a pause. */
+const REMEASURE_MS = 150;
+
+/**
+ * The reading mark (E02-REQ-06, AD-19). One ScrollTrigger per heading runs from its line to the next heading's line (the
+ * last one to the end of `body`), so its `onToggle` says "the reader is in this section" and nothing listens to scroll
+ * itself. A jump (anchor, Back, End) reports the new section and the old one in any order; the new one wins. Returns the
+ * cleanup.
+ */
+export function trackHeadings(
+  { ScrollTrigger }: Parameters<ScrollMotionSetup>[0],
+  items: readonly TocItem[],
+  body: Element,
+  onChange: (id: string | null) => void,
+): () => void {
+  let current: string | null = null;
+  const set = (id: string, active: boolean) => {
+    const next = active ? id : current === id ? null : current;
+    if (next === current) return;
+    current = next;
+    onChange(current);
+  };
+  const triggers = items.map(({ id, el }, i) => {
+    const next = items[i + 1];
+    return ScrollTrigger.create({
+      trigger: el,
+      start: LINE,
+      endTrigger: next ? next.el : body,
+      end: next ? LINE : BODY_END,
+      onToggle: (self) => set(id, self.isActive),
+    });
+  });
+
+  let height = body.getBoundingClientRect().height;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const watch = new ResizeObserver(() => {
+    const now = body.getBoundingClientRect().height;
+    if (now === height) return;
+    height = now;
+    clearTimeout(timer);
+    timer = setTimeout(() => ScrollTrigger.refresh(), REMEASURE_MS);
+  });
+  watch.observe(body);
+
+  return () => {
+    clearTimeout(timer);
+    watch.disconnect();
+    for (const trigger of triggers) trigger.kill();
+  };
+}
+
+// Mockup article.html: 12/16 links in a 1px gray-4 rail, the current one gray-12 on a 2px rail (the padding gives the
+// pixel back, so nothing shifts). Rows are 44px (INV-6); h3 sits 12px deeper. The colour change takes --dur-colour, which
+// is 0 under reduced motion (INV-4). Focus rings are inset: the list scrolls when it is taller than the window, which
+// would clip an outside ring.
+const LINK =
+  'flex min-h-11 items-center border-l border-hairline py-1 text-meta text-text-secondary transition-colors duration-(--dur-colour) ease-(--ease) hover:text-text focus-visible:-outline-offset-2 aria-[current]:border-l-2 aria-[current]:border-gray-12 aria-[current]:text-text';
+const INDENT = { 2: 'pl-2.5 aria-[current]:pl-[9px]', 3: 'pl-[22px] aria-[current]:pl-[21px]' } as const;
+
+/**
+ * The sticky "In this post" list from 1200px (E02-REQ-05/06). The layout owns the breakpoint: this renders inside a slot
+ * that is only shown at 1200px and up, and that slot stretches the full article height so this root can be
+ * `position: sticky` (no transformed ancestor: Lenis moves the document, not a wrapper). Links are plain `#id` anchors:
+ * the provider sends mouse clicks through `scrollToId`, and keyboard or reduced-motion activation scrolls natively to
+ * the same --anchor-offset. The mark is set on the links already in the page, so a runtime that never loads leaves a
+ * working list with no mark.
+ */
+export default function Toc({ headings }: TocProps) {
+  const [current, setCurrent] = useState<string | null>(null);
+  const nav = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (headings.length === 0) return;
+    return whenScrollMotion((runtime) => {
+      const items = headings.flatMap(({ id }) => {
+        const el = document.getElementById(id);
+        return el ? [{ id, el }] : [];
+      });
+      const body = items[0]?.el.closest('[data-article-body]');
+      if (!body) return;
+      return trackHeadings(runtime, items, body, setCurrent);
+    });
+  }, [headings]);
+
+  // A list taller than the window scrolls inside itself; keep the marked row in it.
+  useEffect(() => {
+    const box = nav.current;
+    const row = current ? [...(box?.querySelectorAll('a') ?? [])].find((a) => a.dataset.id === current) : null;
+    if (!box || !row) return;
+    if (row.offsetTop < box.scrollTop) box.scrollTop = row.offsetTop;
+    else if (row.offsetTop + row.offsetHeight > box.scrollTop + box.clientHeight) {
+      box.scrollTop = row.offsetTop + row.offsetHeight - box.clientHeight;
+    }
+  }, [current]);
+
+  if (headings.length === 0) return null;
+  return (
+    <nav
+      ref={nav}
+      aria-label="In this post"
+      data-lenis-prevent
+      className="sticky top-12 max-h-[calc(100dvh-6rem)] overflow-y-auto"
+    >
+      <p className="mb-2 text-meta font-medium text-text">In this post</p>
+      {headings.map((h) => (
+        <a
+          key={h.id}
+          href={`#${encodeURIComponent(h.id)}`}
+          data-id={h.id}
+          data-depth={h.depth}
+          aria-current={h.id === current ? 'location' : undefined}
+          className={`${LINK} ${INDENT[h.depth]}`}
+        >
+          {h.text}
+        </a>
+      ))}
+    </nav>
+  );
+}
