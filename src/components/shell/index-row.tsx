@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import type { Article, Series } from '../../content';
+import type { Article } from '../../content';
 import { useRiseOnEnter } from '../../motion/rise';
 import type { StickerId } from '../art/sticker';
 
@@ -8,91 +8,75 @@ export type IndexRowData = {
   slug: string;
   href: string;
   title: string;
-  series: string;
-  seriesSlug: string;
-  summary: string;
+  /** The per-post glyph: the Article's sticker at 14px. */
   sticker: StickerId;
-  /** True on the first row of a run of rows from one series (law of similarity). */
-  showSeries: boolean;
-  initial: string;
-  /** `headline_fact` value and unit; absent when the Article names none. */
-  count?: { value: string; unit: string };
+  /** The year, on the first row of each year only (the left column); null on the rows after it. */
+  year: string | null;
   date: string;
   dateLabel: string;
 };
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-/** `2026-11-01` -> `1 Nov 2026`. Parsed from the string, so server and browser agree in every locale and time zone. */
+/** `2026-11-01` -> `Nov 1`; the year sits in the row's left column. Parsed from the string, so every locale and time
+ * zone agrees. */
 export function formatDate(iso: string): string {
-  const [y, m, d] = iso.split('-').map(Number);
-  return `${d} ${MONTHS[m - 1]} ${y}`;
+  const [, m, d] = iso.split('-').map(Number);
+  return `${MONTHS[m - 1]} ${d}`;
 }
 
 /** Articles arrive newest first from getArticles; this keeps that order and adds the per-row display facts. */
-export function buildIndexRows(articles: Article[], series: Series[]): IndexRowData[] {
-  const titles = new Map(series.map((s) => [s.slug, s.title]));
-  return articles.map((a, i) => ({
-    slug: a.slug,
-    href: `/writing/${a.slug}`,
-    title: a.title,
-    series: titles.get(a.series) ?? a.series,
-    seriesSlug: a.series,
-    summary: a.summary,
-    sticker: a.sticker,
-    showSeries: i === 0 || articles[i - 1].series !== a.series,
-    initial: (a.title.match(/[\p{L}\p{N}]/u)?.[0] ?? a.title[0]).toUpperCase(),
-    count: a.headline_fact ? { value: a.headline_fact.value, unit: a.headline_fact.unit } : undefined,
-    date: a.date,
-    dateLabel: formatDate(a.date),
-  }));
+export function buildIndexRows(articles: Article[]): IndexRowData[] {
+  return articles.map((a, i) => {
+    const year = a.date.slice(0, 4);
+    return {
+      slug: a.slug,
+      href: `/writing/${a.slug}`,
+      title: a.title,
+      sticker: a.sticker,
+      year: i === 0 || articles[i - 1].date.slice(0, 4) !== year ? year : null,
+      date: a.date,
+      dateLabel: formatDate(a.date),
+    };
+  });
 }
 
-// 44px at 768px and up; under it the row grows to at least 64px, drops the series column and the Pirata count, and the
-// meta line carries "{series} · {count} {unit}". Grid placement is explicit so the empty series cell keeps its column.
-// The series label wraps to two 16px lines in a 104px column, wide enough for the longest real names ("Data Engineering
-// Pipelines" breaks as "Data Engineering" / "Pipelines"); DESIGN.md's 64px was drawn with short names. A name of three
-// lines or more is cut with an ellipsis, and `title` holds the whole name; the rail and the preview pane print it in full.
+// One line per Article (issue 177, the sourcetms.md /notes pattern): [64px year | 14px glyph | title | date]. The row is 44px
+// tall (Fitts; the reference's is 37px) with 10.5px sides, so the plate bleeds 10.5px past the column edge (-mx). Under
+// 768px the year column goes, the title steps up to 16px and may take two lines. The glyph is the 56px sticker file
+// drawn at 14px (sharp at 2x and 4x), decorative; the link's name is the title and the date.
 export function IndexRow({ row }: { row: IndexRowData }) {
   // The rise transforms the link itself, never a wrapper: a transformed ancestor becomes its offsetParent, and the
   // highlight plate reads offsetTop.
   const rise = useRiseOnEnter();
-  const meta = `${row.series} · ${row.count ? `${row.count.value} ${row.count.unit}` : row.dateLabel}`;
   return (
     <Link
       ref={rise}
       href={row.href}
       data-index-row={row.slug}
       data-press
-      className="grid h-11 grid-cols-[104px_24px_minmax(0,1fr)_auto] items-center gap-x-3 rounded-row px-3 text-text max-md:min-h-16 max-md:h-auto max-md:grid-cols-[24px_minmax(0,1fr)] max-md:items-start max-md:py-2.5"
+      className="-mx-[10.5px] grid min-h-11 grid-cols-[64px_14px_minmax(0,1fr)_auto] items-center gap-x-[14px] rounded-row px-[10.5px] py-[7px] text-ui text-text max-md:grid-cols-[14px_minmax(0,1fr)_auto] max-md:items-start max-md:gap-x-3 max-md:py-[10.5px]"
     >
-      <span
-        data-series-label={row.showSeries ? row.series : undefined}
-        title={row.showSeries ? row.series : undefined}
-        className="line-clamp-2 break-words text-meta text-gray-11 max-md:hidden"
-      >
-        {row.showSeries ? row.series : null}
+      <span data-index-year={row.year ?? undefined} className="text-gray-11 tabular-nums max-md:hidden">
+        {row.year}
       </span>
-      <span
-        aria-hidden="true"
-        className="flex size-6 items-center justify-center rounded-initial border border-gray-5 bg-gray-2 font-display text-row-initial"
-      >
-        {row.initial}
+      <img
+        data-index-glyph
+        src={`/stickers/${row.sticker}-56@1x.webp`}
+        width={14}
+        height={14}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        draggable={false}
+        className="block size-[14px] max-w-none select-none max-md:mt-[5px]"
+      />
+      <span data-index-title className="-ml-0.5 truncate max-md:ml-0 max-md:line-clamp-2 max-md:whitespace-normal max-md:text-row-phone">
+        {row.title}
       </span>
-      <span className="min-w-0">
-        <span className="block truncate font-medium max-md:line-clamp-2 max-md:whitespace-normal">{row.title}</span>
-        <span className="hidden text-meta text-gray-11 max-md:block">{meta}</span>
-      </span>
-      {row.count ? (
-        <span className="flex items-baseline gap-1.5 tabular-nums max-md:hidden">
-          <b className="font-display text-count-row font-normal">{row.count.value}</b>
-          <span className="text-meta text-gray-11">{row.count.unit}</span>
-        </span>
-      ) : (
-        <time dateTime={row.date} className="text-meta text-gray-11 tabular-nums max-md:hidden">
-          {row.dateLabel}
-        </time>
-      )}
+      <time dateTime={row.date} className="text-right text-gray-11 tabular-nums">
+        {row.dateLabel}
+      </time>
     </Link>
   );
 }

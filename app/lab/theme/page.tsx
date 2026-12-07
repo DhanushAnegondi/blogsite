@@ -14,7 +14,7 @@ export default function ThemeLab() {
     <TooltipGroup>
       <main id="main" className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center gap-3 px-4">
         <div className="flex items-center justify-between">
-          <h1 className="text-title">Theme and press lab</h1>
+          <h1 className="text-h1">Theme and press lab</h1>
           <ThemeToggle />
         </div>
         <ul className="flex flex-col gap-1">

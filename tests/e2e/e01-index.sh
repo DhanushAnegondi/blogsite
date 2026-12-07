@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# E01 index flow (#20): newest-first 44px rows, headline count in Pirata One, date fallback, series label once per run,
-# phone rows >= 64px with the count in the meta line, Arrow Up/Down focus, drafts absent, no horizontal scroll.
+# E01 index flow (#20, restyled by #177 to sourcetms.md): newest-first one-line 44px rows [year | 14px glyph | title |
+# date], the year once per year, no count and no series in the row, phone rows with a 16px title, Arrow Up/Down focus,
+# drafts absent, no horizontal scroll.
 # Needs a dev server on the index fixtures:
 #   CONTENT_DIR=tests/fixtures/index-content npm run dev -- -p 3101
 # Env: BASE_URL (default http://localhost:3101), SHOTS_DIR (default results/e01/shots).
@@ -39,28 +40,22 @@ got="$(ev "$ROWS.map(r=>r.getBoundingClientRect().height).join(',')")"
 check "AC-1 every row is 44px" "got $got" eq "$got" "44,44,44"
 got="$(ev "$ROWS.map(r=>r.dataset.indexRow).join(',')")"
 check "AC-1 newest first (11-20, 11-10, 11-01)" "got $got" eq "$got" "attention-revisited,batch-loads,idempotent-loads"
-got="$(ev "$ROWS.every(r=>/Pirata/i.test(getComputedStyle(r.querySelector('span[aria-hidden]')).fontFamily))")"
-check "AC-1 initial tiles are Pirata One" "got $got" eq "$got" true
-got="$(ev "$ROWS.map(r=>r.querySelector('span[aria-hidden]').textContent).join('')")"
-check "AC-1 initials from titles" "got $got" eq "$got" ABI
-got="$(ev "(()=>{const r=$ROWS[1].querySelector('b'),u=r.nextElementSibling;return [r.textContent,/Pirata/i.test(getComputedStyle(r).fontFamily),getComputedStyle(r).fontSize,u.textContent].join('|')})()")"
-check "AC-2 headline row shows number in Pirata One 30px and the unit" "got $got" eq "$got" "4,200|true|30px|rows/s"
-got="$(ev "(()=>{const t=$ROWS[2].querySelector('time'),s=getComputedStyle(t);return [t.textContent,/Inter/i.test(s.fontFamily)&&!/Pirata/i.test(s.fontFamily),s.fontSize,$ROWS[2].querySelectorAll('b').length].join('|')})()")"
-check "AC-2 row without headline_fact shows the date in Inter 12" "got $got" eq "$got" "1 Nov 2026|true|12px|0"
+got="$(ev "$ROWS.map(r=>{const g=r.querySelector('[data-index-glyph]');return g&&g.getAttribute('alt')===''&&Math.round(g.getBoundingClientRect().width)===14}).every(Boolean)")"
+check "#177 every row has a decorative 14px sticker glyph (no letter tile)" "got $got" eq "$got" true
+got="$(ev "[...document.querySelectorAll('main *')].some(e=>/pirata/i.test(getComputedStyle(e).fontFamily))")"
+check "#177 nothing in main is set in Pirata One" "got $got" eq "$got" false
+got="$(ev "$ROWS.map(r=>r.querySelector('time').textContent).join('|')+'|'+$ROWS[1].querySelectorAll('b').length+'|'+document.body.innerText.includes('4,200')")"
+check "#177 every row shows its date as Mon D; no headline count anywhere" "got $got" eq "$got" "Nov 20|Nov 10|Nov 1|0|false"
+got="$(ev "$ROWS.map(r=>r.querySelector('[data-index-year]')?.textContent??'').join('|')")"
+check "#177 the year prints once, on the first row of the year" "got $got" eq "$got" "2026||"
 got="$(ev "document.querySelectorAll('[data-series-label]').length")"
-check "AC-3 series label printed twice for three rows (once per run)" "got $got" eq "$got" 2
-got="$(ev "$ROWS.map(r=>r.firstElementChild.textContent.trim()).join('|')")"
-check "AC-3 second pipelines row has no label" "got $got" eq "$got" "Papers|Pipelines|"
-got="$(ev "[...document.querySelectorAll('[data-series-label]')].map(l=>l.title===l.textContent).every(Boolean)")"
-check "#138 every series label carries its full name as title" "got $got" eq "$got" true
-got="$(ev "(()=>{const l=document.querySelector('[data-series-label]');return ['System Design DE','Data Modeling Atlas','Data Engineering Pipelines'].map(n=>{l.textContent=n;return l.scrollHeight<=l.clientHeight&&l.parentElement.getBoundingClientRect().height===44}).join('|')})()")"
-check "#138 #158 real series names show whole (no clipping, 2 lines) and the row stays 44px" "got $got" eq "$got" "true|true|true"
+check "#177 no series label in the rows" "got $got" eq "$got" 0
 got="$(ev "document.body.innerText.includes('Work in progress')")"
 check "AC-6 draft absent from /" "got $got" eq "$got" false
 got="$(ev "document.querySelectorAll('main button, main [role=tab], main [role=checkbox]').length")"
 check "Hick: no filter chips" "got $got" eq "$got" 0
-got="$(ev "(()=>{const s=getComputedStyle($ROWS[1].querySelector('span.block'));return s.fontSize+'/'+s.fontWeight})()")"
-check "title is ui 14px, weight 500 (hierarchy by weight, not size)" "got $got" eq "$got" "14px/500"
+got="$(ev "(()=>{const s=getComputedStyle($ROWS[1].querySelector('[data-index-title]'));return s.fontSize+'/'+s.lineHeight+'/'+s.fontWeight})()")"
+check "#177 title is 14px/21px weight 400 (the reference index)" "got $got" eq "$got" "14px/21px/400"
 got="$(ev "document.documentElement.scrollWidth<=window.innerWidth")"
 check "no horizontal scroll at 1440" "got $got" eq "$got" true
 ab screenshot "$SHOTS_DIR/index-1440.png" >/dev/null 2>&1
@@ -90,13 +85,11 @@ check "AC-5 Arrow Up returns to row 2" "got $got" eq "$got" batch-loads
 # AC-4: 375 and 320.
 for w in 375 320; do
   at_width "$w" 812
-  got="$(ev "$ROWS.map(r=>Math.round(r.getBoundingClientRect().height)>=64).every(Boolean)")"
-  check "AC-4 rows >= 64px at $w" "got $got" eq "$got" true
-  got="$(ev "$ROWS.map(r=>r.querySelector('b')&&r.querySelector('b').offsetParent!==null).some(Boolean)")"
-  check "AC-4 no Pirata One count at $w" "got $got" eq "$got" false
-  got="$(ev "$ROWS.map(r=>r.querySelector('span.hidden').innerText).join('|')")"
-  check "AC-4 meta line '{series} · {count} {unit}' at $w" "got $got" eq "$got" "Papers · 4,200 rows/s|Pipelines · 4,200 rows/s|Pipelines · 1 Nov 2026"
-  got="$(ev "$ROWS.map(r=>{const t=r.querySelector('span.block'),lh=parseFloat(getComputedStyle(t).lineHeight);return Math.round(t.getBoundingClientRect().height/lh)<=2}).every(Boolean)")"
+  got="$(ev "$ROWS.map(r=>Math.round(r.getBoundingClientRect().height)>=44).every(Boolean)")"
+  check "AC-4 rows >= 44px at $w" "got $got" eq "$got" true
+  got="$(ev "(()=>{const t=getComputedStyle($ROWS[1].querySelector('[data-index-title]'));return [t.fontSize,t.lineHeight,getComputedStyle($ROWS[1].querySelector('[data-index-year]')||$ROWS[0].querySelector('[data-index-year]')).display,getComputedStyle($ROWS[1].querySelector('time')).fontSize].join('|')})()")"
+  check "#177 phone: title 16px/24px, year column hidden, date 14px at $w" "got $got" eq "$got" "16px|24px|none|14px"
+  got="$(ev "$ROWS.map(r=>{const t=r.querySelector('[data-index-title]'),lh=parseFloat(getComputedStyle(t).lineHeight);return Math.round(t.getBoundingClientRect().height/lh)<=2}).every(Boolean)")"
   check "AC-4 title at most 2 lines at $w" "got $got" eq "$got" true
   got="$(ev "document.documentElement.scrollWidth<=window.innerWidth")"
   check "AC-4 no horizontal scroll at $w (scrollWidth <= innerWidth)" "got $got" eq "$got" true

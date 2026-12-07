@@ -15,15 +15,10 @@ export default function RiseLab() {
     slug: `row-${i + 1}`,
     href: `/writing/row-${i + 1}`,
     title: `Row ${i + 1}: a long enough title to look like a post`,
-    series: 'Pipelines',
-    seriesSlug: 'pipelines',
-    summary: `Summary of row ${i + 1}.`,
     sticker: STICKERS[i % STICKERS.length],
-    showSeries: i % 5 === 0,
-    initial: 'R',
-    count: i % 2 ? undefined : { value: String(100 + i), unit: 'rows/s' },
+    year: i === 0 ? '2026' : null,
     date: '2026-11-01',
-    dateLabel: '1 Nov 2026',
+    dateLabel: 'Nov 1',
   }));
   return (
     <main id="main" className="mx-auto w-full max-w-[560px] px-4 py-12 md:px-3">

@@ -38,7 +38,7 @@ export function MenuSheet({ open, top, items, onClose }: Props) {
         data-lenis-prevent
         data-menu-panel
         onClick={onPanelClick}
-        className="-translate-y-2 overflow-y-auto overscroll-contain border-b border-hairline bg-gray-1 px-4 pt-2 pb-4 transition-[translate] duration-(--dur-plate) ease-(--ease) md:px-6 in-data-[open=true]:translate-y-0"
+        className="-translate-y-2 overflow-y-auto overscroll-contain border-b border-hairline bg-gray-1 px-5 pt-2 pb-4 transition-[translate] duration-(--dur-plate) ease-(--ease) md:px-10 in-data-[open=true]:translate-y-0"
       >
         <p data-menu-description className="mt-2 mb-4 text-ui text-text-secondary">
           {DESCRIPTION}

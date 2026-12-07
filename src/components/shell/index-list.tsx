@@ -1,9 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent } from 'react';
+import { useEffect, useRef, type FocusEvent, type KeyboardEvent, type PointerEvent } from 'react';
 import { HighlightPlate, hidePlate, movePlate, plateTarget } from './highlight-plate';
 import { IndexRow, type IndexRowData } from './index-row';
-import PreviewPane, { usePreviewTier } from './preview-pane';
 
 const ROW = '[data-index-row]';
 const rowAt = (el: EventTarget | null) => (el instanceof Element ? el.closest<HTMLElement>(ROW) : null);
@@ -20,9 +19,8 @@ function moveFocus(e: KeyboardEvent<HTMLUListElement>) {
   rows[Math.min(rows.length - 1, Math.max(0, at + (e.key === 'ArrowDown' ? 1 : -1)))]?.focus();
 }
 
-// Hover and keyboard focus drive one plate node, created once and moved in place (never re-created). The preview pane
-// (wide tier only) follows the same row. Leaving the list: the plate falls back to the focused row, else hides; the
-// preview keeps the last Article, so its series link stays reachable.
+// Hover and keyboard focus drive one plate node, created once and moved in place (never re-created). Leaving the list:
+// the plate falls back to the focused row, else hides. Nothing beside the list (issue 177): the reference has no pane.
 export default function IndexList({ rows }: { rows: IndexRowData[] }) {
   const wrap = useRef<HTMLDivElement>(null);
   const plate = useRef<HTMLDivElement>(null);
@@ -35,21 +33,13 @@ export default function IndexList({ rows }: { rows: IndexRowData[] }) {
     focus: null,
     last: null,
   });
-  const [view, setView] = useState({ slug: rows[0]?.slug ?? '', lit: false });
-  const wide = usePreviewTier();
 
   const sync = () => {
     if (!plate.current) return;
     const { hover, focus, last } = input.current;
     const row = plateTarget(hover, focus, last);
-    if (!row) {
-      hidePlate(plate.current);
-      setView((v) => (v.lit ? { ...v, lit: false } : v));
-      return;
-    }
-    movePlate(plate.current, row);
-    const slug = row.dataset.indexRow ?? '';
-    setView((v) => (v.slug === slug && v.lit ? v : { slug, lit: true }));
+    if (row) movePlate(plate.current, row);
+    else hidePlate(plate.current);
   };
 
   // A resize changes row offsets (and phone row heights): put the plate back on its row.
@@ -65,7 +55,7 @@ export default function IndexList({ rows }: { rows: IndexRowData[] }) {
     if (e.pointerType === 'touch') return; // touch has no hover; a tap just opens the Article
     const row = rowAt(e.target);
     if (row === input.current.hover) return;
-    input.current.hover = row; // null over the preview pane: the plate steps off, the preview stays
+    input.current.hover = row; // null between rows: the plate steps off
     if (row) input.current.last = 'hover';
     sync();
   };
@@ -90,12 +80,11 @@ export default function IndexList({ rows }: { rows: IndexRowData[] }) {
 
   if (rows.length === 0) {
     return (
-      <p data-index-empty className="px-3 text-ui text-gray-11">
+      <p data-index-empty className="text-ui text-gray-11">
         Nothing is published yet.
       </p>
     );
   }
-  const shown = rows.find((r) => r.slug === view.slug) ?? rows[0];
   return (
     <div
       ref={wrap}
@@ -113,13 +102,6 @@ export default function IndexList({ rows }: { rows: IndexRowData[] }) {
           </li>
         ))}
       </ul>
-      {wide ? (
-        <div className="absolute top-0 left-full ml-10 h-full">
-          <div className="sticky top-14">
-            <PreviewPane row={shown} lit={view.lit} />
-          </div>
-        </div>
-      ) : null}
     </div>
   );
 }

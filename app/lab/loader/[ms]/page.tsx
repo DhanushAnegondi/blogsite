@@ -16,7 +16,7 @@ export default async function LoaderLab({ params }: { params: Promise<{ ms: stri
   await new Promise((resolve) => setTimeout(resolve, ms));
   return (
     <main id="main" className="mx-auto w-full max-w-[560px] px-4 py-12 md:px-3">
-      <h1 data-lab-delay={ms} className="text-title font-medium">
+      <h1 data-lab-delay={ms} className="text-h1">
         Loader lab {ms}ms
       </h1>
       <ul className="mt-6 flex flex-col">
