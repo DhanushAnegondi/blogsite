@@ -3,7 +3,8 @@
 # AC-2: computed size / line-height / weight / tracking / style / family of h1, lead, body p, h2, h3, li, blockquote,
 # inline code and figcaption at 1440, 1280 and 375 on the UJ-1 fixture, against the section 7 values.
 # AC-3: our text column against the reference's, read live in the same session at the same viewport (+-2px), and against
-# the shell formula (rail rect, never the --sidebar-w string); no horizontal scroll at 320.
+# the shell formula (rail rect, never the --sidebar-w string); no horizontal scroll at 320. Both are compared at the same
+# layout width (viewport minus scrollbar): the absolute widths differ by the scrollbar (ours 15px, theirs 10px thin).
 # [ACK] the reference's live values are printed beside ours and must still equal section 7.
 # Needs a server on the fixtures: CONTENT_DIR=tests/fixtures/content npm run dev -- -p 3101
 # Env: BASE_URL (default http://localhost:3101). No -e: every check prints PASS/FAIL; exit 1 when one fails.
@@ -36,7 +37,7 @@ fresh() { # fresh <url> <width> <height>
 
 # size/line-height/weight/letter-spacing/style/first family token of the first match, or "none".
 STYLE='const st = (sel) => { const e = document.querySelector(sel); if (!e) return "none"; const c = getComputedStyle(e);
-  return [c.fontSize, c.lineHeight, c.fontWeight, c.letterSpacing, c.fontStyle, c.fontFamily.split(",")[0].trim().toLowerCase()].join("/"); };'
+  return [c.fontSize, c.lineHeight, c.fontWeight, c.letterSpacing, c.fontStyle, c.fontFamily.split(",")[0].replace(/"/g, "").trim().toLowerCase()].join("/"); };'
 
 # Ours: element -> selector. Reference: the same element on the live note (h3 and blockquote are not in that note).
 OURS=(
@@ -65,7 +66,8 @@ want() { # want <element> <width>
   case "$1" in
     h1) [ $phone = 1 ] && echo "27px/31.86px/600/-0.648px/normal/inter" || echo "18px/24.3px/500/-0.216px/normal/inter" ;;
     lead) echo "18px/28.8px/400/-0.198px/normal/inter" ;;
-    body|li) echo "17px/28.05px/400/-0.187px/normal/inter" ;;
+    body) echo "17px/28.05px/400/-0.187px/normal/inter" ;;
+    li) echo "17px/28.05px/400/-0.084px/normal/inter" ;; # tracking measured live: the reference lists keep the 14px UI -0.006em
     h2) [ $phone = 1 ] && echo "20px/26px/600/-0.4px/normal/inter" || echo "16px/20.8px/600/-0.32px/normal/inter" ;;
     h3) [ $phone = 1 ] && echo "18px/24.3px/600/-0.36px/normal/inter" || echo "15px/20.25px/600/-0.3px/normal/inter" ;;
     blockquote) echo "17px/28.05px/400/-0.187px/italic/inter" ;;
@@ -83,7 +85,10 @@ for W in 1440 1280 375; do
   fresh "$REF" "$W" "$H"
   declare -A ref=()
   for pair in "${REFSEL[@]}"; do ref[${pair%%|*}]="$(ev "$STYLE return st('${pair#*|}');")"; done
-  refcol="$(ev 'const r = document.querySelector(".article-body-clean").getBoundingClientRect(); return r.left + "|" + r.width;')"
+  # Layout width = what is left after the scrollbar. The reference's thin bar takes 10px (its shell is 1430 at 1440); ours
+  # reserves a 15px default gutter (html scrollbar-gutter: stable), and headless Chrome still reports
+  # documentElement.clientWidth = innerWidth, so ours is read from body.clientWidth (1425 at 1440).
+  refcol="$(ev 'const r = document.querySelector(".article-body-clean").getBoundingClientRect(); return r.left + "|" + r.width + "|" + document.querySelector("main").parentElement.getBoundingClientRect().width;')"
 
   fresh "$BASE_URL$ARTICLE" "$W" "$H"
   for pair in "${OURS[@]}"; do
@@ -97,12 +102,16 @@ for W in 1440 1280 375; do
     fi
   done
 
-  col="$(ev 'const b = document.querySelector("[data-article-body]").getBoundingClientRect(); return b.left + "|" + b.width;')"
-  echo "  $W column ours left|width=$col ref left|width=$refcol"
-  check "AC-3 $W text column = reference column (+-2px)" "ours ${col#*|} ref ${refcol#*|}" near "${col#*|}" "${refcol#*|}" 2
+  col="$(ev 'const b = document.querySelector("[data-article-body]").getBoundingClientRect(); return b.left + "|" + b.width + "|" + document.body.clientWidth;')"
+  echo "  $W column ours left|width|layout=$col ref left|width|layout=$refcol"
+  # Same layout width on both sides: the column each page gives up to its chrome must agree within 2px.
+  ours_gap="$(awk -v s="$col" 'BEGIN{split(s,a,"|"); print a[3]-a[2]}')"
+  ref_gap="$(awk -v s="$refcol" 'BEGIN{split(s,a,"|"); print a[3]-a[2]}')"
+  check "AC-3 $W text column = reference column at the same layout width (+-2px)" "layout minus column: ours $ours_gap ref $ref_gap" near "$ours_gap" "$ref_gap" 2
+  col="${col%|*}"
   if [ "$W" != 375 ]; then
-    form="$(ev 'const r = document.querySelector("[data-rail]").getBoundingClientRect(); return (document.documentElement.clientWidth - 2 * r.width - 80) + "|" + (r.right + 40);')"
-    check "AC-3 $W column width = clientWidth - 2 x rail - 80 (+-1px)" "want ${form%%|*} got ${col#*|}" near "${col#*|}" "${form%%|*}" 1
+    form="$(ev 'const r = document.querySelector("[data-rail]").getBoundingClientRect(); return (document.body.clientWidth - 2 * r.width - 80) + "|" + (r.right + 40);')"
+    check "AC-3 $W column width = layout width - 2 x rail - 80 (+-1px)" "want ${form%%|*} got ${col#*|}" near "${col#*|}" "${form%%|*}" 1
     check "AC-3 $W column left = rail right + 40 (+-1px)" "want ${form#*|} got ${col%%|*}" near "${col%%|*}" "${form#*|}" 1
   fi
   unset ref
