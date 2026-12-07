@@ -278,8 +278,8 @@ describe('loader missing content root (#128)', () => {
   });
 
   it('a root without an optional collection folder still reads it as empty', () => {
-    expect(readCollection('concepts', fixtures)).toEqual([]);
-    expect(readCollection('concepts', emptySite())).toEqual([]);
+    expect(readCollection('no-such-collection', fixtures)).toEqual([]);
+    expect(readCollection('no-such-collection', emptySite())).toEqual([]);
   });
 });
 
