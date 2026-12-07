@@ -130,18 +130,25 @@ export function TooltipGroup({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let disarm = () => {};
+    let live = true;
     const off = controller.subscribe((id) => {
       // Before the motion runtime loads onScrollStart hears nothing: hold a scroll guard while a tooltip is open.
       disarm();
       disarm = id ? guardScroll(() => controller.close()) : () => {};
       // Pointer events render at low priority; flush so the state attribute and aria wiring land in the same frame.
-      flushSync(() => setOpen(id));
-      if (id) {
-        moveTo(id);
-        set('opacity', 1, fadeIn);
-      } else set('opacity', 0, fadeOut);
+      // A blur or focus fired from inside a commit (the palette moving focus, issue 206) lands here mid-lifecycle,
+      // where flushSync is illegal: a microtask runs after the commit and still before paint.
+      queueMicrotask(() => {
+        if (!live) return;
+        flushSync(() => setOpen(id));
+        if (id) {
+          moveTo(id);
+          set('opacity', 1, fadeIn);
+        } else set('opacity', 0, fadeOut);
+      });
     });
     return () => {
+      live = false;
       off();
       disarm();
     };
