@@ -2,13 +2,14 @@
 // remarkConcepts before rehypeHeadingIds (chain order: gfm, code-morph, concepts, heading ids).
 import { evaluate } from '@mdx-js/mdx';
 import type { MDXContent } from 'mdx/types';
-import { createElement } from 'react';
+import { createElement, type ReactNode } from 'react';
 import * as runtime from 'react/jsx-runtime';
 import remarkGfm from 'remark-gfm';
 import { mdxComponents } from '../../components/mdx/map';
 import { deriveFromBody, type Heading } from '../headings';
 import rehypeHeadingIds from './rehype-heading-ids';
 import remarkCodeMorph, { type CodeMorphStep } from './remark-code-morph';
+import remarkConcepts from './remark-concepts';
 
 /**
  * Until the map holds the code-morph component (#51), a CodeMorph node renders its last step (the final code, as the
@@ -17,6 +18,11 @@ import remarkCodeMorph, { type CodeMorphStep } from './remark-code-morph';
  */
 function CodeMorphPending({ steps }: { steps: CodeMorphStep[] }) {
   return createElement('code', { 'data-code-morph': '', className: 'block overflow-x-auto whitespace-pre font-mono text-code' }, steps.at(-1)!.code);
+}
+
+/** Until the map holds the concept card (#55), a concept link reads as its words, tagged with its id. #55 deletes this. */
+function ConceptPending({ id, children }: { id: string; children?: ReactNode }) {
+  return createElement('span', { 'data-concept': id }, children);
 }
 
 /**
@@ -33,9 +39,9 @@ export async function compileMdx(
     { value: source, path: file },
     {
       ...(runtime as object as Pick<typeof runtime, 'Fragment' | 'jsx' | 'jsxs'>),
-      remarkPlugins: [remarkGfm, remarkCodeMorph],
+      remarkPlugins: [remarkGfm, remarkCodeMorph, remarkConcepts],
       rehypePlugins: [[rehypeHeadingIds, { headings }]],
-      useMDXComponents: () => ({ CodeMorph: CodeMorphPending, ...mdxComponents }),
+      useMDXComponents: () => ({ CodeMorph: CodeMorphPending, Concept: ConceptPending, ...mdxComponents }),
     },
   );
   return Content;
