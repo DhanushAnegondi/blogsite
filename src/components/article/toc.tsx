@@ -17,18 +17,17 @@ export interface TocItem {
 
 // The reading line: a heading is "passed" once its top is a quarter of the window from the top. A line at the very top
 // would leave a last heading the page cannot scroll that far unmarked, and an anchor jump lands the heading at
-// --anchor-offset (24px), well inside this line.
-const LINE = 'top 25%';
-/** The last section runs to the end of the prose; the sources and the end card below it mark nothing. */
-const BODY_END = 'bottom 25%';
+// --anchor-offset (24px), well inside this line. clamp() pulls a line the page cannot scroll to back to the end of the
+// page, so at the bottom the last heading is current even when its section is short.
+const LINE = 'clamp(top 25%)';
 /** Body height changes (an Inspect block opens, a font or image lands) move every later heading: re-measure after a pause. */
 const REMEASURE_MS = 150;
 
 /**
  * The reading mark (E02-REQ-06, AD-19). One ScrollTrigger per heading runs from its line to the next heading's line (the
- * last one to the end of `body`), so its `onToggle` says "the reader is in this section" and nothing listens to scroll
- * itself. A jump (anchor, Back, End) reports the new section and the old one in any order; the new one wins. Returns the
- * cleanup.
+ * last one to the end of the page), so its `onToggle` says "the reader is in this section" and nothing listens to
+ * scroll itself. The current heading is the last one in document order whose section is active, so a jump (anchor,
+ * Back, End) reports in any order and a clamped line at the page end cannot leave two marks. Returns the cleanup.
  */
 export function trackHeadings(
   { ScrollTrigger }: Parameters<ScrollMotionSetup>[0],
@@ -36,21 +35,26 @@ export function trackHeadings(
   body: Element,
   onChange: (id: string | null) => void,
 ): () => void {
+  const active = new Set<number>();
   let current: string | null = null;
-  const set = (id: string, active: boolean) => {
-    const next = active ? id : current === id ? null : current;
+  const set = (index: number, on: boolean) => {
+    if (on) active.add(index);
+    else active.delete(index);
+    const last = active.size ? Math.max(...active) : -1;
+    const next = last < 0 ? null : items[last].id;
     if (next === current) return;
     current = next;
     onChange(current);
   };
-  const triggers = items.map(({ id, el }, i) => {
+  const triggers = items.map(({ el }, i) => {
     const next = items[i + 1];
     return ScrollTrigger.create({
       trigger: el,
       start: LINE,
-      endTrigger: next ? next.el : body,
-      end: next ? LINE : BODY_END,
-      onToggle: (self) => set(id, self.isActive),
+      ...(next
+        ? { endTrigger: next.el, end: LINE }
+        : { end: () => ScrollTrigger.maxScroll(window) + 1 }), // progress 1 would end it, so it runs one past the bottom
+      onToggle: (self) => set(i, self.isActive),
     });
   });
 

@@ -53,7 +53,7 @@ type Vars = {
   trigger: unknown;
   start: string;
   endTrigger: unknown;
-  end: string;
+  end: string | (() => number);
   onToggle: (self: { isActive: boolean }) => void;
 } & Record<string, unknown>;
 
@@ -68,6 +68,7 @@ const harness = () => {
       return { kill };
     },
     refresh,
+    maxScroll: vi.fn(() => 2963),
   };
   const observers: Array<{ cb: () => void; disconnect: ReturnType<typeof vi.fn> }> = [];
   vi.stubGlobal(
@@ -92,13 +93,17 @@ const harness = () => {
     items,
     changes,
     setHeight: (h: number) => void (height = h),
+    ScrollTrigger,
     runtime: { gsap: {}, ScrollTrigger, reduced: false } as never,
     toggle: (i: number, isActive: boolean) => created[i].vars.onToggle({ isActive }),
   };
 };
 
 describe('trackHeadings (E02-REQ-06, AC-5)', () => {
-  beforeEach(() => void vi.useFakeTimers());
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.stubGlobal('window', {});
+  });
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
@@ -122,16 +127,18 @@ describe('trackHeadings (E02-REQ-06, AC-5)', () => {
     });
   });
 
-  it('runs each section from the reading line to the next heading, the last to the end of the body', async () => {
+  it('runs each section from the reading line to the next heading, the last to one past the end of the page', async () => {
     const { h } = await start();
     h.created.forEach(({ vars }, i) => {
-      expect(vars.start).toBe('top 25%');
+      // clamp(): a line the page cannot scroll to counts at the page end, so the last heading is current at the bottom
+      expect(vars.start).toBe('clamp(top 25%)');
       if (i < 4) {
         expect(vars.endTrigger).toBe(h.items[i + 1].el);
-        expect(vars.end).toBe('top 25%');
+        expect(vars.end).toBe('clamp(top 25%)');
       } else {
-        expect(vars.endTrigger).toBe(h.body);
-        expect(vars.end).toBe('bottom 25%');
+        expect(vars).not.toHaveProperty('endTrigger');
+        expect(typeof vars.end).toBe('function');
+        expect((vars.end as () => number)()).toBe(2964); // maxScroll + 1: progress 1 would end the section at the bottom
       }
     });
   });
@@ -151,11 +158,20 @@ describe('trackHeadings (E02-REQ-06, AC-5)', () => {
     expect(h.changes).toEqual(['a', 'e']);
   });
 
+  it('falls back to the heading that is still active, whatever the order they leave in', async () => {
+    const { h } = await start();
+    // the page end: the last two lines are clamped to the same scroll position, so both sections are active at once
+    h.toggle(3, true);
+    h.toggle(4, true);
+    h.toggle(4, false); // scrolling back up leaves the last one first
+    expect(h.changes).toEqual(['d', 'e', 'd']);
+  });
+
   it('does not report a change that is none', async () => {
     const { h } = await start();
     h.toggle(1, true);
     h.toggle(1, true);
-    h.toggle(3, false); // not the current one
+    h.toggle(3, false); // not active
     expect(h.changes).toEqual(['b']);
   });
 
