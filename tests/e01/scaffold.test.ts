@@ -85,7 +85,8 @@ describe('scaffold', () => {
     }
     const imgRule = config.filter((entry) => entry.rules?.['@next/next/no-img-element'] !== undefined);
     expect(imgRule.at(-1)?.rules?.['@next/next/no-img-element']).toBe('off');
-  });
+    // importing eslint.config.mjs loads eslint-config-next: 2s alone, 43-57s when the whole suite runs in parallel (issue 216)
+  }, 120_000);
 
   it('CI scripts and motion pins', () => {
     const p = pkg();
