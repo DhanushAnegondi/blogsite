@@ -128,8 +128,10 @@ describe('rank', () => {
   });
 
   it('#179 a pasted repeat of one word ranks like the word, under 50ms on a 200 KB index', () => {
-    // 1,000 records of ~35 words, every one holding `batch` last, so each repeated term would rescan every record.
-    const filler = Array.from({ length: 34 }, (_, i) => `word${i}`).join(' ');
+    // 1,000 records of ~35 words, every one holding `batch` last, so each repeated term would rescan every record. The
+    // filler words are under MIN_FUZZY letters, so the time is the scan itself, not the typo check (the ranker's base cost
+    // on a 200 KB index is the E03-REQ-15 test below).
+    const filler = Array.from({ length: 34 }, (_, i) => `w${i}`).join(' ');
     const idx = index(...Array.from({ length: 1000 }, (_, i) => article(`a-${i}`, `Record ${i}`, `${filler} batch`)));
     expect(JSON.stringify(idx).length).toBeGreaterThan(200_000);
     const single = rank(idx, 'batch'); // warm-up: builds the token cache
