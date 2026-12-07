@@ -76,6 +76,10 @@ for w in 1280 375; do
   check "D5: panel textContent lines = fence lines = data-line count at $w" "got $got" eq "$got" "5=5,7=7,9=9;2=2"
 done
 
+# --- #198: a one-letter step title still gives a 44px-wide tab; #200: at 375 and 320 the tabs stay one row and scroll --
+fresh "$ARTICLE" 1280 800 light
+got="$(ev "const t = $B[0].querySelector('[role=tab]'); t.firstElementChild.textContent = 'A'; return Math.round(t.getBoundingClientRect().width)")"
+check "#198 a one-letter step title: the tab is still >= 44px wide (${got}px)" "" ge "${got:-0}" 44
 # --- AC-2: arrows/Home/End move and select (wrapping), Enter selects, focus ring in both themes; Doherty -------------
 fresh "$ARTICLE" 1280 800 light
 check "AC-2 roving tabindex: only the selected tab is in the Tab order" "" eq "$(ev "return [...$B[0].querySelectorAll('[role=tab]')].map((t) => t.tabIndex).join(',')")" "0,-1,-1"

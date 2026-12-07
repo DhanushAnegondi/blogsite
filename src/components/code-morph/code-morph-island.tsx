@@ -8,7 +8,7 @@ import { createContext, use } from 'react';
 export type IslandProps = { id: string; labels: string[] };
 
 export const ROW = 'flex items-start gap-2 p-1'; // p-1 keeps the 2px focus ring + 2px offset inside the block's clip
-export const PILL = 'group inline-flex min-h-11 items-center px-0.5 font-sans text-ui text-gray-11';
+export const PILL = 'group inline-flex min-h-11 min-w-11 items-center justify-center px-0.5 font-sans text-ui text-gray-11';
 export const TABLIST = 'flex min-w-0 flex-1 flex-wrap';
 export const PILL_FACE = 'rounded-full px-3 py-1 group-hover:text-gray-12 group-data-selected:bg-gray-3 group-data-selected:text-gray-12';
 
