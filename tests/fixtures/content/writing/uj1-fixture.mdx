@@ -109,7 +109,7 @@ likely cause. The note proposes a fix but never applies it. A person reads it an
 That last rule came from a bad week. Early on, the fix ran by itself, and twice it fixed the symptom while hiding the
 cause. Now nothing changes a table until someone has read why.
 
-<Inspect title="What the gate checks">
+<Inspect id="gate-checks" title="What the gate checks">
 
 Each check is a plain function over the batch: prices above zero, volumes that are whole numbers, timestamps inside the
 window, and no trade that appears twice with different prices. A check returns its verdict and the rows that broke it.
@@ -154,7 +154,7 @@ each run dropped, so a sudden jump in that count is visible before anyone reads 
 
 ## What I would change
 
-I would write the gates before the gold layer, not after. Every bug I found late would have been caught by a check I
+I would write the <Concept id="gate">gates</Concept> before the gold layer, not after. Every bug I found late would have been caught by a check I
 wrote later anyway, and writing them first would have shaped the tables around what can be verified.
 
 > A check I can read in one breath is a check I will keep.

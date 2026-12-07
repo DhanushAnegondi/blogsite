@@ -212,6 +212,19 @@ fresh "$ARTICLE" 1440 900 light
 tab_to_crumb 1
 ab screenshot "$SHOTS_DIR/breadcrumbs-ours-focus-1440.png" >/dev/null 2>&1
 
+# --- issue 192: a crumb's ring (link box grown by outline width + offset) never touches a chevron, every crumb, both themes ----
+ring_clear() { # ring_clear <theme>
+  fresh "$ARTICLE" 1440 900 "$1"
+  local i got
+  for i in 1 2 3; do
+    tab_to_crumb "$i"
+    got="$(ev "const a=document.activeElement,s=getComputedStyle(a),g=parseFloat(s.outlineWidth)+parseFloat(s.outlineOffset),r=a.getBoundingClientRect(),v=[...document.querySelectorAll('$NAV svg')];const hit=v.filter((c)=>{const k=c.getBoundingClientRect();return k.left<r.right+g&&k.right>r.left-g&&k.top<r.bottom+g&&k.bottom>r.top-g}).length;return v.length+'|'+hit")"
+    check "192 crumb $i ring clears every chevron ($1): chevrons|touched=$got" "" eq "$got" "2|0"
+  done
+}
+ring_clear light
+ring_clear dark
+
 # --- hover: colour goes gray-11 -> gray-12 on the site's 150ms curve; reduced motion is instant --------------------------------
 fresh "$ARTICLE" 1280 800 light
 check "hover transition is 150ms on the site curve" "$(ev "const c=getComputedStyle(document.querySelector('$NAV a'));return c.transitionDuration+' '+c.transitionTimingFunction")" \
