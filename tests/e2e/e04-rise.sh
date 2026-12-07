@@ -101,7 +101,7 @@ const res = hidden.map((a, i) => { const l = log[i]; const mid = l.filter((s) =>
   const fit = mid.map((s) => s[0] - 400 * unbezier(s[1]));
   const end = (l.find((s) => s[1] >= 0.999 && s[2] === 0) || [NaN])[0];
   const start = fit.reduce((x, y) => x + y, 0) / fit.length;
-  const at200 = mid.reduce((b, s) => (Math.abs(s[0] - start - 200) < Math.abs(b[0] - start - 200) ? s : b), mid[0] || [NaN, NaN, NaN]);
+  const at200 = l.filter((s) => s[1] > 0 && s[1] < 1).reduce((b, s) => (Math.abs(s[0] - start - 200) < Math.abs(b[0] - start - 200) ? s : b));
   return { i, planned: a.hasAttribute('data-planned'), start, end, spread: Math.max(...fit) - Math.min(...fit), samples: mid.length, dev: Math.max(...mid.map((s) => Math.abs(s[2] - 24 * (1 - s[1])))), first: l[0][1] + '|' + l[0][2], at200 }; });
 window.__res = res.filter((r) => r.samples >= 2); window.__moved = moved;
 window.__info = { hidden: hidden.length, seen: seen.length, folder: !!folder, plannedHidden: hidden.filter((a) => a.hasAttribute('data-planned')).length, plannedHref: all.filter((a) => a.hasAttribute('data-planned') && a.hasAttribute('href')).length };
