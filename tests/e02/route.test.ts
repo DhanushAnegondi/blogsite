@@ -105,7 +105,7 @@ describe('article route', () => {
         import('../../src/components/article/end-card'),
       ]);
     // Later stories replace one file each and keep these props (AD-17 pattern).
-    expect(renderToStaticMarkup(createElement(Toc, { headings: article.headings }))).toBe('');
+    expect(renderToStaticMarkup(createElement(Toc, { headings: article.headings }))).toMatch(/^<nav[^>]*aria-label="In this post"/); // #48 built it, the props stayed
     expect(renderToStaticMarkup(createElement(ProgressBar, { target: '[data-article-body]' }))).toBe('');
     expect(renderToStaticMarkup(createElement(Dock, { headings: article.headings }))).toBe('');
     expect(renderToStaticMarkup(createElement(EndCard, { article, articles, series }))).toBe('');
