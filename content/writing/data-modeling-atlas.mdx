@@ -1,0 +1,520 @@
+---
+title: 7,011 pytest tests, and every Stripe query has a wrong twin
+date: 2026-12-07
+summary: The atlas models 12 real products as warehouses and counts 7,011 pytest tests. Each of the 23 queries in its Stripe case ships with a wrong twin.
+series: data-modeling-atlas
+status: published
+humanized: 2026-12-07
+sticker: zoom
+cover: sticker
+sources:
+  - id: atlas
+    repo: DhanushAnegondi/data-modeling-atlas
+    visibility: private
+    ref: 6caec103821de67923180a8f0e49b359520064a5
+facts:
+  - id: tests
+    text: "7,011 pytest tests"
+    quote: "7,011 collected with pytest"
+    source: atlas
+    path: README.md
+    lines: "36"
+  - id: cases
+    text: "12 case pages"
+    quote: "12 cases"
+    source: atlas
+    path: README.md
+    lines: "33"
+  - id: products
+    text: "the cases cover Instagram, Airbnb, Uber, Stripe, Spotify, Netflix, DoorDash, Amazon, OpenAI, Claude, WhatsApp and Apple services"
+    quote: "(Instagram, Airbnb, Uber, Stripe, Spotify, Netflix, DoorDash, Amazon, OpenAI, Claude, WhatsApp, Apple services)"
+    source: atlas
+    path: README.md
+    lines: "4-5"
+  - id: shape
+    text: "each case is a small site with a working mock of the app on top and the warehouse model under it"
+    quote: "Each case is a small site themed like the product"
+    source: atlas
+    path: README.md
+    lines: "3-4"
+  - id: duckdb
+    text: "query results come from real DuckDB runs of the committed SQL"
+    quote: "real DuckDB runs of the committed SQL"
+    source: atlas
+    path: README.md
+    lines: "7"
+  - id: agents
+    text: "the atlas was built with AI agents"
+    quote: "this atlas was built with AI agents"
+    source: atlas
+    path: journey/README.md
+    lines: "3"
+  - id: sqlfiles
+    text: "1,917 SQL files"
+    quote: "1,917 `.sql` files"
+    source: atlas
+    path: README.md
+    lines: "34"
+  - id: layers
+    text: "the SQL is split into raw, staging, dims, facts, marts, queries and perf"
+    quote: "Warehouse SQL (raw, staging, dims, facts, marts, queries, perf)"
+    source: atlas
+    path: README.md
+    lines: "34"
+  - id: committed
+    text: "every SQL statement a run uses is a committed file"
+    quote: "Every SQL statement, Python module, shell script, Dockerfile, compose file, config and seed dataset that a run uses is a committed file in the project folder."
+    source: atlas
+    path: docs/agents/project-standards.md
+    lines: "7"
+  - id: seed
+    text: "about 300 rows per table in the demo mocks, so everything runs in minutes on a laptop"
+    quote: "about 300 rows per table in the demo mocks) so everything runs in minutes on a laptop"
+    source: atlas
+    path: README.md
+    lines: "42-43"
+  - id: scale
+    text: "the generators can scale up, and the perf runs say so when they do"
+    quote: "the generators can scale up, and the perf runs say so when they do"
+    source: atlas
+    path: README.md
+    lines: "43"
+  - id: graindef
+    text: "the grain says exactly what one fact row means; declare it first and choose dimensions and facts after"
+    quote: "The grain says exactly what one fact row means. Declare it first. Choose dimensions and facts after."
+    source: atlas
+    path: docs/agents/dimensional-modeling.md
+    lines: "12"
+  - id: grainmatch
+    text: "every dimension and fact must match the grain"
+    quote: "Every dimension and fact must match the grain."
+    source: atlas
+    path: docs/agents/dimensional-modeling.md
+    lines: "13"
+  - id: headers
+    text: "the Stripe spec says every table file opens with header comments for grain, type, module, label and a plain-English grain"
+    quote: "Every table file has `-- grain:`, `-- type:`, `-- module:`, `-- label:`, `-- grain_plain:`"
+    source: atlas
+    path: docs/cases/stripe/spec.md
+    lines: "8"
+  - id: grainplain
+    text: "the user dimension describes its grain as one row per user and per time their country, account type or verified status changed"
+    quote: "grain_plain: One row per user and per time their country, account type or verified status changed."
+    source: atlas
+    path: sql/20_dims/dim_user.sql
+    lines: "7"
+  - id: grainunique
+    text: "grain_unique reports repeated grain rows and a NULL in a grain column, which marks a coarser row such as a subtotal"
+    quote: "It reports repeated grain rows and a NULL in a grain column. A NULL grain column marks a coarser row, such as a subtotal."
+    source: atlas
+    path: docs/agents/dimensional-modeling.md
+    lines: "16"
+  - id: mixedgrain
+    text: "a metric computed over a table at mixed grain double counts"
+    quote: "A metric computed over a table at mixed grain double counts."
+    source: atlas
+    path: docs/agents/metric-definitions.md
+    lines: "14"
+  - id: scdname
+    text: "SCD type 2"
+    quote: "# SCD type 2"
+    source: atlas
+    path: docs/agents/scd2.md
+    lines: "1"
+  - id: scdrule
+    text: "a change adds a new row and does not overwrite the old one"
+    quote: "A change adds a new row. It does not overwrite the old row."
+    source: atlas
+    path: docs/agents/scd2.md
+    lines: "12"
+  - id: scdfact
+    text: "a fact keeps the key of the row that was valid when the fact happened"
+    quote: "A fact keeps the key of the row that was valid when the fact happened."
+    source: atlas
+    path: docs/agents/scd2.md
+    lines: "13"
+  - id: scdsplit
+    text: "the user dimension tracks country_code, account_type and is_verified as type 2, and username and is_private as type 1"
+    quote: "country_code, account_type, is_verified = type 2; username, is_private = type 1"
+    source: atlas
+    path: sql/20_dims/dim_user.sql
+    lines: "3"
+  - id: userkey
+    text: "the user dimension key is md5(user_id || '|' || valid_from)"
+    quote: "Key = md5(user_id || '|' || valid_from)"
+    source: atlas
+    path: sql/20_dims/dim_user.sql
+    lines: "10"
+  - id: window
+    text: "a version ends on the day the next begins, and the current row has valid_to NULL"
+    quote: "The end is open: a version ends on the day the next begins. The current row has `valid_to` NULL."
+    source: atlas
+    path: docs/agents/scd2.md
+    lines: "19"
+  - id: sentinel
+    text: "the rules say to convert a sentinel such as 9999-12-31 to NULL before the check, or the current-row count is wrong"
+    quote: "If your table uses a sentinel date such as `9999-12-31`, convert it to NULL before you run the check, or the current-row count is wrong."
+    source: atlas
+    path: docs/agents/scd2.md
+    lines: "19"
+  - id: usersentinel
+    text: "the user dimension ends a current version at the sentinel 9999-12-31"
+    quote: "timestamp '9999-12-31 00:00:00'"
+    source: atlas
+    path: sql/20_dims/dim_user.sql
+    lines: "19"
+  - id: scdcheck
+    text: "scd2_no_overlap reports overlapping windows, gaps, empty windows, a NULL valid_from and a current-row count other than one"
+    quote: "- overlapping windows, including an open row that is followed by a later row, - gaps between windows, - empty windows (`valid_to <= valid_from`), - a NULL `valid_from`, - a current-row count other than one."
+    source: atlas
+    path: docs/agents/scd2.md
+    lines: "24-28"
+  - id: scdquery
+    text: "the check is one query with no loop over rows"
+    quote: "One query. No loop over rows."
+    source: atlas
+    path: docs/agents/scd2.md
+    lines: "30"
+  - id: scdgap
+    text: "a key whose history is missing entirely is not detected by the SCD check; fk_resolves covers that"
+    quote: "A key whose history is missing entirely is not detected. Use `fk_resolves` for that."
+    source: atlas
+    path: docs/agents/scd2.md
+    lines: "34"
+  - id: star
+    text: "dim_ad is flattened, with campaign and advertiser attributes copied onto the ad"
+    quote: "flattened: campaign and advertiser attributes copied onto the ad (star)"
+    source: atlas
+    path: sql/20_dims/dim_ad.sql
+    lines: "2"
+  - id: snowflake
+    text: "dim_ad_snowflake keeps only the ad's own attributes and campaign_key points to dim_campaign"
+    quote: "snowflaked: only the ad's own attributes, campaign_key points to dim_campaign"
+    source: atlas
+    path: sql/20_dims/dim_ad_snowflake.sql
+    lines: "2"
+  - id: explorer
+    text: "the schema explorer shows modules, grain, keys, star or snowflake"
+    quote: "Schema explorer: modules, grain, keys, star or snowflake"
+    source: atlas
+    path: README.md
+    lines: "17"
+  - id: ownkey
+    text: "a natural key cannot be the key, because one member has many rows once history is kept"
+    quote: "A natural key cannot be the key, because one member has many rows once history is kept."
+    source: atlas
+    path: docs/agents/dimensional-modeling.md
+    lines: "24"
+  - id: hashkey
+    text: "the Stripe spec uses md5 surrogate keys and keeps natural keys as columns"
+    quote: "md5 surrogate keys, natural keys kept"
+    source: atlas
+    path: docs/cases/stripe/spec.md
+    lines: "10"
+  - id: hashchoice
+    text: "a hash of the natural key and valid_from is a project choice, not a Kimball rule"
+    quote: "(project choice, not a Kimball rule)"
+    source: atlas
+    path: docs/agents/dimensional-modeling.md
+    lines: "25"
+  - id: unknown
+    text: "the Stripe case reserves '-1' for an unknown member and '-2' for not applicable"
+    quote: "Unknown member `'-1'`; \"not applicable\" member `'-2'` where named"
+    source: atlas
+    path: docs/cases/stripe/spec.md
+    lines: "10-11"
+  - id: fkresolves
+    text: "fk_resolves reports fact rows whose key has no dimension row"
+    quote: "It reports fact rows whose key has no dimension row."
+    source: atlas
+    path: docs/agents/dimensional-modeling.md
+    lines: "27"
+  - id: queries
+    text: "the Stripe case has 23 queries"
+    quote: "23 queries"
+    source: atlas
+    path: docs/cases/stripe/spec.md
+    lines: "4-5"
+  - id: traps
+    text: "each trap compares one named column at one named row, and the tests assert a gap of at least 10%"
+    quote: "Each trap compares one named column at one named row; tests assert the gap >= 10%"
+    source: atlas
+    path: docs/cases/stripe/spec.md
+    lines: "294-295"
+  - id: q01gap
+    text: "for BR cards the right auth_rate is 0.81 and the trap is about 0.69"
+    quote: "BR cards . `auth_rate` (right 0.81, trap ~0.69)"
+    source: atlas
+    path: docs/cases/stripe/spec.md
+    lines: "300"
+  - id: q01plant
+    text: "the seed plants 12% Radar blocks, 3% invalid attempts and 81% approval of the attempts sent for BR cards"
+    quote: "BR cards: 12% Radar-blocked, 3% invalid, 81% approval of sent"
+    source: atlas
+    path: docs/cases/stripe/spec.md
+    lines: "300"
+  - id: q01trap
+    text: "the q01 trap divides by all attempts, including Radar blocks and invalid attempts that were not sent"
+    quote: "denominator = all attempts incl. Radar blocks and invalid (not sent)"
+    source: atlas
+    path: docs/cases/stripe/spec.md
+    lines: "300"
+  - id: q02trap
+    text: "with 15% re-created orders the q02 trap cuts the success rate by a seventh"
+    quote: "15% re-created orders cut the rate by a seventh."
+    source: atlas
+    path: sql/stripe/90_queries/q02_payment_success_rate_per_merchant__trap.sql
+    lines: "2"
+  - id: q02question
+    text: "a merchant that retries without an idempotency key creates a second PaymentIntent for the same order"
+    quote: "A merchant that retries without an idempotency key creates a second PaymentIntent for the same order."
+    source: atlas
+    path: sql/stripe/90_queries/q02_payment_success_rate_per_merchant.sql
+    lines: "3"
+  - id: money
+    text: "Stripe stores amount in the smallest unit, so 1099 is $10.99, and JPY is zero-decimal, so 1099 is 1099 yen"
+    quote: "(`amount` 1099 = $10.99; JPY is zero-decimal, so 1099"
+    source: atlas
+    path: docs/cases/stripe/spec.md
+    lines: "12-13"
+  - id: q04divide
+    text: "the q04 trap divides minor units by 100 for every currency"
+    quote: "trap: divide minor units by 100 for every currency"
+    source: atlas
+    path: docs/cases/stripe/spec.md
+    lines: "303"
+  - id: q04low
+    text: "for JPY the q04 trap is 100x low"
+    quote: "(trap 100x low)"
+    source: atlas
+    path: docs/cases/stripe/spec.md
+    lines: "303"
+  - id: q10trap
+    text: "summing the month's daily balances, a semi-additive measure summed over date, makes the q10 trap about 31x"
+    quote: "trap is ~31x"
+    source: atlas
+    path: docs/cases/stripe/spec.md
+    lines: "309"
+  - id: kinds
+    text: "the Python tests are tiny hand-derived models, full-dataset checks and contract tests"
+    quote: "Python tests (tiny hand-derived models, full-dataset checks, contract tests)"
+    source: atlas
+    path: README.md
+    lines: "36"
+  - id: browser
+    text: "91 browser spec files"
+    quote: "91 spec files"
+    source: atlas
+    path: README.md
+    lines: "37"
+  - id: overflow
+    text: "the browser tests check for no overflow at 390 px"
+    quote: "no overflow at 390 px"
+    source: atlas
+    path: README.md
+    lines: "37"
+  - id: fixture
+    text: "the Stripe spec asks for q01 to q23 and every trap on a hand-written fixture with hand-derived expectations"
+    quote: "q01-q23 and every trap on the hand-written fixture with hand-derived expectations"
+    source: atlas
+    path: docs/cases/stripe/spec.md
+    lines: "479"
+  - id: specfail
+    text: "the Stripe spec failed its first review, and 21 fixes were applied inline"
+    quote: "R-STSPEC review FAIL, 21 fixes applied inline"
+    source: atlas
+    path: docs/cases/stripe/spec.md
+    lines: "3"
+  - id: metricstub
+    text: "the metric definitions page is a stub and no check exists for metric definitions yet"
+    quote: "This page is a stub of the rule. No check exists for metric definitions yet."
+    source: atlas
+    path: docs/agents/metric-definitions.md
+    lines: "18"
+  - id: milegrain
+    text: "the staging table stg_reservation_milestones has one row per reservation that has at least one event"
+    quote: "One row per reservation that has at least one event (stg_reservation_milestones)."
+    source: atlas
+    path: sql/airbnb/10_staging/stg_reservation_milestones.sql
+    lines: "1"
+  - id: milestep
+    text: "each reservation in stg_reservation_milestones carries the time each step happened, read from its events"
+    quote: "One reservation with the time each step happened, read from its events."
+    source: atlas
+    path: sql/airbnb/10_staging/stg_reservation_milestones.sql
+    lines: "5"
+  - id: fromstg
+    text: "fct_reservation takes the earliest event of each type from stg_reservation_milestones"
+    quote: "Milestones (F1) are the earliest event of each type at occurred_at (stg_reservation_milestones)"
+    source: atlas
+    path: sql/airbnb/30_facts/fct_reservation.sql
+    lines: "13"
+  - id: resgrain
+    text: "fct_reservation has one row per reservation and is an accumulating snapshot rebuilt in full each run"
+    quote: "One row per reservation (reservation_id), updated as milestones land (accumulating snapshot, rebuilt in full each run)."
+    source: atlas
+    path: sql/airbnb/30_facts/fct_reservation.sql
+    lines: "1"
+  - id: keysinforce
+    text: "the reservation keys for guest, host, listing, market and policy are the versions in force when the reservation was booked"
+    quote: "Keys (guest, host, listing, market, policy) come from int_reservation_keys: the versions in force at booked_at"
+    source: atlas
+    path: sql/airbnb/30_facts/fct_reservation.sql
+    lines: "16"
+  - id: guestgrain
+    text: "agg_guest has one row per guest"
+    quote: "One row per guest (guest_id) with the first booking and lifetime totals as of as_of (agg_guest)."
+    source: atlas
+    path: sql/airbnb/40_marts/agg_guest.sql
+    lines: "1"
+  - id: guestcancel
+    text: "agg_guest still counts a confirmed booking that was canceled later, because it was a booking"
+    quote: "a confirmed booking that was canceled later still counts: it was a booking"
+    source: atlas
+    path: sql/airbnb/40_marts/agg_guest.sql
+    lines: "10"
+headline_fact:
+  id: tests
+  value: "7,011"
+  unit: pytest tests
+---
+
+data-modeling-atlas (private repo) has 7,011 pytest tests behind 12 case pages, and the ones that interest me most check that a wrong answer stays wrong. Each case pairs a mock of a real product with the warehouse that product would feed, and every query result comes from real DuckDB runs of the committed SQL.
+
+The atlas was built with AI agents, and its modeling rules are written down in the repo.
+
+## One real product, one warehouse, per case
+
+A case is a small site with a working mock of the app on top and the warehouse model under it. The 12 case pages run from Instagram to Apple services.
+
+The warehouse side is committed SQL: 1,917 SQL files, split into raw, staging, dims, facts, marts, queries and perf. A rule in the repo says every SQL statement a run uses is a committed file, so nothing lives only in a terminal.
+
+Seed data is small on purpose, about 300 rows per table in the demo mocks, so everything runs in minutes on a laptop. The generators can scale up, and the perf runs say so when they do.
+
+To watch the layers work, I follow one Airbnb table. `fct_reservation` has one row per reservation. It is an accumulating snapshot, rebuilt in full each run, and its rows come out of staging.
+
+```sql step title="Staging" source="atlas:sql/airbnb/10_staging/stg_reservation_milestones.sql#L22-L35"
+    coalesce(min(e.occurred_at) filter (where e.type = 'confirmed'), min(e.occurred_at) filter (where e.type = 'requested')) as booked_at,
+    case
+        when count(*) filter (where e.type = 'canceled') > 0 then 'canceled'
+        when count(*) filter (where e.type = 'checked_out') > 0 then 'completed'
+        when count(*) filter (where e.type = 'declined') > 0 then 'declined'
+        when count(*) filter (where e.type = 'expired') > 0 then 'expired'
+        when count(*) filter (where e.type = 'confirmed') > 0 then 'confirmed'
+        else 'pending'
+    end as event_status,
+    count(*) as events_n
+from stg_reservation_events as e
+cross join stg_build_params as p
+where e.occurred_at <= p.as_of
+group by e.reservation_id;
+```
+
+```sql step title="Fact" source="atlas:sql/airbnb/30_facts/fct_reservation.sql#L99-L123"
+    total_cents - refunded_cents as net_total_cents,
+    guest_fee_cents - fee_refunded_cents + host_fee_cents as net_fee_cents,
+    cast(booking_mode = 'request' as integer) as is_request,
+    cast(accepted_at is not null as integer) as is_accepted,
+    cast(status = 'declined' as integer) as is_declined,
+    cast(status = 'expired' as integer) as is_expired,
+    cast(confirmed_at is not null as integer) as is_confirmed,
+    cast(status = 'canceled' as integer) as is_canceled,
+    cast(status = 'canceled' and coalesce(canceled_by, canceled_by_role) = 'host' as integer) as is_canceled_by_host,
+    cast(checked_in_at is not null as integer) as is_checked_in,
+    cast(status = 'completed' as integer) as is_completed,
+    cast(status not in ('declined', 'expired', 'canceled', 'completed') as integer) as is_open,
+    alterations_n,
+    guest_key,
+    host_key,
+    listing_key,
+    market_key,
+    policy_key,
+    outcome_key,
+    ab_dkey(requested_local_date) as requested_date_key,
+    ab_dkey(booked_local_date) as booked_date_key,
+    ab_dkey(check_in) as check_in_date_key,
+    ab_dkey(check_out) as check_out_date_key,
+    case when canceled_at is null then -2 else ab_dkey(ab_local_date(canceled_at, timezone)) end as canceled_date_key
+from terms;
+```
+
+```sql step title="Mart" source="atlas:sql/airbnb/40_marts/agg_guest.sql#L14-L25"
+create or replace table agg_guest as
+with first_booking as (
+    select
+        g.guest_id,
+        min(f.confirmed_at) as first_booked_at,
+        arg_min(f.booked_date_key, f.confirmed_at) as first_booked_date_key,
+        count(*) as reservations_n
+    from fct_reservation as f
+    inner join dim_guest as g on g.guest_key = f.guest_key
+    where f.is_confirmed = 1
+    group by g.guest_id
+),
+```
+
+Staging turns events into one row per reservation: `stg_reservation_milestones` groups the event rows by `reservation_id` and keeps the time of each step. The fact reads those milestones and adds status flags and keys, and its guest, host, listing, market and policy keys point at the dimension versions in force when the reservation was booked. The mart groups the fact by guest, and `agg_guest` still counts a confirmed booking that was canceled later, because it was a booking.
+
+<Figure source="atlas:docs/media/airbnb-schema.jpg" caption="The Airbnb case's schema explorer on the atlas site, in the flat star view: the reservations fact in the middle, with the guest, host, listing, city, date, cancellation policy and outcome dimensions around it. A screenshot from the docs media folder of the data-modeling-atlas repo.">
+  <img src="/writing/data-modeling-atlas/airbnb-schema.webp" alt="The Airbnb schema explorer showing the reservations fact table with its guest, host, listing, city, date, cancellation policy and outcome dimension tables around it" width="1200" height="750" />
+</Figure>
+
+## Grain comes first, so every table says what one row means
+
+I declare the grain before I pick a column.
+
+The <Concept id="grain">grain</Concept> says exactly what one fact row means. The repo's rules say to declare it first and choose dimensions and facts after, and every dimension and fact must match it.
+
+The Stripe spec says every table file opens with header comments for grain, type, module, label and a plain-English grain. In the user dimension, `dim_user`, that last one reads "one row per user and per time their country, account type or verified status changed".
+
+One check backs the rule. `grain_unique` reports repeated grain rows and a NULL in a grain column, and a NULL there marks a coarser row, such as a subtotal. The same check guards the metric rule: a metric computed over a table at mixed grain double counts.
+
+## A changed dimension gets a new row
+
+This is <Concept id="scd-type-2">SCD type 2</Concept>: a change adds a new row and does not overwrite the old one, and a fact keeps the key of the row that was valid when the fact happened.
+
+The user dimension applies it to country, account type and verified status, which are type 2. The username and the private flag are type 1 and simply overwrite. The key is `md5(user_id || '|' || valid_from)`, so each version of a user gets its own.
+
+A version ends on the day the next begins, and the current row has `valid_to` NULL. The dimension itself ends a current version at the sentinel `9999-12-31` instead. The repo's rules cover it: convert the sentinel to NULL before the check, or the current-row count is wrong.
+
+The check, `scd2_no_overlap`, reports overlapping windows, gaps, empty windows, a NULL `valid_from` and a current-row count other than one. It is one query with no loop over rows. It cannot see a key whose history is missing entirely, and the rules send that case to `fk_resolves`.
+
+## The ad dimension is built as a star and as a snowflake
+
+The repo keeps both shapes of one dimension. In a <Concept id="star-schema">star schema</Concept> it is flat: `dim_ad` copies the campaign and advertiser attributes onto each ad. `dim_ad_snowflake` keeps only the ad's own attributes, and its `campaign_key` points to `dim_campaign`. The schema explorer on the site shows modules, grain, keys, star or snowflake.
+
+Keys follow one rule: a natural key cannot be the key, because one member has many rows once history is kept. The Stripe spec uses md5 surrogate keys and keeps the natural keys as columns. The rules call the hash of natural key and `valid_from` a project choice, not a Kimball rule.
+
+Missing members get rows too. The Stripe case reserves `'-1'` for an unknown member and `'-2'` for not applicable, and `fk_resolves` reports fact rows whose key has no dimension row.
+
+## Every Stripe query ships with a wrong twin
+
+A query that returns rows can still be wrong, so each right query sits next to the tempting wrong one.
+
+The Stripe case has 23 queries. Beside each is a trap, and each trap compares one named column at one named row. The tests assert a gap of at least 10% between the trap and the right answer, so a trap that stops biting fails the suite.
+
+`q01` is the issuer approval rate by card issuing country. The right denominator is the attempts sent to the network. The trap divides by all attempts, including Radar blocks and invalid attempts that never left. For BR cards the right `auth_rate` is 0.81 and the trap lands near 0.69, because the seed plants 12% Radar blocks and 3% invalid attempts.
+
+`q02` counts orders. A merchant that retries without an idempotency key creates a second PaymentIntent for the same order, so counting PaymentIntents leaves a failed one behind for an order that later succeeded. With 15% re-created orders, the trap cuts the rate by a seventh.
+
+In `q04`, gross volume in USD, the trap is the unit. Stripe stores `amount` in the smallest unit, so 1099 is $10.99, but in a zero-decimal currency such as JPY the same 1099 is 1099 yen. The trap divides by 100 for every currency and lands 100x low for JPY.
+
+`q10`, the month-end available balance, fails on additivity. The balance is semi-additive, so summing it across the month's days is wrong, and the trap is about 31x.
+
+## What the 7,011 tests show
+
+7,011 is the number pytest collected.
+
+The tests are tiny hand-derived models, full-dataset checks and contract tests. 91 Playwright spec files cover the site, including no overflow at 390 px.
+
+The hand-derived ones matter most for the traps. The Stripe spec asks for `q01` to `q23` and every trap on a hand-written fixture, with hand-derived expectations. The spec itself failed its review, and 21 fixes were applied inline.
+
+I have not run the suite, so I make no claim about how many of them pass.
+
+## What I would change, and what I am unsure about
+
+I would store NULL for the current row's `valid_to`, as the repo's own convention says, so the check needs no conversion. I would also publish the pass count next to the 7,011.
+
+The trap idea may not reach metric definitions. The repo's page for them is a stub, and it says no check exists for metric definitions yet.
+
+When you review a query that returns plausible rows, what does its wrong twin look like?
