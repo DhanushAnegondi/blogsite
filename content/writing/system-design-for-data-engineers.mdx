@@ -1,0 +1,410 @@
+---
+title: I built 112 system design topics in seven days. The design review failed all 28 batches.
+date: 2026-12-07
+summary: A site of 112 data engineering topics that teaches system design by stepping through the mechanism, and the tests, gates and failed reviews behind it.
+series: system-design-de
+status: draft
+sticker: zoom
+cover: sticker
+sources:
+  - id: sdde
+    repo: DhanushAnegondi/System-Design-DE
+    visibility: public
+    ref: f5e614a255f943ac185eeae9336c8e64aedba938
+    url: https://github.com/DhanushAnegondi/System-Design-DE/tree/f5e614a255f943ac185eeae9336c8e64aedba938
+facts:
+  - id: topics
+    text: 112 topics in 9 tracks
+    quote: lists 112 topics in 9 tracks
+    source: sdde
+    path: README.md
+    lines: "51"
+  - id: seven-days
+    text: built in seven days by one owner directing AI agents
+    quote: It was planned and built in seven days, 2026-11-25 to 2026-12-01, by one owner directing AI agents.
+    source: sdde
+    path: docs/case-study/01-overview.md
+    lines: "4"
+  - id: design-failed
+    text: The design review failed the first round in all 28 batches, 10 to 37
+    quote: The design review failed its one round in all 28 batches from 10 to 37
+    source: sdde
+    path: docs/case-study/01-overview.md
+    lines: "60"
+  - id: owner-messages
+    text: 141 text messages and 323 screenshot-only messages before the last day
+    quote: 141, plus 323 screenshot-only messages, 11-25 to 11-30; 12-01 not counted
+    source: sdde
+    path: docs/case-study/01-overview.md
+    lines: "49"
+  - id: shows-mechanism
+    text: The site teaches by showing the mechanism
+    quote: A static website that teaches data-engineering system design by showing the mechanism.
+    source: sdde
+    path: README.md
+    lines: "3"
+  - id: by-type
+    text: 91 concepts, 17 questions and 4 troubleshooting topics
+    quote: By type there are 91 concepts, 17 questions and 4 troubleshooting topics.
+    source: sdde
+    path: README.md
+    lines: "65"
+  - id: patterns-track
+    text: the largest track, design patterns, holds 31 of them
+    quote: Design patterns | 31
+    source: sdde
+    path: README.md
+    lines: "63"
+  - id: page-parts
+    text: an architecture board with official product logos, a simulator with play, pause and step controls, tables of the rows each step wrote, and the step kept in the URL
+    quote: A static board and an interactive view of the same system, with official product logos.
+    source: sdde
+    path: README.md
+    lines: "70-75"
+  - id: step-six
+    text: At step 6 of 13 the first commit's files are already in the table block
+    quote: "Step 6 of 13: the first commit's files are in the block, so the shot shows the mechanism, not an empty table."
+    source: sdde
+    path: docs/case-study/shots.mjs
+    lines: "44"
+  - id: three-metadata
+    text: A commit writes 3 metadata files, one manifest, one manifest list and one metadata.json
+    quote: "metadata_files_per_commit: 3 # one manifest, one manifest list, one metadata.json"
+    source: sdde
+    path: data/iceberg-one-commit/assumptions.yaml
+    lines: "6"
+  - id: commit-a-minute
+    text: an assumed one commit a minute
+    quote: "commits_per_day: 1440 # assumed: one commit a minute"
+    source: sdde
+    path: data/iceberg-one-commit/assumptions.yaml
+    lines: "4"
+  - id: metadata-per-day
+    text: adds 4320 metadata files a day
+    quote: '"id": "metadata_files_per_day", "value": 4320,'
+    source: sdde
+    path: data/iceberg-one-commit/derived/estimate.json
+    lines: "19-20"
+  - id: old-metadata
+    text: decide how long old metadata files stay
+    quote: decide how long old metadata.json files stay.
+    source: sdde
+    path: data/iceberg-one-commit/derived/estimate.json
+    lines: "30"
+  - id: two-readers
+    text: A beginner gets one problem and one picture, then one step at a time, with every term defined on first use. A candidate gets the production board, the sizing arithmetic, the failure cases and practice questions with hidden answers.
+    quote: A beginner gets one problem, one picture and one step at a time, with every term defined on first use. An interview candidate gets the production board, the sizing arithmetic, the failure cases and practice questions with hidden answers.
+    source: sdde
+    path: README.md
+    lines: "6-8"
+  - id: hourly-sizing
+    text: 1,500,000 change rows a day, 62,500 an hour
+    quote: 1,500,000 change rows a day, 62,500 an hour
+    source: sdde
+    path: docs/case-study/01-overview.md
+    lines: "28"
+  - id: idempotent-def
+    text: gives the same result however often it runs on the same input
+    quote: A load that gives the same result however often it runs on the same input is called idempotent.
+    source: sdde
+    path: site/src/content/questions/idempotent-hourly-orders-load.mdx
+    lines: "7"
+  - id: practice
+    text: Each page ends with 3 to 5 questions, and the answers stay hidden until you open them
+    quote: Each page ends with 3 to 5 questions. Answers stay hidden until the reader opens them.
+    source: sdde
+    path: README.md
+    lines: "76"
+  - id: two-rules
+    text: Claims about a tool come from its official documentation, and every number and row on screen comes from a committed script
+    quote: Every technical claim about a tool comes from its official documentation
+    source: sdde
+    path: docs/case-study/01-overview.md
+    lines: "17"
+  - id: script-rule
+    text: every number and row on screen comes from a committed script
+    quote: Every number and row on screen comes from a committed script
+    source: sdde
+    path: docs/case-study/01-overview.md
+    lines: "18"
+  - id: cards
+    text: Each source is a card with the URL, the doc version and a verbatim quote, and check_cards.py fails a card whose quote is no longer on the page
+    quote: Each source is a card with the URL, the doc
+    source: sdde
+    path: README.md
+    lines: "81-83"
+  - id: claim-sheets
+    text: Claim sheets come before the page and name the source, run or arithmetic behind each claim
+    quote: Claims are written down before the page, in claim sheets that name the source, run or arithmetic behind each one
+    source: sdde
+    path: README.md
+    lines: "84-85"
+  - id: backfill-def
+    text: A backfill means loading a past period again
+    quote: "**Backfill** means loading a past period again."
+    source: sdde
+    path: content/claims/g4.md
+    lines: "11"
+  - id: backfill-rows
+    text: 500,000 orders a day for 730 days is 365,000,000 rows
+    quote: 500,000 x 730 = 365,000,000
+    source: sdde
+    path: content/claims/g4.md
+    lines: "64"
+  - id: backfill-size
+    text: one full copy at 120 bytes a row is 43.8 GB
+    quote: 365,000,000 x 120 bytes = 43.8 GB
+    source: sdde
+    path: content/claims/g4.md
+    lines: "66"
+  - id: reader-rate
+    text: an assumed 5,000 rows a second per reader, a guess to replace with one timed pilot day
+    quote: one reader copies 5,000 rows a second (a guess to replace with one timed pilot day)
+    source: sdde
+    path: content/claims/g4.md
+    lines: "15-16"
+  - id: backfill-hours
+    text: one reader needs about 20.3 hours and 4 readers about 5.1 hours
+    quote: about 20.3 hours; with 4 readers about 5.1 hours
+    source: sdde
+    path: content/claims/g4.md
+    lines: "67"
+  - id: simulated
+    text: Rows that did not come from a run carry a simulated label on screen
+    quote: Rows that did not come from a run carry a "simulated" label on screen.
+    source: sdde
+    path: README.md
+    lines: "88"
+  - id: relaxed
+    text: On Nov 26 I relaxed the second rule, so whole architectures are explained from cited documentation without being run
+    quote: The second rule was relaxed on 2026-11-26. Whole architectures are explained from cited docs, not run. Real runs are kept for a few foundational concepts
+    source: sdde
+    path: docs/case-study/01-overview.md
+    lines: "20"
+  - id: tests-first
+    text: Every build ticket starts with a failing test, then the code, then one mutation, then a catalog row
+    quote: Write the test. Run it and save the failing output (RED).
+    source: sdde
+    path: docs/case-study/10-testing.md
+    lines: "13-16"
+  - id: unproven
+    text: A test that was never seen failing is treated as unproven
+    quote: A test that was never seen failing is treated as unproven.
+    source: sdde
+    path: docs/case-study/10-testing.md
+    lines: "22"
+  - id: catalog-rows
+    text: The catalog reached 489 rows
+    quote: "`tests/CATALOG.md` has 489 rows at commit"
+    source: sdde
+    path: docs/case-study/10-testing.md
+    lines: "18"
+  - id: pytest-count
+    text: the Python suite collects 1,540 tests
+    quote: 1,540 tests collected at commit
+    source: sdde
+    path: docs/case-study/10-testing.md
+    lines: "29"
+  - id: gate-run
+    text: one gate run of the unit and component tests passed 4,686, skipped 39 and covered 198 files
+    quote: 4,686 passed, 39 skipped, 198 files
+    source: sdde
+    path: docs/case-study/01-overview.md
+    lines: "46"
+  - id: gate-steps
+    text: A scripted gate runs after every batch
+    quote: "`scripts/gate.ps1` runs after every batch"
+    source: sdde
+    path: docs/case-study/10-testing.md
+    lines: "58"
+  - id: raw-pipes
+    text: A decision table rendered as raw pipe text and passed every test, so check_site.py now rejects literal markdown in built HTML
+    quote: A decision table rendered as raw pipe text and passed every test and `check_site`. `check_site.py` now rejects literal markdown in built HTML.
+    source: sdde
+    path: docs/case-study/10-testing.md
+    lines: "104-105"
+  - id: kafka-order
+    text: A Kafka animation played commits in reverse order and passed its tests, so stage tests now assert event order against the capture
+    quote: A Kafka animation played commits in reverse order and passed its tests. Stage tests now assert event order
+    source: sdde
+    path: docs/case-study/10-testing.md
+    lines: "113-114"
+  - id: first-fail
+    text: First verdicts were almost always FAIL
+    quote: First verdicts were almost always FAIL.
+    source: sdde
+    path: docs/case-study/10-testing.md
+    lines: "95"
+  - id: seats
+    text: three review seats, for facts, for code and tests, and for design and the reader, each on Claude Fable with one Claude Opus skeptic
+    quote: Each seat runs on Claude Fable with one Claude Opus skeptic that confirms or drops each finding.
+    source: sdde
+    path: docs/case-study/10-testing.md
+    lines: "89"
+  - id: seat-failures
+    text: The design seat failed every batch from 10 to 37 that has the file, and the claim sheet checks failed every batch from 10 to 37 too, with 7 to 15 must-fix items per sheet in batches 31 to 37
+    quote: The design seat failed every batch from 10 to 37 that has the file. Claim sheet checks failed every batch from 10 to 37, with 7 to 15 must-fix items per sheet in batches 31 to 37
+    source: sdde
+    path: docs/case-study/10-testing.md
+    lines: "95-96"
+  - id: fix-pass
+    text: one fix pass, a fresh agent per page, rerunning only the checks its edits touch, with no second review
+    quote: A fresh agent per page fixes every must-fix item and each open item a reader would hit. It reruns only the checks its edits touch. There is no second review.
+    source: sdde
+    path: docs/case-study/10-testing.md
+    lines: "92-94"
+  - id: item-ten
+    text: the section-end design look and the final gate both failed on question pages, and four calls were built as item 10
+    quote: The owner then made four calls, built as item 10
+    source: sdde
+    path: docs/case-study/01-overview.md
+    lines: "63"
+  - id: parallel-flake
+    text: In the batch 36 gate, 6 of 46 browser tests failed in the parallel run and all 6 passed when rerun alone
+    quote: In the batch 36 gate, 6 of 46 browser tests failed in the parallel run and all 6 passed when rerun alone
+    source: sdde
+    path: docs/case-study/10-testing.md
+    lines: "74-75"
+  - id: hides-failure
+    text: The gate counts that as a pass, which hides a real failure that only shows under load
+    quote: Step 9 counts that as a pass. It hides a
+    source: sdde
+    path: docs/case-study/10-testing.md
+    lines: "75-76"
+  - id: status-field
+    text: The curriculum status field reads 105 draft and 7 planned because it was not updated as batches closed
+    quote: The curriculum `status` field reads 105 draft and 7 planned. It was not updated as batches closed
+    source: sdde
+    path: docs/case-study/01-overview.md
+    lines: "54"
+  - id: dark-theme
+    text: Light was built and approved first, and some dark tokens are still initial
+    quote: Light was built and approved first. Some dark tokens are still `initial`
+    source: sdde
+    path: docs/case-study/10-testing.md
+    lines: "128-129"
+  - id: full-suite
+    text: The full browser suite runs only at section end or before a push
+    quote: The full suite runs only at
+    source: sdde
+    path: docs/case-study/10-testing.md
+    lines: "130-131"
+  - id: cdc-replay
+    text: The change data capture replay is unit-tested only
+    quote: "**CDC replay on a real run.** Unit-tested only."
+    source: sdde
+    path: docs/case-study/10-testing.md
+    lines: "132"
+  - id: not-hosted
+    text: The site is not hosted yet
+    quote: The site is not hosted yet. Build it and open it locally
+    source: sdde
+    path: README.md
+    lines: "12"
+  - id: docs-drift
+    text: check_cards.py needs the network, so a documentation page that changes after a batch is found only when the check is run again
+    quote: "`check_cards.py` needs the network. A doc page that changes after a batch is found only"
+    source: sdde
+    path: docs/case-study/10-testing.md
+    lines: "134-135"
+  - id: five-minutes
+    text: It was 16 of 20 after item 10, up from 14
+    quote: 16 of 20 after item 10, up from 14
+    source: sdde
+    path: docs/case-study/01-overview.md
+    lines: "48"
+  - id: audits-not-run
+    text: the case study found no run of the per-section audits in the ledger
+    quote: No run of these per-section steps was found in the ledger
+    source: sdde
+    path: docs/case-study/10-testing.md
+    lines: "124-125"
+headline_fact:
+  id: topics
+  value: "112"
+  unit: topics
+---
+
+I built a static site that teaches data engineering system design: 112 topics in 9 tracks, in seven days, by directing AI agents. The design review failed the first round in all 28 batches, 10 to 37.
+
+I directed the agents with 141 text messages and 323 screenshot-only messages before the last day. Every number below is read from the [public repo](https://github.com/DhanushAnegondi/System-Design-DE/tree/f5e614a255f943ac185eeae9336c8e64aedba938) at commit `f5e614a`.
+
+## A topic is a page you step through
+
+The site teaches by showing the mechanism.
+
+The curriculum file lists 112 topics in 9 tracks. By type that is 91 concepts, 17 questions and 4 troubleshooting topics, and the largest track, design patterns, holds 31 of them.
+
+Every page carries an architecture board with official product logos, a simulator with play, pause and step controls, and tables of the rows each step wrote. The URL keeps the step, so a reload or a shared link opens the same moment.
+
+The Iceberg commit page shows it best. At step 6 of 13 the first commit's files are already in the table block, so the page shows a <Concept id="iceberg-snapshot">snapshot</Concept> forming where an empty table would sit.
+
+Sizing is part of the page. A commit writes 3 metadata files, one manifest, one manifest list and one `metadata.json`, so at an assumed one commit a minute a table adds 4320 metadata files a day. The sizing then names the decision it forces: decide how long old metadata files stay.
+
+## Two readers share every page
+
+A beginner and an interview candidate read the same page.
+
+A beginner gets one problem and one picture, then one step at a time, with every term defined on first use. A candidate gets the production board, the sizing arithmetic, the failure cases and practice questions with hidden answers.
+
+The hourly orders load is the candidate's page. It works the sizing at 1,500,000 change rows a day, 62,500 an hour, and asks for a load that is <Concept id="idempotency">idempotent</Concept>: it gives the same result however often it runs on the same input.
+
+Each page ends with 3 to 5 questions, and the answers stay hidden until you open them.
+
+## Every number traces to a card or a script
+
+Two rules shape the site. Claims about a tool come from its official documentation, and every number and row on screen comes from a committed script.
+
+Each source is a card with the URL, the doc version and a verbatim quote, and `scripts/check_cards.py` fails a card whose quote is no longer on the page. Claim sheets come before the page and name the source, run or arithmetic behind each claim.
+
+The two-year backfill sheet shows the arithmetic. A <Concept id="backfill">backfill</Concept> there means loading a past period again, and 500,000 orders a day for 730 days is 365,000,000 rows. One full copy at 120 bytes a row is 43.8 GB.
+
+At an assumed 5,000 rows a second per reader, one reader needs about 20.3 hours to read it and 4 readers about 5.1 hours. The sheet calls that rate a guess to replace with one timed pilot day.
+
+Rows that did not come from a run carry a "simulated" label on screen. On Nov 26 I relaxed the second rule, so whole architectures are explained from cited documentation without being run, and real runs stay for a few foundational concepts.
+
+## A test I never saw fail proves nothing
+
+Every build ticket starts with a test that has to fail.
+
+The order is fixed. Write the test, run it and save the failing output. Write the code, run it and save the passing output. Then apply one mutation to the code, confirm a test fails and add a row to `tests/CATALOG.md`. A test that was never seen failing is treated as unproven.
+
+The catalog reached 489 rows, the Python suite collects 1,540 tests, and one gate run of the unit and component tests passed 4,686, skipped 39 and covered 198 files.
+
+A scripted gate runs after every batch: a clean build, the unit tests, lint, the type check, the page rules over the built site and a set of browser specs.
+
+Each rule below answers a defect that got through the earlier checks. A decision table rendered as raw pipe text and passed every test, so `check_site.py` now rejects literal markdown in built HTML. A Kafka animation played commits in reverse order and passed its tests, so stage tests now assert event order against the capture.
+
+## Reviews failed first, and one fix pass followed
+
+First verdicts were almost always FAIL.
+
+When the pages of a batch were built, three review seats started together: one for facts, one for code and tests, and one for design and the reader. Each ran on Claude Fable with one Claude Opus skeptic that confirmed or dropped each finding.
+
+The design seat failed every batch from 10 to 37 that has the file. The claim sheet checks failed every batch from 10 to 37 too, with 7 to 15 must-fix items per sheet in batches 31 to 37.
+
+Then came one fix pass. A fresh agent per page fixed every must-fix item and each open item a reader would hit, and reran only the checks its edits touched. There was no second review: the gate ran again and the batch closed.
+
+Reviews also failed at the top. On the last day the section-end design look and the final gate both failed on question pages, and I made four calls that were built as item 10.
+
+## What I would change
+
+The case study lists what is not tested, and the gate is the first thing I would fix.
+
+In the batch 36 gate, 6 of 46 browser tests failed in the parallel run and all 6 passed when rerun alone. The gate counts that as a pass, which hides a real failure that only shows under load. I would report a spec that needs the rerun as a failure.
+
+The curriculum status field reads 105 draft and 7 planned because it was not updated as batches closed, so the batch queue is the better record today. I would make the status field the one record.
+
+Light was built and approved first, and some dark tokens are still `initial`. The full browser suite runs only at section end or before a push. The change data capture replay is unit-tested only.
+
+The site is not hosted yet, so for now you build it from the repo and open it locally.
+
+## The one I'm not sure about yet
+
+I am not sure how long a checked claim stays checked.
+
+`check_cards.py` needs the network, so a documentation page that changes after a batch is found only when the check is run again.
+
+The first-five-minutes score is the other soft spot. It was 16 of 20 after item 10, up from 14, but the case study found no run of the per-section audits in the ledger.
+
+I am leaving it open. If you review generated pages, what check would you add that a gate cannot run?
