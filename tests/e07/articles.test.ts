@@ -2,6 +2,7 @@ import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, renameSync,
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createProcessor } from '@mdx-js/mdx';
+import { toString } from 'mdast-util-to-string';
 import remarkGfm from 'remark-gfm';
 import { afterAll, describe, expect, it } from 'vitest';
 import { contentRoot, readCollection } from '../../src/content/index';
@@ -35,15 +36,108 @@ function loadAll(root: string): Loaded[] {
 
 const problem = (a: Loaded, rule: string, text: string): string => `${a.file}: ${rule}: ${text}`;
 
-// ---- rules (stubs until GREEN) ----
-const r1: Rule = () => [];
-const r2: Rule = () => [];
-const r3: Rule = () => [];
-const r4 = (_a: Loaded, _resultsDir: string | null): string[] => [];
-const r5: Rule = () => [];
-const r6: Rule = () => [];
-const r7: Rule = () => [];
-const r8: Rule = () => [];
+// ---- rules ----
+const isJsx = (n: Node, name?: string): boolean => (n.type === 'mdxJsxFlowElement' || n.type === 'mdxJsxTextElement') && (name === undefined || n.name === name);
+const attr = (n: Node, name: string): unknown => n.attributes?.find((x) => x.type === 'mdxJsxAttribute' && x.name === name)?.value;
+const line = (n: Node): string => `body line ${n.position?.start.line ?? '?'}`;
+const textOf = (n: Node): string => toString(n as Parameters<typeof toString>[0]);
+
+function walk(node: Node, fn: (n: Node, ancestors: Node[]) => void, ancestors: Node[] = []): void {
+  fn(node, ancestors);
+  node.children?.forEach((c) => walk(c, fn, [...ancestors, node]));
+}
+
+// R1 (REQ-01): at least one source. A source without `visibility` already fails articleSchema.
+const r1: Rule = (a) => (a.fm.sources.length ? [] : [problem(a, 'R1', 'sources is empty: list the repo the article draws on, with visibility')]);
+
+// R2 (REQ-05): every fence, Figure and Diagram names `<source id>:<path>` of one of the article's sources; every image sits in a Figure.
+const SOURCE = /^([^:\s"']+):\S+$/;
+const r2: Rule = (a) => {
+  const ids = new Set(a.fm.sources.map((s) => s.id));
+  const out: string[] = [];
+  const check = (what: string, n: Node, value: unknown): void => {
+    const m = typeof value === 'string' ? SOURCE.exec(value) : null;
+    if (!m) out.push(problem(a, 'R2', `${what} (${line(n)}) has no source="<source id>:<path>"`));
+    else if (!ids.has(m[1])) out.push(problem(a, 'R2', `${what} (${line(n)}) names source id "${m[1]}", which is not in sources`));
+  };
+  walk(a.tree, (n, up) => {
+    if (n.type === 'code') {
+      // `remark-code-morph` reads a first word that holds "=" as meta, so lang and meta are read together
+      check('code fence', n, /\bsource=["']?([^"'\s]+)/.exec(`${n.lang ?? ''} ${n.meta ?? ''}`)?.[1]);
+    } else if (isJsx(n, 'Figure') || isJsx(n, 'Diagram')) {
+      check(n.name!, n, attr(n, 'source'));
+    } else if ((n.type === 'image' || isJsx(n, 'img')) && !up.some((u) => isJsx(u, 'Figure'))) {
+      out.push(problem(a, 'R2', `image (${line(n)}) is outside a Figure, so it names no repo file`));
+    }
+  });
+  return out;
+};
+
+// R3 (REQ-12): a published article holds a code fence, Figure, Diagram or Interactive. Drafts are exempt (D8).
+const r3: Rule = (a) => {
+  if (a.fm.status !== 'published') return [];
+  let found = false;
+  walk(a.tree, (n) => {
+    found ||= n.type === 'code' || isJsx(n, 'Figure') || isJsx(n, 'Diagram') || isJsx(n, 'Interactive');
+  });
+  return found ? [] : [problem(a, 'R3', 'no code fence, Figure, Diagram or Interactive: add one piece that comes from the repo')];
+};
+
+// R4 (REQ-04): a published article has `humanized` and a log at <resultsDir>/<sprint>/humanizer/<slug>.md; null skips the log.
+const r4 = (a: Loaded, resultsDir: string | null): string[] => {
+  if (a.fm.status !== 'published') return [];
+  const out: string[] = [];
+  if (!a.fm.humanized) out.push(problem(a, 'R4', 'published without a `humanized` date'));
+  const logged = resultsDir !== null && existsSync(resultsDir) && readdirSync(resultsDir).some((d) => existsSync(path.join(resultsDir, d, 'humanizer', `${a.slug}.md`)));
+  if (resultsDir !== null && !logged) out.push(problem(a, 'R4', `no humanizer log: expected ${resultsDir}/<sprint>/humanizer/${a.slug}.md`));
+  return out;
+};
+
+// R5 (REQ-09): L5 and AWS are planned, not built, so a paragraph or heading that names either says "planned".
+const r5: Rule = (a) => {
+  const out: string[] = [];
+  walk(a.tree, (n) => {
+    if (n.type !== 'paragraph' && n.type !== 'heading') return;
+    const text = textOf(n);
+    if (/\b(L5|AWS)\b/.test(text) && !/\bplanned\b/i.test(text)) out.push(problem(a, 'R5', `${line(n)} mentions L5 or AWS without "planned": "${text.slice(0, 60)}"`));
+  });
+  return out;
+};
+
+// R6 (REQ-14): a section runs from an h2 or h3 to the next one and holds 3-6 root-level paragraphs.
+const r6: Rule = (a) => {
+  const sections: { heading: Node; paragraphs: number }[] = [];
+  for (const n of a.tree.children ?? []) {
+    if (n.type === 'heading' && (n.depth === 2 || n.depth === 3)) sections.push({ heading: n, paragraphs: 0 });
+    else if (n.type === 'paragraph' && sections.length) sections.at(-1)!.paragraphs++;
+  }
+  return sections
+    .filter((s) => s.paragraphs < 3 || s.paragraphs > 6)
+    .map((s) => problem(a, 'R6', `section "${textOf(s.heading)}" (${line(s.heading)}) holds ${s.paragraphs} paragraphs, expected 3-6`));
+};
+
+// R7 (REQ-06/07/08/10/11): the four E07 articles draw only on their own repo (contract table, ledger/plans/e07/order.md).
+const CONTRACT: Record<string, { series: string; repo: string; visibility: 'public' | 'private' }> = {
+  'system-design-for-data-engineers': { series: 'system-design-de', repo: 'DhanushAnegondi/System-Design-DE', visibility: 'public' },
+  'data-modeling-atlas': { series: 'data-modeling-atlas', repo: 'DhanushAnegondi/data-modeling-atlas', visibility: 'private' },
+  'coinbase-streaming-platform': { series: 'streaming-platform', repo: 'DhanushAnegondi/streaming-platform', visibility: 'private' },
+  'attention-rebuilt': { series: 'research-notes', repo: 'research_papers/attention', visibility: 'private' },
+};
+const r7: Rule = (a) => {
+  const c = CONTRACT[a.slug];
+  if (!c) return [];
+  const out: string[] = [];
+  if (a.fm.series !== c.series) out.push(problem(a, 'R7', `series is "${a.fm.series}", expected "${c.series}"`));
+  a.fm.sources.forEach((s) => {
+    if (s.repo !== c.repo) out.push(problem(a, 'R7', `source "${s.id}" repo is "${s.repo}", expected "${c.repo}"`));
+    if (s.visibility !== c.visibility) out.push(problem(a, 'R7', `source "${s.id}" visibility is "${s.visibility}", expected "${c.visibility}"`));
+    else if (c.visibility === 'public' && !s.url?.startsWith(`https://github.com/${c.repo}/`)) out.push(problem(a, 'R7', `public source "${s.id}" url must start with https://github.com/${c.repo}/`));
+  });
+  return out;
+};
+
+// R8 (REQ-15): `headline_fact` is present, drafts too. One naming no fact already fails articleSchema.
+const r8: Rule = (a) => (a.fm.headline_fact ? [] : [problem(a, 'R8', '`headline_fact` is missing: name the fact whose number the index row shows')]);
 
 // ---- fixtures ----
 const fixtures = path.resolve(__dirname, '../fixtures/articles');
