@@ -85,7 +85,7 @@ const LINK =
 const INDENT = { 2: 'pl-2.5 aria-[current]:pl-[9px]', 3: 'pl-[22px] aria-[current]:pl-[21px]' } as const;
 
 /**
- * The sticky "In this post" list from 1280px (E02-REQ-05/06, #190 D1). The layout owns the breakpoint: this renders inside a slot
+ * The sticky "In this post" list from 1280px (E02-REQ-05/06, issue 190 D1). The layout owns the breakpoint: this renders inside a slot
  * that is only shown at 1280px and up, and that slot stretches the full article height so this root can be
  * `position: sticky` (no transformed ancestor: Lenis moves the document, not a wrapper). Links are plain `#id` anchors:
  * the provider sends mouse clicks through `scrollToId`, and keyboard or reduced-motion activation scrolls natively to

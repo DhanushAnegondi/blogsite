@@ -11,7 +11,7 @@ const short = (ref: string) => ref.slice(0, 7);
  * The Article's source refs at the end of the body (E02-REQ-19). Each names the repo, the file when given, and the
  * pinned commit. A public source with a `url` links it; a private repo is named with no link at all (INV-18). Set like the
  * reference "Sources" (sourcetms.md 7): the article h2, 15/20.6 rows 8.75px apart, the title in gray-12 and the ref muted
- * on the same line. Rows are 44px under 768 only (#184 decision). Links open in a new tab like every outside link.
+ * on the same line. Rows are 44px under 768 only (issue 184 decision). Links open in a new tab like every outside link.
  */
 export default function SourceList({ sources }: SourceListProps) {
   if (!sources.length) return null;
