@@ -10,7 +10,7 @@ export default function Home() {
   return (
     <main id="main" className="w-full">
       <h1 className="text-h1-phone md:text-label md:font-medium">Writing</h1>
-      <p className="mt-2 max-w-[60ch] text-label text-text-secondary">{DESCRIPTION}</p>
+      <p className="mt-2 max-w-[60ch] text-label-phone text-text-secondary md:text-label">{DESCRIPTION}</p>
       <div className="mt-[42px]">
         <IndexList rows={rows} />
       </div>

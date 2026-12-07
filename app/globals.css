@@ -133,6 +133,9 @@
   --text-label: 14px; /* page heads, section labels, the 404 line */
   --text-label--line-height: 22.4px;
   --text-label--letter-spacing: -0.006em;
+  --text-label-phone: 16px; /* the sub-line under a list page's title under 768px (measured on sourcetms.com/notes at 375) */
+  --text-label-phone--line-height: 25.6px;
+  --text-label-phone--letter-spacing: -0.006em;
   --text-ident: 14px; /* the rail's name and muted line */
   --text-ident--line-height: 20.3px;
   --text-ident--letter-spacing: -0.006em;

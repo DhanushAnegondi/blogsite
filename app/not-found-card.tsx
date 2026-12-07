@@ -4,11 +4,15 @@
 // every unknown URL, so headers() cannot know the path (and would make it dynamic); usePathname reads the address bar on
 // the client. The server HTML is the same card with an empty path, the client fills it in at hydration (no mismatch:
 // the server snapshot is empty on purpose).
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useSyncExternalStore } from 'react';
-import QslCard from '../src/components/art/qsl/qsl-card';
 import { keyHint } from '../src/components/shell/key-hint';
+
+// The root not-found ships inside every route's first load, so the QSL art (12 KB gzip) is its own chunk, fetched only when a
+// 404 renders it (issue 191). Still server-rendered: the card is in the 404's first HTML.
+const QslCard = dynamic(() => import('../src/components/art/qsl/qsl-card'));
 
 const noop = () => () => {};
 const platform = () => navigator.platform || navigator.userAgent;

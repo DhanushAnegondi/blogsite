@@ -17,7 +17,7 @@ export default function Design() {
     <main id="main" className="w-full">
       <div className={PROSE}>
         <h1 className="text-h1-phone text-balance text-gray-12 md:text-h1">
-          Every size here is between 14 and 18px. Only this page moves.
+          On a laptop every size here is between 14 and 18px. Only this page moves.
         </h1>
         <div className="mt-[10.5px] flex items-center gap-[7px] text-ui text-gray-10 tabular-nums">
           <time dateTime="2026-12-06">Dec 6, 2026</time>
@@ -51,12 +51,12 @@ export default function Design() {
           phone the scale steps up: titles go to 27px and list rows to 16px.
         </p>
 
-        <h2>Spacing on a 3.5px grid, targets at 44px</h2>
+        <h2>Spacing on a 3.5px grid, targets that fit the hand</h2>
         <p>The root font size is 14px, so spacing comes in steps of 3.5px.</p>
         <p>
-          Rows have 10.5px of padding at the sides, the list starts 42px under its heading and paragraphs sit 24px apart. I
-          broke from the reference in one place: its menu rows are 28px apart and mine are 44px, because every link and
-          button here is at least 44px tall.
+          Rows have 10.5px of padding at the sides, the list starts 42px under its heading and paragraphs sit 24px apart. On a
+          laptop the menu links are 28px apart and the index rows 37px, like the reference, and the whole row is the click
+          target. On a phone every link and button is at least 44px tall.
         </p>
 
         <h2>Grey chrome, colour only on objects</h2>
@@ -75,7 +75,7 @@ export default function Design() {
 
         <h2>The one I&apos;m not sure about yet</h2>
         <p>
-          The 44px rows make the index taller than the reference. I&apos;m keeping them for touch and for unsteady hands,
+          The phone rows are 44px, taller than the reference&apos;s. I&apos;m keeping them for thumbs and unsteady hands,
           and I&apos;ll look again once the list passes twenty posts.
         </p>
         <p>If you read this on a phone, does the index feel too tall?</p>

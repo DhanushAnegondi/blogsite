@@ -41,9 +41,10 @@ export function buildIndexRows(articles: Article[]): IndexRowData[] {
   });
 }
 
-// One line per Article (issue 177, the sourcetms.md /notes pattern): [64px year | 14px glyph | title | date]. The row is 44px
-// tall (Fitts; the reference's is 37px) with 10.5px sides, so the plate bleeds 10.5px past the column edge (-mx). Under
-// 768px the year column goes, the title steps up to 16px and may take two lines. The glyph is the 56px sticker file
+// One line per Article (issue 177, the sourcetms.md /notes pattern): [64px year | 14px glyph | title | date]. The row is 37px
+// tall like the reference's (21px line, 8px above and below; the whole row is the hit area, WCAG 2.5.8 asks 24px) with 10.5px
+// sides, so the plate bleeds 10.5px past the column edge (-mx). Under 768px it is a 44px target (Fitts), the year column goes,
+// the title steps up to 16px and may take two lines. The glyph is the 56px sticker file
 // drawn at 14px (sharp at 2x and 4x), decorative; the link's name is the title and the date.
 export function IndexRow({ row }: { row: IndexRowData }) {
   // The rise transforms the link itself, never a wrapper: a transformed ancestor becomes its offsetParent, and the
@@ -55,7 +56,7 @@ export function IndexRow({ row }: { row: IndexRowData }) {
       href={row.href}
       data-index-row={row.slug}
       data-press
-      className="-mx-[10.5px] grid min-h-11 grid-cols-[64px_14px_minmax(0,1fr)_auto] items-center gap-x-[14px] rounded-row px-[10.5px] py-[7px] text-ui text-text max-md:grid-cols-[14px_minmax(0,1fr)_auto] max-md:items-start max-md:gap-x-3 max-md:py-[10.5px]"
+      className="-mx-[10.5px] grid grid-cols-[64px_14px_minmax(0,1fr)_auto] items-center gap-x-[14px] rounded-row px-[10.5px] py-2 text-ui text-text max-md:min-h-11 max-md:grid-cols-[14px_minmax(0,1fr)_auto] max-md:items-start max-md:gap-x-3 max-md:py-[10.5px]"
     >
       <span
         data-index-year={row.year ?? undefined}
