@@ -1,7 +1,8 @@
 // AD-4: the single MDX component map. There is no mdx-components.tsx; compile.ts passes this map to every body.
-// E02 adds CodeMorph and Concept here.
+// E02 adds CodeMorph and Concept here. Inspect lives in article/inspect.tsx (client: Back keeps its open state).
 import Link from 'next/link';
 import type { ComponentPropsWithoutRef, ReactNode } from 'react';
+import { Inspect } from '../article/inspect';
 
 const isExternal = (href: string): boolean => /^(https?:)?\/\//.test(href);
 
@@ -55,18 +56,6 @@ function Diagram({ label, caption, children }: DiagramProps) {
       </div>
       {caption ? <figcaption className="mt-2">{caption}</figcaption> : null}
     </figure>
-  );
-}
-
-type InspectProps = { title: string; children: ReactNode };
-
-/** Native details/summary (EXPERIENCE a11y rules): keyboard, Back-button state and no-JS all come from the browser. */
-function Inspect({ title, children }: InspectProps) {
-  return (
-    <details className="my-6">
-      <summary className="min-h-11 cursor-pointer">{title}</summary>
-      {children}
-    </details>
   );
 }
 
