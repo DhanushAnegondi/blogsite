@@ -48,6 +48,30 @@ facts:
     source: platform
     path: README.md
     lines: "67-68"
+  - id: wire-module
+    text: "The wire module is imported by the producer, the verifier and the simulator, so what a Coinbase match looks like has one definition"
+    quote: "One module, imported by the producer, the verifier and the simulator, so \"what a Coinbase match looks like\" has exactly one definition in this repo."
+    source: platform
+    path: src/contract/wire.py
+    lines: "4-5"
+  - id: forward-first
+    text: "The producer forwards first and judges second, so what reaches the topic does not depend on its checks"
+    quote: "Forward first, judge second: what reaches the topic does not depend on the"
+    source: platform
+    path: src/producer/coinbase_producer.py
+    lines: "441-442"
+  - id: key-fn
+    text: "The Kafka key is the product id, which keeps one product's matches and heartbeats in one ordered partition"
+    quote: "Kafka key: product_id keeps one product's matches AND heartbeats in one ordered partition."
+    source: platform
+    path: src/contract/wire.py
+    lines: "185"
+  - id: control-key
+    text: "A frame with no product id goes under the key _control"
+    quote: "CONTROL_KEY = \"_control\"  # Kafka key for frames with no product_id"
+    source: platform
+    path: src/contract/wire.py
+    lines: "27"
   - id: same-key
     text: "The same key always goes to the same partition, so each product stays in order, never across the topic"
     quote: "The same key always goes to the same partition, so each product stays in order. Ordering holds within a partition, never across the topic."
@@ -324,13 +348,61 @@ It is a real-time pipeline built from the broker up: Kafka, PySpark Structured S
 
 The repo is private, so I quote it and do not link it. Every number below comes from a ticket page there, with the commands and outputs behind it.
 
+<Figure source="platform:learnings/img/diagrams/platform.png" caption="The platform as the repo's README draws it: Coinbase and a simulator feed Kafka, PySpark writes the Delta lake, Airflow gates it hourly, and Postgres holds the metadata the AI analyst reads. Solid boxes are built and proven by a live run; the dashed AWS box, L5, is planned. The image comes from the diagrams folder under learnings in the repo.">
+  <img src="/writing/coinbase-streaming-platform/platform.webp" alt="Platform overview: Coinbase and the simulator feed Kafka, PySpark writes a Delta lake, an Airflow hourly gate and Postgres sit behind it, the AI analyst reads Postgres, and a dashed AWS box is marked planned" width="1200" height="574" />
+</Figure>
+
+Solid boxes are what a live run proved. The dashed box on the right is the AWS layer, which is planned, and everything measured below sits in the solid part.
+
 ## Kafka keeps the raw frames, so downstream can be rebuilt
 
 Kafka is the system of record for raw data, and everything else can be rebuilt from it.
 
-The producer forwards every exchange frame unchanged inside an envelope that carries the source, a connection id, a frame counter and the receive time. Bronze is exactly what Coinbase sent, so replaying the topic rebuilds anything downstream.
+The producer forwards every exchange frame unchanged inside an envelope that carries the source, a connection id, a frame counter and the receive time. Bronze is exactly what Coinbase sent, so replaying the topic rebuilds anything downstream. The wrapping is one function in `src/contract/wire.py`, a module the producer, the verifier and the simulator all import, so what a Coinbase match looks like has one definition. The producer calls it before it runs any of its own checks, which keeps what reaches the topic independent of them.
 
-Each message is keyed by product, so one product always lands in the same partition and stays in order. Ordering holds within a partition, never across the topic. A verifier reads the topic back and checks 15 things, among them schema, missed trades, duplicates, ordering and lag.
+```python step title="Envelope" source="platform:src/contract/wire.py#L155-L166"
+def make_envelope(payload, source, conn_id, conn_seq, received_at):
+    """Wrap one received frame. Adds provenance, changes nothing inside `payload`."""
+    return {
+        "schema": RAW_SCHEMA,
+        "source": source,
+        "conn_id": conn_id,
+        "conn_seq": conn_seq,
+        "received_at": iso_us(received_at)
+        if isinstance(received_at, datetime)
+        else received_at,
+        "payload": payload,
+    }
+```
+
+```python step title="Key" source="platform:src/contract/wire.py#L184-L192"
+def envelope_key(envelope):
+    """Kafka key: product_id keeps one product's matches AND heartbeats in one ordered partition."""
+    payload = envelope.get("payload")
+    pid = (
+        payload.get("product_id") if isinstance(payload, dict) else None
+    )  # non-object frames are control
+    if not (isinstance(pid, str) and pid):
+        pid = envelope.get("product_id")  # REST fills carry it on the envelope
+    return pid if isinstance(pid, str) and pid else CONTROL_KEY
+```
+
+```python step title="Forward first" source="platform:src/producer/coinbase_producer.py#L441-L452"
+                    # Forward first, judge second: what reaches the topic does not depend on the
+                    # checks below (docs/DATA_MODEL.md rule 1).
+                    env = wire.make_envelope(
+                        msg, wire.SOURCE_LIVE, conn_id, conn_seq, received_at
+                    )
+                    try:
+                        emit(env)
+                    except Unserialisable:
+                        counts["unserialisable_frames"] += (
+                            1  # not forwarded: no conn_seq used
+                        )
+                        continue
+```
+
+Each message is keyed by product, so one product always lands in the same partition and stays in order, and a frame with no product goes under `_control`. Ordering holds within a partition, never across the topic. A verifier reads the topic back and checks 15 things, among them schema, missed trades, duplicates, ordering and lag.
 
 The headline run lasted 10 minutes on the live feed: 15,636 frames, 10,835 trades, 0 lost, 0 duplicate. Replaying the topic gave an identical result.
 
