@@ -140,6 +140,15 @@ for (let i = 0; i < 45; i++) { await frame(); n++; if (rows().some((a) => getCom
 return bad + '|' + n")"
 check "AC-1 once: scrolling up and down again never hides or re-rises a row" "bad|frames $got" eq "$got" "0|45"
 
+# ---- #213: the "planned" label starts at one x on every planned row, whatever digits the count has -----------------------
+for w in 1280 375; do
+  fresh "$w" 812
+  got="$(ev "$HELPERS
+const lefts = rows().filter((r) => r.hasAttribute('data-planned')).map((r) => r.lastElementChild.firstElementChild.getBoundingClientRect().left);
+return lefts.length + '|' + (Math.max(...lefts) - Math.min(...lefts) < 0.5)")"
+  check "#213 $w the planned label has one x on all 16 planned rows (counts 3 to 18: one and two digits)" "rows|one x $got" eq "$got" "16|true"
+done
+
 # ---- AC-4: a Tab walk to the last row (a link, hidden) in the no-preference run -------------------------------------------
 fresh 375 812
 got="$(ev "$HELPERS
