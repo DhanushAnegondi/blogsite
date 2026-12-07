@@ -128,13 +128,12 @@ check is easy to trust, and trust is the whole job of a gate.
 The hardest check was time. A trade can arrive after its minute has closed, and the bar it belongs to has already been
 written. The gate now holds each minute open for a short grace period before gold reads it.
 
-Late trades that miss even the grace period go to a side table with a note. They are rare, and a person decides
-whether to rebuild the bar. Most days the side table stays empty.
+<p id="late-data">Late trades that miss even the grace period go to a side table with a note. They are rare, and a person decides whether to rebuild the bar. Most days the side table stays empty.</p>
 
 ## What broke
 
 The first real failure was memory. Spark kept state for every minute it had ever seen because I never told it when a
-minute could be forgotten. A watermark fixed that, and it also made the late data rule explicit in the code.
+minute could be forgotten. A <Concept id="watermark">watermark</Concept> fixed that, and it also made the late data rule explicit in the code, so a slow reader no longer builds <Concept id="backpressure">backpressure</Concept> on the feed.
 
 ```python source="patterns:streaming/bars.py#L20-L21"
 late = trades.where(col("ts") < current_watermark()).withColumn("note", lit("missed the grace period"))
