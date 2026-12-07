@@ -9,6 +9,8 @@
 !/tsconfig.json
 !/postcss.config.*
 !/eslint.config.*
+# The Next 16 request proxy sits next to app/ (issue 74, AD-15 suggestions gate)
+!/proxy.ts
 !/.gitattributes
 !/app/
 !/src/
