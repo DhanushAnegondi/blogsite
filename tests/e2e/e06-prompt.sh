@@ -170,9 +170,11 @@ for theme in light dark; do
   if [ "$theme" = dark ]; then fresh 1440 900 dark; else fresh 1440 900; fi
   type_note "a"
   ab focus "$TA" >/dev/null 2>&1
-  ab press Tab >/dev/null 2>&1
+  ab press Tab >/dev/null 2>&1 # attach
+  ab press Tab >/dev/null 2>&1 # send
+  ab wait --fn "document.activeElement === document.querySelector('$BTN')" >/dev/null 2>&1
   got="$(printf '%s\nconst b = document.querySelector("%s"); const s = getComputedStyle(b); return `on=${document.activeElement === b};width=${s.outlineWidth};style=${s.outlineStyle};color=${s.outlineColor};ring=${tok("--focus-ring")}`' "$TOKEN" "$BTN" | ev)"
-  check "focus $theme: Tab from the textarea lands on the button with the 2px site ring" "got $got" eq "$(kv on)|$(kv width)|$(kv style)|$(kv color)" "true|2px|solid|$(kv ring)"
+  check "focus $theme: Tab twice from the textarea (attach, then send) lands on the button with the 2px site ring" "got $got" eq "$(kv on)|$(kv width)|$(kv style)|$(kv color)" "true|2px|solid|$(kv ring)"
 done
 
 # --- [b] AC-2: typed text, a pasted image and a dropped image -> text and two thumbnails; an image alone still sends -----------
