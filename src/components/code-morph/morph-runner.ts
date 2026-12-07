@@ -50,10 +50,15 @@ export function runMorph(root: HTMLElement, prev: number, next: number, swap: ()
 
   const runs: AnimationPlaybackControlsWithThen[] = [];
   const moved = d.shared.map(([, j]) => fb[j]);
+  // Measured while still inline, like `before`: an inline-block box is taller by the half-leading, so mixing the two
+  // read a 3px move on every token of an unchanged line.
+  const deltas = moved.map((t, k) => {
+    const r = t.getBoundingClientRect();
+    return [before[k].left - r.left, before[k].top - r.top];
+  });
   moved.forEach((t) => (t.style.display = 'inline-block'));
   moved.forEach((t, k) => {
-    const r = t.getBoundingClientRect();
-    const [dx, dy] = [before[k].left - r.left, before[k].top - r.top];
+    const [dx, dy] = deltas[k];
     if (Math.abs(dx) + Math.abs(dy) > 0.5)
       runs.push(animate(t, { transform: [`translate(${dx}px, ${dy}px)`, 'translate(0px, 0px)'] }, { duration: 0.4, ease: EASE }));
   });
