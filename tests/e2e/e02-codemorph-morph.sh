@@ -107,6 +107,9 @@ got="$(lib_ev "
   tabs[2].click();
   const move = tok.getAnimations().find((a) => a.effect.getKeyframes().some((k) => 'transform' in k));
   if (!move) return 'no WAAPI transform animation on the moved token';
+  // lines above the first change sit at the same place in both steps: none of their tokens may move
+  const P0 = linesOf(panels[0]), fixed = linesOf(N).filter((l, i) => i < changed[0] && P0[i]?.textContent === l.textContent).flatMap(solid);
+  const still = fixed.length + ':' + fixed.filter((t) => t.getAnimations().some((a) => a.effect.getKeyframes().some((k) => 'transform' in k))).length;
   const y0 = Number(String(move.effect.getKeyframes()[0].transform).match(/-?[\d.]+/g)?.at(-1)), entering = changed.flatMap((i) => solid(linesOf(N)[i]));
   // entering timing: every entering token's opacity animation has delay 270 + i*s and ends by 440
   const bad = [], ends = [];
@@ -137,12 +140,13 @@ got="$(lib_ev "
     if (el >= 185 && el <= 215 && fit === null) fit = Math.abs((1 - y / y0) - EASE(el / 400));
     if (!entering.every((t) => getComputedStyle(t).opacity === '1')) lastFaded = el;
   }
-  return [n, Math.round(first ?? -1), Math.round(lastMoving ?? 9999) + '-' + Math.round(identityAt ?? -1), (fit ?? 9).toFixed(3), Math.round(lastFaded ?? 9999), Math.round(Math.max(...ends)), bad.join(';') || 'ok', y0 < 0, Math.round(gap)].join('|');
+  return [n, Math.round(first ?? -1), Math.round(lastMoving ?? 9999) + '-' + Math.round(identityAt ?? -1), (fit ?? 9).toFixed(3), Math.round(lastFaded ?? 9999), Math.round(Math.max(...ends)), bad.join(';') || 'ok', y0 < 0, Math.round(gap), still].join('|');
 ")"
-IFS='|' read -r n first identity fit faded maxend timing moved_up gap <<<"$got"
+IFS='|' read -r n first identity fit faded maxend timing moved_up gap still <<<"$got"
 echo "  0->2: changed lines $n, first move ${first}ms, last moving|first identity sample ${identity}ms, EASE error at 200ms $fit, last sample with an entering token below opacity 1 ${faded}ms, last entering end ${maxend}ms, longest frame ${gap}ms"
 check "AC-1 the step change animates on WAAPI (got: $got)" "" eq "$(echo "$got" | grep -c '|')" 1
 check "AC-1 the fixture's step 1 -> 3 changes 4 lines and the closing bracket moves down (n|moved)" "" eq "$n|$moved_up" "4|true"
+check "AC-1 tokens on the unchanged lines above the change get no transform animation (tokens:moving $still)" "" eq "$(echo "${still:-0:x}" | awk -F: '{print ($1>0 && $2==0)}')" 1
 check "Doherty: first transform change <= 50ms after the click (${first}ms)" "" le "${first:-999}" 50
 check "AC-1 shared token reaches identity at 400 +- 30ms: moving at no sample after 430, identity at no sample before 370 (${identity}ms)" "" eq "$(echo "${identity:-x-x}" | awk -F- '{print ($1<=430 && $2>=370)}')" 1
 check "AC-1 shared token progress at 200ms fits EASE within 0.05 (error $fit)" "" le "${fit:-9}" 0.05
