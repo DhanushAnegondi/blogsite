@@ -142,3 +142,13 @@ describe('progress bar source (AD-19 owner rules)', () => {
     expect(SOURCE).not.toMatch(/\bwidth\s*:\s*[^,;]*progress/);
   });
 });
+
+describe('progress bar in print (#183)', () => {
+  it('is hidden when the page prints, so no strip repeats at the top of every sheet', async () => {
+    const { default: ProgressBar } = await load();
+    const html = renderToStaticMarkup(createElement(ProgressBar, { target: '[data-article-body]' }));
+    const classes = html.match(/^<div[^>]*class="([^"]*)"/)![1];
+    const { generatedCss } = await import('./tailwind-css');
+    expect(await generatedCss(classes)).toMatch(/@media print\s*\{[^}]*display:\s*none/);
+  });
+});
