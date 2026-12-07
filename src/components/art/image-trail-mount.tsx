@@ -1,6 +1,7 @@
 'use client';
 
-// The Image trail on the pages that carry it (index, 404): zero props, never in the root layout. It owns the sticker list
+// The Image trail on the one page that carries it, /design (issue 177, user order 2026-12-06): zero props, never in the root
+// layout. It owns the sticker list
 // and the switch: fine pointer, wide tier, no reduced motion. Those are live (a media query change mounts or removes the
 // trail at once). The trail code is a dynamic import (AD-11), fetched only when the switch turns on, so touch and
 // reduced-motion visitors never download it.

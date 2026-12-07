@@ -17,7 +17,7 @@ import remarkConcepts from './remark-concepts';
  * deletes this.
  */
 function CodeMorphPending({ steps }: { steps: CodeMorphStep[] }) {
-  return createElement('code', { 'data-code-morph': '', className: 'block overflow-x-auto whitespace-pre font-mono text-code' }, steps.at(-1)!.code);
+  return createElement('code', { 'data-code-morph': '', className: 'block overflow-x-auto whitespace-pre font-mono' }, steps.at(-1)!.code);
 }
 
 /** Until the map holds the concept card (#55), a concept link reads as its words, tagged with its id. #55 deletes this. */

@@ -153,6 +153,8 @@ read -r -d '' LAWS <<'JS'
 const grab = (type) => new Promise((res) => { const out = []; try { const o = new PerformanceObserver((l) => out.push(...l.getEntries())); o.observe({ type, buffered: true }); setTimeout(() => { out.push(...o.takeRecords()); o.disconnect(); res(out); }, 150); } catch (e) { res([]); } });
 await document.fonts.ready;
 // Everything that mutates style or class on the prose, or animates over it, while the page scrolls top to bottom.
+// "Over" = sharing the prose's columns: the toc's reading mark sits in the aside from 1280 (#190 D1), beside the text.
+const over = (el) => { const r = el.getBoundingClientRect(), b = body.getBoundingClientRect(); return r.left < b.right && r.right > b.left; };
 let proseMutations = 0, otherAnims = 0;
 const mo = new MutationObserver((ms) => { proseMutations += ms.length; });
 mo.observe(body, { attributes: true, attributeFilter: ['style', 'class'], subtree: true });
@@ -160,7 +162,7 @@ const step = Math.max(200, innerHeight / 2);
 for (let y = 0; y <= document.documentElement.scrollHeight; y += step) {
   scrollTo(0, y);
   await frames();
-  otherAnims += document.getAnimations().filter((a) => a.effect && a.effect.target && a.effect.target !== fill && a.playState === 'running' && a.effect.target.getBoundingClientRect().height > 0 && (body.contains(a.effect.target) || a.effect.target.closest('main'))).length;
+  otherAnims += document.getAnimations().filter((a) => a.effect && a.effect.target && a.effect.target !== fill && a.playState === 'running' && a.effect.target.getBoundingClientRect().height > 0 && (body.contains(a.effect.target) || (a.effect.target.closest('main') && over(a.effect.target)))).length;
 }
 mo.disconnect();
 const shifts = (await grab('layout-shift')).filter((s) => !s.hadRecentInput);

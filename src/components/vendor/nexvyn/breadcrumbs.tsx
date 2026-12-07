@@ -1,4 +1,4 @@
-// Source: https://ui.nexvyn.dev/r/breadcrumbs.json | Licence: free for personal and commercial use, no attribution (nexvyn site terms) | Installed: 2026-12-06 | Local change: modified 2026-12-06 (restyled to site tokens: gray ramp, text-meta, 150ms colour on the site curve, global focus ring, 44px hit area; hover sound, accent colour, count-based collapse, sizes and JSON-LD removed; the last crumb is a link with aria-current; the last label truncates in the middle; imports cn relatively).
+// Source: https://ui.nexvyn.dev/r/breadcrumbs.json | Licence: free for personal and commercial use, no attribution (nexvyn site terms) | Installed: 2026-12-06 | Local change: modified 2026-12-06 (restyled to site tokens: gray ramp, text-ui, 150ms colour on the site curve, global focus ring, 44px hit area; hover sound, accent colour, count-based collapse, sizes and JSON-LD removed; the last crumb is a link with aria-current; the last label truncates in the middle; imports cn relatively).
 import Link from 'next/link';
 import type { HTMLAttributes } from 'react';
 import { cn } from '../../../lib/cn';
@@ -63,7 +63,7 @@ export function Breadcrumbs({ items, className, 'aria-label': ariaLabel = 'Bread
           return (
             <li
               key={`${i}-${item.href}`}
-              className={cn('flex items-center text-meta', i === 0 && 'shrink-0', last ? 'min-w-0 max-md:flex-1' : i > 0 && 'min-w-0 max-md:max-w-[40%]')}
+              className={cn('flex items-center text-ui', i === 0 && 'shrink-0', last ? 'min-w-0 max-md:flex-1' : i > 0 && 'min-w-0 max-md:max-w-[40%]')}
             >
               <Link
                 href={item.href}

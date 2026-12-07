@@ -5,7 +5,6 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import IndexList from '../../src/components/shell/index-list';
 import type { IndexRowData } from '../../src/components/shell/index-row';
-import PreviewPane from '../../src/components/shell/preview-pane';
 
 const root = path.resolve(__dirname, '../..');
 const read = (file: string) => readFileSync(path.join(root, file), 'utf8');
@@ -15,72 +14,56 @@ const walk = (dir: string): string[] =>
     return statSync(path.join(root, rel)).isDirectory() ? walk(rel) : [rel];
   });
 
-const longSeries: IndexRowData = {
+const row: IndexRowData = {
   slug: 'a',
   href: '/writing/a',
-  title: 'A title',
-  series: 'System Design DE',
-  seriesSlug: 'system-design-de',
-  summary: 'Summary.',
+  title: 'A title long enough to need the ellipsis at the column edge of the index',
   sticker: 'hello',
-  showSeries: true,
-  initial: 'A',
+  year: '2026',
   date: '2026-11-01',
-  dateLabel: '1 Nov 2026',
+  dateLabel: 'Nov 1',
 };
 
-describe('#131 type weights stay 400/500 (design.md Base system)', () => {
-  it('the title role token is weight 500', () => {
-    expect(read('app/globals.css')).toMatch(/--text-title--font-weight:\s*500;/);
+describe('#131 -> #177 type weights: 400/500 in chrome, 600 only for the article headings (sourcetms.md 7)', () => {
+  const css = read('app/globals.css');
+  it('the article h1 is weight 500; only h2, h3 and the phone h1 tokens carry 600', () => {
+    expect(css).toMatch(/--text-h1--font-weight:\s*500;/);
+    const six = [...css.matchAll(/--([a-z0-9-]+)--font-weight:\s*600;/g)].map((m) => m[1]).sort();
+    expect(six).toEqual(['text-h1-phone', 'text-h2', 'text-h2-phone', 'text-h3', 'text-h3-phone']);
   });
-  it('no chrome file asks for weight 600/700 or semibold/bold', () => {
-    // #46 vendor files installed verbatim; the restyle story drops the bold weights and removes its entry.
+  it('no component asks for 600+ itself (font-semibold/bold) and no token goes past 600', () => {
+    // #46 vendor files installed verbatim; #57 and E04 restyle them and remove their entries.
     const unrestyledVendor = ['src/components/vendor/smoothui/folder-reveal.tsx', 'src/components/vendor/vengenceui/cursor-card.tsx'];
     const offenders = [...walk('app'), ...walk('src')]
       .filter((f) => /\.(tsx?|css)$/.test(f))
       .filter((f) => !unrestyledVendor.includes(f))
-      .filter((f) => /font-(semibold|bold|extrabold|black)|font-weight:\s*[6-9]00|--[a-z-]*font-weight:\s*[6-9]00/.test(read(f)));
+      .filter((f) => /font-(semibold|bold|extrabold|black)|font-weight:\s*[7-9]00|--[a-z-]*font-weight:\s*[7-9]00/.test(read(f)));
     expect(offenders).toEqual([]);
   });
 });
 
-describe('#138 index series label (E01-REQ-9)', () => {
-  const html = renderToStaticMarkup(createElement(IndexList, { rows: [longSeries] }));
-  const label = html.match(/<span[^>]*data-series-label[^>]*>/)![0];
-  it('exposes the full series name as a title and clips nothing with an ellipsis', () => {
-    expect(label).toContain('title="System Design DE"');
-    expect(label).not.toMatch(/\btruncate\b/);
-  });
-  it('wraps inside the 44px row: two lines at most, long words break', () => {
-    expect(label).toMatch(/\bline-clamp-2\b/);
-    expect(label).toMatch(/\bbreak-words\b/);
-  });
-  it('a row that starts no run carries no label and no title', () => {
-    const none = renderToStaticMarkup(createElement(IndexList, { rows: [{ ...longSeries, showSeries: false }] }));
-    expect(none).not.toContain('title="System Design DE"');
+describe('#138 -> #177 index rows carry no series label (the reference rows have none)', () => {
+  const html = renderToStaticMarkup(createElement(IndexList, { rows: [row] }));
+  it('prints no series label or title attribute, and the long title truncates on one line', () => {
+    expect(html).not.toContain('data-series-label');
+    expect(html).toMatch(/<span[^>]*\btruncate\b[^>]*>A title long enough/);
   });
 });
 
-describe('#144 preview pane series link is a 44px target (Fitts)', () => {
-  const html = renderToStaticMarkup(createElement(PreviewPane, { row: longSeries, lit: false }));
-  const link = html.match(/<a[^>]*href="\/series\/system-design-de"[^>]*>/)![0];
-  it('is 44px tall and takes no extra line height (negative block margin)', () => {
-    expect(link).toMatch(/\bh-11\b/);
-    expect(link).toMatch(/(^|\s)-my-3\.5(\s|")/);
-  });
-  it('is positioned, so the later title and date paint and hit-test below its negative-margin box (#157)', () => {
-    expect(link).toMatch(/(^|[\s"])relative(\s|")/);
-  });
-  it('keeps the title weight at the token (no font-semibold)', () => {
-    expect(html).not.toContain('font-semibold');
-  });
-});
-
-describe('#151 rail current-route bar and colour transition (E01-REQ-31)', () => {
+describe('#144 -> #177 rail nav links stay 44px targets on the 1280 rail (Fitts beats the 28px reference pitch)', () => {
   const nav = read('src/components/shell/nav.tsx');
-  it('link colour and the bar opacity transition on the token duration and curve', () => {
+  it('each link is at least 44px tall', () => {
+    expect(nav).toMatch(/\bmin-h-11\b|\bh-11\b/);
+  });
+});
+
+describe('#151 -> #177 rail current route and the dot plate fade (E01-REQ-31)', () => {
+  const nav = read('src/components/shell/nav.tsx');
+  it('link colour and the plate opacity transition on the token duration and curve; the left bar is gone', () => {
     expect(nav).toMatch(/\btransition-colors\b/);
     expect(nav).toMatch(/\bbefore:transition-opacity\b/);
+    expect(nav).toMatch(/\bbefore:dot-plate\b/);
+    expect(nav).not.toMatch(/before:w-0\.5|before:bg-gray-12/);
     // Tailwind reads the duration and curve from the theme defaults, which are the tokens.
     const css = read('app/globals.css');
     expect(css).toMatch(/--default-transition-duration:\s*var\(--dur-colour\)/);
@@ -115,20 +98,10 @@ describe('#140 harness routes read ENABLE_E2E_ROUTES per request', () => {
   });
 });
 
-describe('#158 the series label column fits real series names on two lines', () => {
-  const row = read('src/components/shell/index-row.tsx');
-  const col = Number(row.match(/ grid-cols-\[(\d+)px_24px_/)?.[1]);
-  it('is wide enough for "Data Engineering Pipelines" at 12px (at least 100px), and no wider than 120px', () => {
-    expect(col).toBeGreaterThanOrEqual(100);
-    expect(col).toBeLessThanOrEqual(120);
-  });
-  it('still clamps a very long name at two lines, with the full name in title', () => {
-    const html = renderToStaticMarkup(
-      createElement(IndexList, { rows: [{ ...longSeries, series: 'A synthetic series name of forty chars' }] }),
-    );
-    const label = html.match(/<span[^>]*data-series-label[^>]*>/)![0];
-    expect(label).toContain('title="A synthetic series name of forty chars"');
-    expect(label).toMatch(/\bline-clamp-2\b/);
+describe('#158 -> #177 the left column is the 64px year column', () => {
+  const src = read('src/components/shell/index-row.tsx');
+  it('is 64px, then a 14px glyph column', () => {
+    expect(src).toMatch(/ grid-cols-\[64px_14px_/);
   });
 });
 

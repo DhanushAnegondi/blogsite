@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # E02 sticky "In this post" (#48): AC-1 a click on item 5 lands heading 5 at --anchor-offset (+-2px), updates the hash and
-# animates through Lenis; AC-2 at 1440 the list stays in view and marks the section the reader is in; AC-3 at 1199 there is
-# no list (at 1200 there is); AC-4 reduced motion: the mark still updates and the jump is instant; AC-5 no transformed
+# animates through Lenis; AC-2 at 1440 the list stays in view and marks the section the reader is in; AC-3 at 1279 there is
+# no list (at 1280 there is: #190 D1); AC-4 reduced motion: the mark still updates and the jump is instant; AC-5 no transformed
 # ancestor, list top constant over a wheel scroll of 3000px with Lenis on. Plus the pre-push classes: 44px rows, focus ring
 # in both themes (also a hard load with the stored light theme), a hash load, Back and Forward, resize, a height change
 # after load (an Inspect block opens above the headings) and zero console errors.
@@ -84,14 +84,16 @@ code="$(curl -s -o /dev/null -w '%{http_code}' "$BASE_URL$ARTICLE")"
 if [ "$code" != 200 ]; then echo "FAIL preflight: $BASE_URL$ARTICLE answers $code. Build and start on CONTENT_DIR=tests/fixtures/content (header of this file)."; exit 1; fi
 echo "PASS preflight: $BASE_URL$ARTICLE answers 200"
 
-# --- AC-3: 1199 has no list, 1200 has a sticky one -----------------------------------------------------------------------
-fresh "$ARTICLE" 1199 900
-check "AC-3 at 1199 the list has no box (its slot is display none: no links to tab to)" "" eq "$(ev "const n=document.querySelector('$NAV');return n.getClientRects().length+'|'+(n.offsetParent===null)")" "0|true"
+# --- AC-3: 1279 has no list, 1280 has a sticky one (#190 D1) -----------------------------------------------------------------------
+fresh "$ARTICLE" 1279 900
+check "AC-3 at 1279 the list has no box (its slot is display none: no links to tab to)" "" eq "$(ev "const n=document.querySelector('$NAV');return n.getClientRects().length+'|'+(n.offsetParent===null)")" "0|true"
 fresh "$ARTICLE" 375 812
 check "at 375 the list has no box either" "" eq "$(ev "return document.querySelector('$NAV').getClientRects().length")" 0
-fresh "$ARTICLE" 1200 900
-check "AC-3 at 1200 the list is there, 200px wide, position sticky" "" eq "$(ev "const n=document.querySelector('$NAV');const r=n.getBoundingClientRect();return Math.round(r.width)+'|'+getComputedStyle(n).position")" "200|sticky"
+fresh "$ARTICLE" 1280 900
+check "AC-3 at 1280 the list is there, 200px wide, position sticky" "" eq "$(ev "const n=document.querySelector('$NAV');const r=n.getBoundingClientRect();return Math.round(r.width)+'|'+getComputedStyle(n).position")" "200|sticky"
 check "the list holds one link per h2/h3 in the article (6) and the title" "" eq "$(ev "return document.querySelectorAll('$NAV a').length+'|'+document.querySelector('$NAV p').textContent")" "6|In this post"
+check "AC-3 at 1280 the list fits in the aside: right edge <= the window, no horizontal scroll" "" eq "$(ev "const r=document.querySelector('$NAV').getBoundingClientRect();return (r.right<=innerWidth)+'|'+(document.documentElement.scrollWidth<=innerWidth)")" "true|true"
+check "sourcetms 10.3 label 14/21 500, links 14/21 in gray-11" "" eq "$(ev "const n=document.querySelector('$NAV');const l=getComputedStyle(n.querySelector('p'));const a=getComputedStyle(n.querySelector('a:not([aria-current])'));const t=document.createElement('i');t.style.color='var(--color-text-secondary)';n.append(t);const g11=getComputedStyle(t).color;t.remove();return l.fontSize+'/'+l.lineHeight+'/'+l.fontWeight+'|'+a.fontSize+'/'+a.lineHeight+'|'+(a.color===g11)")" "14px/21px/500|14px/21px|true"
 check "no heading is marked above the first one" "" eq "$(ev "return document.querySelectorAll('$NAV a[aria-current]').length")" 0
 
 # --- INV-6: rows are 44px and every sampled point hits the link, at 1280 and 1440 ----------------------------------------
@@ -125,10 +127,12 @@ check "AC-2 the mark is aria-current=location, in the viewed text colour" "" eq 
 ab eval "window.scrollTo(0, 0)" >/dev/null 2>&1
 ab wait --fn "scrollY === 0" >/dev/null 2>&1
 ab mouse move 700 450 >/dev/null 2>&1
-ab eval "window.__tops = []; (function f(){ window.__tops.push(Math.round(document.querySelector('$NAV').getBoundingClientRect().top)); if (window.__tops.length < 4000) requestAnimationFrame(f) })()" >/dev/null 2>&1
+# The list starts at the top of the column (the shell's 112px padding) and sticks at 48 once the page has scrolled the
+# difference; from then on its top never moves. Frames before that point are not recorded.
+ab eval "window.__start = Math.round(document.querySelector('$NAV').getBoundingClientRect().top); window.__tops = []; (function f(){ if (scrollY >= window.__start - 48) window.__tops.push(Math.round(document.querySelector('$NAV').getBoundingClientRect().top)); if (window.__tops.length < 4000) requestAnimationFrame(f) })()" >/dev/null 2>&1
 for _ in 1 2 3 4 5 6; do ab mouse wheel 500 >/dev/null 2>&1; done
 ab wait --fn "scrollY > 2900" >/dev/null 2>&1
-check "AC-5 a wheel scroll of 3000px: scrollY is $(ev 'return Math.round(scrollY)') and the list top is 48 in every frame" "" eq "$(ev "const t=[...new Set(window.__tops)];return t.join(',')")" 48
+check "AC-5 a wheel scroll of 3000px: scrollY is $(ev 'return Math.round(scrollY)'), the list starts at $(ev 'return window.__start') and its top is 48 in every frame once stuck" "" eq "$(ev "const t=[...new Set(window.__tops)];return t.join(',')")" 48
 ab eval "window.__tops.length = 4000" >/dev/null 2>&1
 check "after the wheel scroll the mark matches the page (end of page: last item)" "$(now)" mark_ok
 check "console clean through the scroll" "" eq "$(console_errors)" 0

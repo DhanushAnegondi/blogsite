@@ -152,6 +152,7 @@ ev "localStorage.removeItem('theme');return 'ok'" >/dev/null
 
 # --- reduced motion --------------------------------------------------------------------------------------------------------
 fresh "$ARTICLE" 1280 800 light
+check "sourcetms 7 figures: the block is a 12px-radius box with a 1px gray-4 border, summary 14px/21px 500" "" eq "$(ev "const d=document.querySelector('details[data-inspect]');const c=getComputedStyle(d);const s=getComputedStyle(d.querySelector('summary'));const t=document.createElement('i');t.style.border='1px solid var(--color-gray-4)';d.append(t);const g4=getComputedStyle(t).borderTopColor;t.remove();return c.borderTopLeftRadius+'|'+c.borderTopWidth+'|'+(c.borderTopColor===g4)+'|'+s.fontSize+'/'+s.lineHeight+'/'+s.fontWeight")" "12px|1px|true|14px/21px/500"
 check "motion: the chevron turns over a set duration" "" eq "$(ev "return getComputedStyle(document.querySelector('$SUMMARY'),'::after').transitionDuration!=='0s'")" true
 fresh "$ARTICLE" 1280 800 light reduced-motion
 check "reduced motion: the chevron has no transition" "" eq "$(ev "return getComputedStyle(document.querySelector('$SUMMARY'),'::after').transitionDuration")" "0s"

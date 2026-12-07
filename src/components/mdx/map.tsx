@@ -38,9 +38,9 @@ type FigureProps = { caption?: ReactNode; children: ReactNode };
 
 function Figure({ caption, children }: FigureProps) {
   return (
-    <figure className="my-8">
+    <figure className="my-7">
       {children}
-      {caption ? <figcaption className="mt-2">{caption}</figcaption> : null}
+      {caption ? <figcaption className="mt-[10.5px] text-small leading-[16.5px] text-gray-11">{caption}</figcaption> : null}
     </figure>
   );
 }
@@ -50,11 +50,11 @@ type DiagramProps = { label: string; caption?: ReactNode; children: ReactNode };
 /** A drawing that carries meaning: one accessible name for the whole picture, children are decoration for the eye. */
 function Diagram({ label, caption, children }: DiagramProps) {
   return (
-    <figure className="my-8">
+    <figure className="my-7">
       <div role="img" aria-label={label}>
         {children}
       </div>
-      {caption ? <figcaption className="mt-2">{caption}</figcaption> : null}
+      {caption ? <figcaption className="mt-[10.5px] text-small leading-[16.5px] text-gray-11">{caption}</figcaption> : null}
     </figure>
   );
 }
