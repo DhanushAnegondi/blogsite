@@ -149,17 +149,23 @@ copied() { # copied <step>: select that step on block 0, click copy, compare the
   ev "$B[0].querySelectorAll('[role=tab]')[$1].click(); return 1" >/dev/null
   stub 'Promise.resolve()'
   click_copy
-  until_true "window.__copied !== null" >/dev/null
+  # the Copied label lasts 1.4s and each eval round trip is slow under load, so the page itself records that it saw both
+  until_true "window.__copied !== null && $B[0].querySelector('[role=status]').textContent === 'Copied' && (window.__sawCopied = $B[0].querySelector('button[aria-label=Copied]') !== null)" >/dev/null
   check "AC-3 copy writes step $(($1 + 1)): written text = that panel's textContent, and no other step's" "" eq "$(ev "const p = [...$B[0].querySelectorAll('[data-step]')]; return p.map((x) => x.textContent === window.__copied).join(',')")" "$([ "$1" = 0 ] && echo true,false,false || echo false,true,false)"
 }
 copied 0
-check "AC-3 the copy button says Copied, the live region announces it" "" eq "$(until_true "$B[0].querySelector('button[aria-label=Copied]') !== null && $B[0].querySelector('[role=status]')?.textContent === 'Copied'")" true
+check "AC-3 the copy button says Copied, the live region announces it" "" eq "$(ev "return window.__sawCopied")" true
+# #199: the polite live region is emptied when the label resets, so the next copy changes it and is announced again
+check "#199 the live region empties after the Copied label resets" "" eq "$(until_true "$B[0].querySelector('[role=status]').textContent === ''")" true
+click_copy
+check "#199 a second copy is announced again" "" eq "$(until_true "$B[0].querySelector('[role=status]').textContent === 'Copied'")" true
 copied 1
 fresh "$ARTICLE" 1280 800 light
 stub "Promise.reject(new DOMException('denied', 'NotAllowedError'))"
 click_copy
 until_true "$B[0].querySelector('[role=status]').textContent !== ''" >/dev/null
 check "AC-3 a refused write: label stays Copy code, the live region says Copy failed" "" eq "$(ev "return ($B[0].querySelector('button[aria-label=\"Copy code\"]') !== null) + '|' + $B[0].querySelector('[role=status]').textContent")" "true|Copy failed"
+check "#199 Copy failed empties too, so a repeated failure is announced again" "" eq "$(until_true "$B[0].querySelector('[role=status]').textContent === ''")" true
 
 # --- AC-4: reduced motion: the chosen (final) step shows, zero animations ---------------------------------------------
 fresh "$ARTICLE" 1280 800 light reduced-motion
