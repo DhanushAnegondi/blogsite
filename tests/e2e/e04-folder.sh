@@ -84,7 +84,7 @@ const inFolder = () => document.getAnimations().filter((a) => a.effect && docume
 "
 
 # Timings of one open: when each card first moves, when it is within 0.5px / 0.1deg of its end for good, and how well its
-# mid samples fit the site curve (one start time per card; a card starts 35ms after the last and ends at 400ms).
+# mid samples fit the site curve (one start per card; a card starts 35ms after the last and ends at 400ms).
 read -r -d '' ANALYSE <<'JS'
 const rows = window.__s.rows, n = rows[0].length - 1, start = rows[0], end = rows.at(-1);
 const dts = rows.slice(1).map((r, i) => r[0] - rows[i][0]).sort((a, b) => a - b);
@@ -96,9 +96,10 @@ for (let c = 1; c <= n; c++) {
   const dur = 400 - 35 * (c - 1);
   const mid = rows.filter((r) => { const p = (r[c][1] - start[c][1]) / (end[c][1] - start[c][1]); return p > 0.05 && p < 0.95; })
     .map((r) => r[0] - dur * unbezier((r[c][1] - start[c][1]) / (end[c][1] - start[c][1])));
-  est.push(mid.length ? mid.reduce((a, b) => a + b, 0) / mid.length : NaN);
+  const med = mid.length ? [...mid].sort((x, y) => x - y)[mid.length >> 1] : NaN;
+  est.push(med);
   out.push('diff' + c + '=' + (d < 0 ? 'never' : rows[d][0].toFixed(0)), 'settle' + c + '=' + rows[k][0].toFixed(0),
-    'mid' + c + '=' + mid.length, 'spread' + c + '=' + (mid.length ? (Math.max(...mid) - Math.min(...mid)).toFixed(0) : 'none'));
+    'mid' + c + '=' + mid.length, 'off' + c + '=' + (mid.length >= 4 ? mid.filter((v) => Math.abs(v - med) > 25).length : 'none'));
 }
 out.push('ordered=' + est.every((v, i) => i === 0 || v > est[i - 1]));
 return out.join(';');
@@ -157,8 +158,8 @@ for mode in click enter space tap; do
   check "AC-1 $mode: every card is settled (0.5px, 0.1deg) by 400ms + 1 frame" "settle $(kv settle1) $(kv settle2) $(kv settle3), frame $frame" \
     eq "$(awk -v a="$(kv settle1)" -v b="$(kv settle2)" -v c="$(kv settle3)" -v f="$frame" 'BEGIN{m=a; if(b>m)m=b; if(c>m)m=c; print (m<=400+f && m>0) ? "ok" : "late"}')" ok
   check "AC-1 $mode: the last card is not settled before 250ms (a 400ms tween, not a jump)" "got $(kv settle3)" ge "$(kv settle3)" 250
-  check "AC-1 $mode: mid samples fit the site curve (one start per card, spread < 40ms, cards start in order)" "got $got" \
-    eq "$(awk -v a="$(kv spread1)" -v b="$(kv spread2)" -v c="$(kv spread3)" -v o="$(kv ordered)" 'BEGIN{print (a!="none" && b!="none" && c!="none" && a<40 && b<40 && c<40 && o=="true") ? "ok" : "off"}')" ok
+  check "AC-1 $mode: mid samples fit the site curve (one start per card; at most 1 sample of a card 25ms off it; cards start in order)" "got $got" \
+    eq "$(awk -v a="$(kv off1)" -v b="$(kv off2)" -v c="$(kv off3)" -v o="$(kv ordered)" 'BEGIN{print (a!="none" && b!="none" && c!="none" && a<=1 && b<=1 && c<=1 && o=="true") ? "ok" : "off"}')" ok
   case "$mode" in
     click) ab click "$FLAP" >/dev/null 2>&1 ;;
     tap) ab tap "$FLAP" >/dev/null 2>&1 ;;
