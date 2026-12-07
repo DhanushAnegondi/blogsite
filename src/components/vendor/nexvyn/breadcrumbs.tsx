@@ -1,254 +1,97 @@
-// Source: https://ui.nexvyn.dev/r/breadcrumbs.json | Licence: free for personal and commercial use, no attribution (nexvyn site terms) | Installed: 2026-12-06 | Local change: imports cn from @/lib/cn (the project helper, was @/lib/utils) and the sound helper from ./sound (vendored beside it, registry file lib/sound.ts).
-'use client'
-
-import { forwardRef, useMemo, useRef, useState, type HTMLAttributes, type ReactNode } from 'react'
-import { cva, type VariantProps } from 'class-variance-authority'
-import { cn } from '@/lib/cn'
-import { playHoverSound } from './sound'
+// Source: https://ui.nexvyn.dev/r/breadcrumbs.json | Licence: free for personal and commercial use, no attribution (nexvyn site terms) | Installed: 2026-12-06 | Local change: modified 2026-12-06 (restyled to site tokens: gray ramp, text-meta, 150ms colour on the site curve, global focus ring, 44px hit area; hover sound, accent colour, count-based collapse, sizes and JSON-LD removed; the last crumb is a link with aria-current; the last label truncates in the middle; imports cn relatively).
+import Link from 'next/link';
+import type { HTMLAttributes } from 'react';
+import { cn } from '../../../lib/cn';
 
 export interface BreadcrumbItem {
-  label: ReactNode
-  href?: string
-  icon?: ReactNode
-  title?: string
+  label: string;
+  href: string;
+  title?: string;
 }
 
-const breadcrumbVariants = cva('flex items-center', {
-  variants: {
-    variant: {
-      default: '',
-      muted: '',
-    },
-    size: {
-      sm: 'text-[11px] gap-1',
-      md: 'text-sm gap-1.5',
-      lg: 'text-base gap-2',
-    },
-  },
-  defaultVariants: {
-    variant: 'default',
-    size: 'md',
-  },
-})
-
-export interface BreadcrumbsProps
-  extends Omit<HTMLAttributes<HTMLElement>, 'color'>, VariantProps<typeof breadcrumbVariants> {
-  items: BreadcrumbItem[]
-  maxItems?: number
-  separator?: ReactNode
-  siteUrl?: string
-  'aria-label'?: string
-  listClassName?: string
+export interface BreadcrumbsProps extends HTMLAttributes<HTMLElement> {
+  /** The whole trail, first to last. The last item is the current page. */
+  items: BreadcrumbItem[];
+  'aria-label'?: string;
 }
 
-const DefaultSeparator = () => (
-  <span
-    className="inline-flex translate-y-px shrink-0 items-center justify-center text-(--color-subtle)"
+/** How much of a label stays visible after the ellipsis when it is cut in the middle. */
+const TAIL = 14;
+
+/**
+ * Splits a label for middle truncation: `head` shrinks with an ellipsis, `tail` always shows. The tail starts on a
+ * word when the label has one near its end, so the cut reads "Moving trades from a... on the way".
+ * `head + tail` is always the label; a label that fits in the tail comes back whole.
+ */
+export function splitMiddle(label: string): { head: string; tail: string } {
+  if (label.length <= TAIL) return { head: label, tail: '' };
+  const space = label.indexOf(' ', label.length - TAIL);
+  const from = space > 0 && space < label.length - 3 ? space : label.length - 8;
+  return { head: label.slice(0, from), tail: label.slice(from) };
+}
+
+const Chevron = () => (
+  <svg
     aria-hidden="true"
+    width="12"
+    height="12"
+    viewBox="0 0 12 12"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.5"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className="shrink-0 text-gray-9"
   >
-    <svg
-      width="12"
-      height="12"
-      viewBox="0 0 12 12"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M4.5 2.5l3 3.5-3 3.5" />
-    </svg>
-  </span>
-)
+    <path d="M4.5 2.5l3 3.5-3 3.5" />
+  </svg>
+);
 
-const listGap = { sm: 'gap-1', md: 'gap-1.5', lg: 'gap-2' } as const
-
-export const Breadcrumbs = forwardRef<HTMLElement, BreadcrumbsProps>(
-  (
-    {
-      items,
-      maxItems = 4,
-      separator,
-      siteUrl,
-      'aria-label': ariaLabel = 'Breadcrumb',
-      variant,
-      size,
-      className,
-      listClassName,
-      ...props
-    },
-    ref,
-  ) => {
-    const sep = separator ?? <DefaultSeparator />
-    const [isExpanded, setIsExpanded] = useState(false)
-    const firstHiddenItemRef = useRef<HTMLAnchorElement>(null)
-
-    const { visibleItems, collapsedItems } = useMemo(() => {
-      if (isExpanded || !maxItems || items.length <= maxItems) {
-        return { visibleItems: items, collapsedItems: [] }
-      }
-      const keep = maxItems - 2
-      return {
-        visibleItems: [items[0], ...items.slice(-keep)],
-        collapsedItems: items.slice(1, items.length - keep),
-      }
-    }, [items, maxItems, isExpanded])
-
-    const hasEllipsis = collapsedItems.length > 0
-
-    const jsonLd = useMemo(() => {
-      if (!siteUrl) return null
-      return {
-        '@context': 'https://schema.org',
-        '@type': 'BreadcrumbList',
-        itemListElement: items.map((item, i) => ({
-          '@type': 'ListItem',
-          position: i + 1,
-          name: typeof item.label === 'string' ? item.label : '',
-          item: item.href ? `${siteUrl}${item.href}` : undefined,
-        })),
-      }
-    }, [items, siteUrl])
-
-    const renderItem = (item: BreadcrumbItem, originalIndex: number, isLastItem: boolean) => {
-      const isFirstHidden = isExpanded && originalIndex === 1 && collapsedItems.length > 0
-
-      const content = (
-        <span
-          className={cn(
-            breadcrumbVariants({ variant, size }),
-            isLastItem
-              ? 'font-normal text-(--color-fg)'
-              : 'text-(--color-muted) transition-colors duration-(--motion-dur-fast) motion-reduce:transition-none hover:text-(--color-fg)',
-          )}
-        >
-          {item.icon && (
-            <span className="shrink-0 [&_svg]:size-3.5 me-1.5" aria-hidden="true">
-              {item.icon}
-            </span>
-          )}
-          {item.label}
-        </span>
-      )
-
-      if (isLastItem) {
-        return (
-          <span aria-current="page" title={item.title}>
-            {content}
-          </span>
-        )
-      }
-
-      return (
-        <a
-          ref={isFirstHidden ? firstHiddenItemRef : null}
-          href={item.href}
-          title={item.title}
-          className="outline-none focus-visible:ring-2 focus-visible:ring-(--color-accent) focus-visible:ring-offset-1 focus-visible:ring-offset-(--color-bg) rounded-md"
-          onMouseEnter={() => playHoverSound()}
-        >
-          {content}
-        </a>
-      )
-    }
-
-    return (
-      <>
-        {jsonLd && (
-          <script
-            type="application/ld+json"
-            dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
-          />
-        )}
-        <nav ref={ref} aria-label={ariaLabel} className={className} {...props}>
-          <ol className={cn('flex flex-wrap items-center', listGap[size ?? 'md'], listClassName)}>
-            {visibleItems.map((item, visibleIndex) => {
-              const originalIndex = items.indexOf(item)
-              const elements: ReactNode[] = []
-              if (hasEllipsis && visibleIndex === 1) {
-                elements.push(
-                  <li key="ellipsis" className="flex items-center">
-                    <button
-                      type="button"
-                      aria-label={`Show ${collapsedItems.length} hidden pages`}
-                      onClick={() => {
-                        setIsExpanded(true)
-                        setTimeout(() => firstHiddenItemRef.current?.focus(), 0)
-                      }}
-                      className={cn(
-                        'inline-flex items-center justify-center rounded-md text-(--color-muted) transition-colors duration-(--motion-dur-fast) motion-reduce:transition-none hover:text-(--color-fg) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--color-accent)',
-                        size === 'sm' && 'size-7',
-                        size === 'lg' && 'size-10',
-                      )}
-                      onMouseEnter={() => playHoverSound()}
-                    >
-                      <svg
-                        width="16"
-                        height="16"
-                        viewBox="0 0 16 16"
-                        fill="currentColor"
-                        aria-hidden="true"
-                      >
-                        <circle cx="3" cy="8" r="1.5" />
-                        <circle cx="8" cy="8" r="1.5" />
-                        <circle cx="13" cy="8" r="1.5" />
-                      </svg>
-                    </button>
-                  </li>,
-                )
-                elements.push(
-                  <li
-                    key="sep-ellipsis"
-                    role="presentation"
-                    aria-hidden="true"
-                    className="flex items-center"
-                  >
-                    {sep}
-                  </li>,
-                )
-              }
-              const isLastItem = visibleIndex === visibleItems.length - 1
-              elements.push(
-                <li key={`item-${originalIndex}`} className="flex items-center">
-                  {renderItem(item, originalIndex, isLastItem)}
-                </li>,
-              )
-              if (visibleIndex < visibleItems.length - 1) {
-                elements.push(
-                  <li
-                    key={`sep-${originalIndex}`}
-                    role="presentation"
-                    aria-hidden="true"
-                    className="flex items-center"
-                  >
-                    {sep}
-                  </li>,
-                )
-              }
-              return elements
-            })}
-          </ol>
-        </nav>
-      </>
-    )
-  },
-)
-Breadcrumbs.displayName = 'Breadcrumbs'
-
-export { breadcrumbVariants }
-
-export function BreadcrumbsPreview() {
+/**
+ * A trail of working links (E02-REQ-15). Every crumb is a 44px-high link; the last one carries `aria-current="page"`.
+ * Under 768px the row stays on one line: a middle crumb is cut at its end, the last crumb in its middle. From 768px
+ * it wraps. Pure CSS, so it works before any script. Hover is the site's 150ms colour change (0ms under reduced
+ * motion, set on `--dur-colour`); the focus ring is the global one.
+ */
+export function Breadcrumbs({ items, className, 'aria-label': ariaLabel = 'Breadcrumb', ...props }: BreadcrumbsProps) {
   return (
-    <div className="flex items-center justify-center p-6">
-      <div className="w-full max-w-md">
-        <Breadcrumbs
-          items={[
-            { label: 'Home', href: '/' },
-            { label: 'Components', href: '/components' },
-            { label: 'Breadcrumbs' },
-          ]}
-        />
-      </div>
-    </div>
-  )
+    <nav aria-label={ariaLabel} className={className} {...props}>
+      <ol className="flex items-center max-md:flex-nowrap md:flex-wrap">
+        {items.map((item, i) => {
+          const last = i === items.length - 1;
+          const { head, tail } = splitMiddle(item.label);
+          return (
+            <li
+              key={`${i}-${item.href}`}
+              className={cn('flex items-center text-meta', i === 0 && 'shrink-0', last ? 'min-w-0 max-md:flex-1' : i > 0 && 'min-w-0 max-md:max-w-[40%]')}
+            >
+              <Link
+                href={item.href}
+                title={item.title ?? item.label}
+                aria-current={last ? 'page' : undefined}
+                data-press
+                className={cn(
+                  'flex min-h-11 min-w-11 items-center rounded-sm px-2 transition-colors',
+                  last ? 'text-text' : 'text-text-secondary hover:text-text',
+                )}
+              >
+                {last ? (
+                  <>
+                    <span aria-hidden="true" className="flex min-w-0 md:block">
+                      <span className="truncate md:overflow-visible md:whitespace-normal">{head}</span>
+                      {tail && <span className="whitespace-pre max-md:shrink-0">{tail}</span>}
+                    </span>
+                    <span className="sr-only">{item.label}</span>
+                  </>
+                ) : (
+                  <span className="truncate md:overflow-visible md:whitespace-normal">{item.label}</span>
+                )}
+              </Link>
+              {!last && <Chevron />}
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
 }

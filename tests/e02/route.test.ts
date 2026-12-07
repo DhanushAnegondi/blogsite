@@ -96,12 +96,11 @@ describe('article route', () => {
     const article = fixture();
     const series = getSeries(fixtures);
     const articles = getArticles(fixtures);
-    const [{ default: Toc }, { default: ProgressBar }, { default: Dock }, { default: Breadcrumbs }, { default: Title }, { default: EndCard }] =
+    const [{ default: Toc }, { default: ProgressBar }, { default: Dock }, { default: Title }, { default: EndCard }] =
       await Promise.all([
         import('../../src/components/article/toc'),
         import('../../src/components/article/progress-bar'),
         import('../../src/components/article/dock'),
-        import('../../src/components/article/breadcrumbs'),
         import('../../src/components/article/title'),
         import('../../src/components/article/end-card'),
       ]);
@@ -111,9 +110,7 @@ describe('article route', () => {
     expect(renderToStaticMarkup(createElement(Dock, { headings: article.headings }))).toBe('');
     expect(renderToStaticMarkup(createElement(EndCard, { article, articles, series }))).toBe('');
 
-    const crumbs = renderToStaticMarkup(createElement(Breadcrumbs, { series: { slug: 'pipelines', title: 'Pipelines' }, article: { slug: article.slug, title: article.title } }));
-    expect(crumbs.replace(/<[^>]+>/g, '')).toBe(`Home / Pipelines / ${article.title}`);
-    expect(crumbs).not.toMatch(/<a\b|<button\b/); // plain text until S16 makes them links
+    // Breadcrumbs left the stub list with #2: tests/e02/breadcrumbs.test.ts owns them.
 
     const title = renderToStaticMarkup(createElement(Title, { title: article.title, summary: article.summary }));
     expect(plain(title.match(/<h1[^>]*>.*?<\/h1>/)![0])).toBe(article.title);
