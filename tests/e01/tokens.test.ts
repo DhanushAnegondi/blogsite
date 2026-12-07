@@ -175,10 +175,7 @@ describe('no raw colour in components (INV-1)', () => {
       return statSync(path.join(root, rel)).isDirectory() ? walk(rel) : /\.tsx?$/.test(n) ? [rel] : [];
     });
   it('app/ and src/components/ hold no hex or rgb literal outside art', () => {
-    // #46 vendor file installed verbatim; its restyle story maps the colours to tokens and removes this entry.
-    const unrestyledVendor = ['src/components/vendor/smoothui/folder-reveal.tsx'];
     const offenders = [...walk('app'), ...walk('src/components')]
-      .filter((f) => !unrestyledVendor.includes(f))
       .filter((f) => /#[0-9a-fA-F]{3,8}\b|rgba?\(/.test(read(f)));
     expect(offenders).toEqual([]);
   });
