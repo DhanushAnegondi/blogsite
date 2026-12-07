@@ -3,7 +3,8 @@ title: 10,835 live trades, 0 lost. Then I started breaking things.
 date: 2026-12-07
 summary: A real-time platform on one laptop, from live Coinbase trades through Kafka, Spark, Delta and Airflow to an analyst that stops at a human gate. L0 to L4 are built, the AWS layer is planned.
 series: streaming-platform
-status: draft
+status: published
+humanized: 2026-12-07
 sticker: click-go
 cover: sticker
 sources:
@@ -346,19 +347,17 @@ In a 10-minute live run, my streaming platform took 10,835 Coinbase trades into 
 
 It is a real-time pipeline built from the broker up: Kafka, PySpark Structured Streaming, a Delta Lake, hourly Airflow runs with data-quality gates, and an AI analyst that stops at a human approval gate. Everything runs on one laptop in Docker, with no managed cloud services. L0 to L4 are built and proven, and L5, the AWS layer, is planned.
 
-The repo is private, so I quote it and do not link it. The numbers below come from its README and its ticket pages, which hold the commands and outputs behind them.
+The repo is private, so I quote it and do not link it. The numbers below come from its README and ticket pages, which hold the commands and outputs.
 
 <Figure source="platform:learnings/img/diagrams/platform.png" caption="The platform as the repo's README draws it: Coinbase and a simulator feed Kafka, PySpark writes the Delta lake, Airflow gates it hourly, and Postgres holds the metadata the AI analyst reads. Solid boxes are built and proven by a live run; the dashed AWS box, L5, is planned. The image comes from the diagrams folder under learnings in the repo.">
   <img src="/writing/coinbase-streaming-platform/platform.webp" alt="Platform overview: Coinbase and the simulator feed Kafka, PySpark writes a Delta lake, an Airflow hourly gate and Postgres sit behind it, the AI analyst reads Postgres, and a dashed AWS box is marked planned" width="1200" height="574" />
 </Figure>
 
-Solid boxes are what a live run proved. The dashed box on the right is the AWS layer, which is planned, and everything measured below sits in the solid part.
-
 ## Kafka keeps the raw frames, so downstream can be rebuilt
 
 Kafka is the system of record for raw data, so anything downstream can be rebuilt by replaying the topic.
 
-The producer forwards every exchange frame unchanged inside an envelope that carries the source, a connection id, a frame counter and the receive time. Bronze is exactly what Coinbase sent, so replaying the topic rebuilds anything downstream. The wrapping is one function in `src/contract/wire.py`, a module the producer, the verifier and the simulator all import, so what a Coinbase match looks like has one definition. The producer calls it before it runs any of its own checks, which keeps what reaches the topic independent of them.
+The producer forwards every exchange frame unchanged inside an envelope that carries the source, a connection id, a frame counter and the receive time. Bronze is exactly what Coinbase sent. The wrapping is one function in `src/contract/wire.py`, which the producer, the verifier and the simulator all import, so what a Coinbase match looks like has one definition. The producer calls it before it runs any of its own checks, so what reaches the topic does not depend on them.
 
 ```python step title="Envelope" source="platform:src/contract/wire.py#L155-L166"
 def make_envelope(payload, source, conn_id, conn_seq, received_at):
@@ -402,19 +401,19 @@ def envelope_key(envelope):
                         continue
 ```
 
-Each message is keyed by product, so one product always lands in the same partition and stays in order, and a frame with no product goes under `_control`. Ordering holds within a partition, never across the topic. A verifier reads the topic back and checks 15 things, among them schema, missed trades, duplicates, ordering and lag.
+Each message is keyed by product, so one product always lands in the same partition and stays in order, and a frame with no product goes under `_control`. Ordering holds within a partition, never across the topic. A verifier reads the topic back and checks 15 things, including missed trades and duplicates.
 
-The headline run lasted 10 minutes on the live feed: 15,636 frames, 10,835 trades, 0 lost, 0 duplicate. Replaying the topic gave an identical result.
+That headline run lasted 10 minutes on the live feed and saw 15,636 frames, 10,835 trades, 0 lost and 0 duplicate. Replaying the topic gave an identical result.
 
-Then I broke it. I hard-killed the producer, and a 30 s outage left 302 missed trades. A REST gap fill closed 302 of 302, and running it again wrote 0.
+Then I broke it: I hard-killed the producer, and a 30 s outage left 302 missed trades. A REST gap fill closed 302 of 302, and running it again wrote 0.
 
 ## A bar closes when the data says its minute is over
 
 A one-minute bar is final when the watermark passes its end, and the watermark is a measured number.
 
-The job `silver_to_gold` cuts trades into one-minute windows on <Concept id="event-time">event time</Concept>, the moment the trade happened, with a 10 s <Concept id="watermark">watermark</Concept>. Once the watermark passes a window's end, the bar is written once and never revised.
+The job `silver_to_gold` cuts trades into one-minute windows on <Concept id="event-time">event time</Concept>, the moment the trade happened, with a 10 s <Concept id="watermark">watermark</Concept>. Each bar is written once, when the watermark passes the end of its window, and never revised.
 
-Lag, the gap between a trade's own time and its arrival, is about 0.63 s. Lag is not what drops a row; arriving behind trades already seen is, and on the live feed that was at most 0.103 s. So 10 s is headroom.
+Lag, the gap between a trade's own time and its arrival, is about 0.63 s. What drops a row is arriving behind trades already seen, not lag, and on the live feed that was at most 0.103 s. So 10 s is headroom.
 
 Spark does not tell you which trades the watermark dropped. The job counts them itself from the lake, as silver trades in closed minutes minus trades counted in bars.
 
@@ -434,19 +433,19 @@ I ran it on silver while silver was still appending. Active files went from 480 
 
 It has two costs. Retired files stay on disk because the job never vacuums, so 552 files sit there for 5 active ones. And a `MERGE` can conflict with an `OPTIMIZE` of the same partition, so gold is compacted only when its stream is stopped.
 
-The same layer lost trades once. A backlog replayed with a cap of 2,000 records per batch lost 4.2% of its trades. Silver's own check failed it, and I archived the lossy table instead of building on it.
+The same layer lost trades once: a backlog replayed with a cap of 2,000 records per batch lost 4.2% of them. Silver's own check failed it, and I archived the lossy table instead of building on it.
 
 ## The hourly gate fails the run on bad data
 
-An hourly Airflow job drains silver, checks it, and fails the run when the check fails.
+An hourly Airflow job drains silver and checks it, and bad data fails the run.
 
-`silver_hourly` runs each task in a fresh Spark container: a drain, then a 5-check gate that fails the run on bad data.
+`silver_hourly` runs each task in a fresh Spark container, first a drain and then a 5-check gate.
 
 The L3 question was what makes a re-run safe when the source is a stream. Silver is an append, so the partition key alone cannot do it. The Kafka offsets in the checkpoint can: a re-run starts where the last run stopped and finds nothing new. Lose the checkpoint and the same lake gets every row again.
 
 What the partition key does decide is where a backfill lands. Date and hour come from the trade's own time, so a backfill run on any day writes the same rows into the same partitions.
 
-So I compared them. Two 3-day backfills and a re-run left 73 partitions identical, with 2,632,316 rows on each side and 0 duplicate keys. Counts alone are not enough, so each partition also gets an order-free fingerprint of its keys, and two tables with equal counts of different trades fail.
+To check, I ran two 3-day backfills and a re-run and compared them partition by partition. 73 partitions were identical, with 2,632,316 rows on each side and 0 duplicate keys. Counts alone are not enough, so each partition also gets an order-free fingerprint of its keys, and two tables with equal counts of different trades fail.
 
 ## The analyst can look but not touch
 
@@ -462,9 +461,9 @@ Calls leave only through an allowlist proxy, and recorded responses let the 32-i
 
 ## What is still planned, and what the score does not claim
 
-L5 is planned and comes next.
+L5, the AWS layer, is planned and comes next.
 
-The AWS layer is planned: S3, free-tier EC2, IAM and Terraform. The architecture diagram draws it dashed and everything proven by a live run solid. I deliberately left out MSK, Kinesis and Glue, which bill by the hour for little learning gain.
+It is S3, free-tier EC2, IAM and Terraform. I deliberately left out MSK, Kinesis and Glue, which bill by the hour for little learning gain.
 
 The one I am not sure about yet is the watermark's cost on a hostile feed. In the simulator's hostile profile the truth counts 188 trades more than 10 s behind, and gold lost 34. The score lists watermark drops as not claimed, so I am not calling it a result.
 
