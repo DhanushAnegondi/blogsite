@@ -50,10 +50,10 @@ describe('#138 -> #177 index rows carry no series label (the reference rows have
   });
 });
 
-describe('#144 -> #177 rail nav links stay 44px targets on the 1280 rail (Fitts beats the 28px reference pitch)', () => {
+describe('#144 -> #184 rail nav links are 44px targets only under 768px (the menu sheet); from 768 they are the 28px reference pitch', () => {
   const nav = read('src/components/shell/nav.tsx');
-  it('each link is at least 44px tall', () => {
-    expect(nav).toMatch(/\bmin-h-11\b|\bh-11\b/);
+  it('each link is at least 44px tall under 768px', () => {
+    expect(nav).toMatch(/max-md:min-h-11/);
   });
 });
 

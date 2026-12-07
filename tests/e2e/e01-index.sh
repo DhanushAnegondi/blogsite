@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# E01 index flow (#20, restyled by #177 to sourcetms.md): newest-first one-line 44px rows [year | 14px glyph | title |
+# E01 index flow (#20, restyled by #177 to sourcetms.md): newest-first one-line 37px rows (#184; 44px under 768px) [year | 14px glyph | title |
 # date], the year once per year, no count and no series in the row, phone rows with a 16px title, Arrow Up/Down focus,
 # drafts absent, no horizontal scroll.
 # Needs a dev server on the index fixtures:
@@ -37,7 +37,7 @@ at_width 1440 900 || { echo "FAIL open $BASE_URL/: navigation failed"; exit 1; }
 got="$(ev "$ROWS.length")"
 check "AC-1 three rows (draft excluded)" "got $got" eq "$got" 3
 got="$(ev "$ROWS.map(r=>r.getBoundingClientRect().height).join(',')")"
-check "AC-1 every row is 44px" "got $got" eq "$got" "44,44,44"
+check "AC-1 every row is 37px (#184, the reference row)" "got $got" eq "$got" "37,37,37"
 got="$(ev "$ROWS.map(r=>r.dataset.indexRow).join(',')")"
 check "AC-1 newest first (11-20, 11-10, 11-01)" "got $got" eq "$got" "attention-revisited,batch-loads,idempotent-loads"
 got="$(ev "$ROWS.map(r=>{const g=r.querySelector('[data-index-glyph]');return g&&g.getAttribute('alt')===''&&Math.round(g.getBoundingClientRect().width)===14}).every(Boolean)")"

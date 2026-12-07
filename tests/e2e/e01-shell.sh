@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# E01 shell flow (#24, #124, #141, issue 177): rail (clamped width) and text column at 1440/1200/1024, rail DOM order, nav count with the
+# E01 shell flow (#24, #124, #141, issue 177): rail (clamped width) and text column at 1440/1200/1024/768 (#187), rail DOM order, nav count with the
 # flag off or on, current route (no bar), skip link (hidden, 44px, ring, Enter focuses main), icon-only search + tooltip, 44px + ring on
-# every rail control, a pressed lens button scales once and a forwarded ref reaches the tooltip anchor, phone top bar.
+# every rail control (the nav links are 28px from 768, #184, and still >= 24px), a pressed lens button scales once and a forwarded ref reaches the tooltip anchor, phone top bar.
 # Needs a dev server on the 4-series fixture. Run it twice, once per flag value, restarting the server in between:
 #   CONTENT_DIR=tests/fixtures/shell-content npm run dev -- -p 3101                       then  SUGGESTIONS=off bash tests/e2e/e01-shell.sh
 #   ENABLE_SUGGESTIONS=1 CONTENT_DIR=tests/fixtures/shell-content npm run dev -- -p 3101  then  SUGGESTIONS=on  bash tests/e2e/e01-shell.sh
@@ -39,8 +39,8 @@ fresh() { # fresh <path> <width> <height>: a clean page at a size (the first nav
 SCROLLFIT="return document.documentElement.scrollWidth<=window.innerWidth"
 if [ "$SUGGESTIONS" = on ]; then LINKS=7; else LINKS=6; fi
 
-# --- AC-1: sizes at 1440, 1200 and 1024 -------------------------------------------------------------------------
-for w in 1440 1200 1024; do
+# --- AC-1: sizes at 1440, 1200, 1024 and 768 -------------------------------------------------------------------------
+for w in 1440 1200 1024 768; do
   fresh / "$w" 900
   got="$(ev "const w=document.querySelector('[data-rail]').getBoundingClientRect().width,want=Math.min(384,Math.max(216,innerWidth*0.3-48));return Math.abs(w-want)<=1")"
   check "#177 rail is clamp(216px, 30vw - 48px, 384px) at $w" "got $got" eq "$got" true
@@ -116,18 +116,18 @@ for path in / /about; do
   check "AC-5 $path: the Tab after Enter continues inside the page, not at the top of the rail" "got $got" eq "$got" false
 done
 
-# --- AC-7: Tab through the rail: every control >= 44px with the ring; Search is last ----------------------------
+# --- AC-7: Tab through the rail: every control >= 44px (nav links >= 24px, #184) with the ring; Search is last ----------------------------
 fresh / 1440 900
 ab press Tab >/dev/null 2>&1
 bad="" seen=0
 for _ in $(seq 1 14); do
   ab press Tab >/dev/null 2>&1
-  row="$(ev "const a=document.activeElement;const r=a.getBoundingClientRect();const c=getComputedStyle(a);return (document.querySelector('[data-rail]').contains(a)?'rail':'out')+'|'+(a.dataset.search!==undefined?'search':(a.getAttribute('href')||a.getAttribute('aria-label')))+'|'+(r.width>=44&&r.height>=44)+'|'+c.outlineWidth+'|'+c.outlineStyle+'|'+c.outlineOffset")"
+  row="$(ev "const a=document.activeElement;const r=a.getBoundingClientRect();const c=getComputedStyle(a);const min=a.hasAttribute('data-nav-link')?24:44;return (document.querySelector('[data-rail]').contains(a)?'rail':'out')+'|'+(a.dataset.search!==undefined?'search':(a.getAttribute('href')||a.getAttribute('aria-label')))+'|'+(r.width>=min&&r.height>=min)+'|'+c.outlineWidth+'|'+c.outlineStyle+'|'+c.outlineOffset")"
   case "$row" in rail*) seen=$((seen + 1)) ;; *) break ;; esac
   case "$row" in *"|true|2px|solid|2px") ;; *) bad="$bad [$row]" ;; esac
   case "$row" in rail\|search\|*) last=search ;; *) last="" ;; esac
 done
-check "AC-7 every rail control (wordmark, $LINKS links, Theme, Search = $((LINKS + 3))) is >=44x44 with a 2px ring at 2px offset" "$bad" eq "$seen$bad" "$((LINKS + 3))"
+check "AC-7 every rail control (wordmark, $LINKS links, Theme, Search = $((LINKS + 3))) is >=44x44 (nav links >=24x24) with a 2px ring at 2px offset" "$bad" eq "$seen$bad" "$((LINKS + 3))"
 check "AC-2 Tab order: Search is the last rail control" "" eq "${last:-}" search
 ab press Tab >/dev/null 2>&1
 check "AC-2 the Tab after Search leaves the rail" "" eq "$(ev "return document.querySelector('[data-rail]').contains(document.activeElement)")" false
