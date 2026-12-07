@@ -135,6 +135,15 @@ ab press Tab >/dev/null 2>&1
 timeout 8 agent-browser --session "$SESSION" wait --fn "document.querySelector('$TERM').getAttribute('aria-expanded')==='false'" >/dev/null 2>&1
 check "AC-3 Tab past Read more (focus leaves card and term) closes that card" "got $(expanded "$TERM")" eq "$(expanded "$TERM")" false
 
+# focus leaves the card with no next Tab stop to take over (blur, relatedTarget null): the focusout close is what closes it
+fresh 1280 800 light
+tab_to "$TERM"
+card_open
+ab press Tab >/dev/null 2>&1
+ev "document.activeElement.blur();return 'ok'" >/dev/null
+timeout 8 agent-browser --session "$SESSION" wait --fn "!document.querySelector('$CARD')" >/dev/null 2>&1
+check "AC-3 focus leaving Read more (blur) closes the card" "card still open: $(has_card)" eq "$(has_card)" false
+
 # --- AC-2: Read more jumps to the anchor ------------------------------------------------------------------------------------
 fresh 1280 800 light
 tab_to "$TERM"
