@@ -290,3 +290,12 @@ describe.skipIf(slugs.length === 0)('articles content', () => {
     });
   }
 });
+
+// Fix round #86: REPRODUCTION.md lists two partial claims (C09, C11), so the piece must not call label smoothing "the partial one".
+describe.skipIf(!slugs.includes('attention-rebuilt.mdx'))('attention-rebuilt partial count', () => {
+  it('does not call one claim "the partial one" while two are partial', () => {
+    const text = readFileSync(path.join(root, 'writing', 'attention-rebuilt.mdx'), 'utf8');
+    expect(text).toMatch(/2 partially reproduced/);
+    expect(text).not.toMatch(/\bthe partial one\b/i);
+  });
+});

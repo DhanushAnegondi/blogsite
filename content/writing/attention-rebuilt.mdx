@@ -1,0 +1,403 @@
+---
+title: I rebuilt the Transformer on a 4 GB GPU. Without the 1/sqrt(d_k) scale, BLEU fell from 35.34 to 8.59.
+date: '2026-12-07'
+summary: 'A from-scratch PyTorch rebuild of the Transformer on a GTX 1650, with two experiments of my own: what removing the attention scale costs, and what removing warmup costs.'
+series: research-notes
+status: published
+humanized: 2026-12-07
+sticker: gogo
+cover: sticker
+sources:
+- id: attn
+  repo: research_papers/attention
+  visibility: private
+  ref: 255d69cee877196009df40a78966a5e149e19bfe
+facts:
+- id: gpu
+  text: a 4 GB GTX 1650
+  quote: rebuilt from scratch in plain PyTorch on a 4 GB GTX 1650
+  source: attn
+  path: README.md
+  lines: "3-4"
+- id: both-held
+  text: Both hypotheses, X01 and X02, held
+  quote: Our two hypotheses, X01 and X02, both held.
+  source: attn
+  path: README.md
+  lines: "35"
+- id: headline-no-scale
+  text: BLEU fell from 35.34 to 8.59 without the scale
+  quote: BLEU 35.34 -> 8.59
+  source: attn
+  path: README.md
+  lines: "46"
+- id: post-ln-collapse
+  text: The paper's post-LN layout without warmup collapses from 35.34 to 2.62 BLEU; the loss stays stuck for 5+ epochs
+  quote: The paper's post-LN layout without warmup collapses from 35.34 to 2.62 BLEU; the loss stays stuck for 5+ epochs.
+  source: attn
+  path: README.md
+  lines: "60-61"
+- id: base-bleu
+  text: Test BLEU of the base model, last 5 averaged, is 36.76 plus or minus 0.69 over 3 seeds on Multi30k, never compared with the paper's 27.3 on WMT14
+  quote: Test BLEU, base, last-5 averaged | 36.76 +- 0.69 (3 seeds; Multi30k, never compared with the paper's 27.3 on WMT14)
+  source: attn
+  path: README.md
+  lines: "42"
+- id: val-bleu
+  text: BLEU in X01 and X02 is last-checkpoint validation BLEU
+  quote: BLEU in C06-C10 and X01 / X02 is last-checkpoint val BLEU
+  source: attn
+  path: REPRODUCTION.md
+  lines: "76"
+- id: small-dataset
+  text: the model over-fits this small dataset without smoothing
+  quote: Without smoothing the model over-fits this small dataset.
+  source: attn
+  path: README.md
+  lines: "80"
+- id: no-library
+  text: The repo uses no nn.Transformer and no nn.MultiheadAttention, and every part is written in src/attention/
+  quote: 'No `nn.Transformer`, no `nn.MultiheadAttention`: every part is written in `src/attention/`.'
+  source: attn
+  path: README.md
+  lines: "4-5"
+- id: built
+  text: It covers scaled dot-product attention with padding and causal masks, multi-head attention, the post-LN encoder-decoder, the training schedule, label smoothing, beam search and BLEU
+  quote: '- **scaled dot-product attention** (Eq. 1) with padding and causal masks; - **multi-head attention**; - **sinusoidal positions**; - **the post-LN encoder-decoder** with a shared, scaled embedding; - **training:** the Noam schedule (Eq. 3), label smoothing and checkpoint averaging; - **decoding:** beam search with the GNMT length penalty; - **corpus BLEU-4.**'
+  source: attn
+  path: README.md
+  lines: "8-14"
+- id: data
+  text: The paper trained on WMT14 EN-DE with 4.5M pairs and the rebuild on Multi30k EN-DE with 29k pairs
+  quote: WMT14 EN-DE, 4.5M pairs | Multi30k EN-DE, 29k pairs
+  source: attn
+  path: README.md
+  lines: "86"
+- id: model-size
+  text: The paper's model is N 6, d_model 512 and 65M parameters; the rebuild's is N 3, d_model 256 and about 10M
+  quote: N 6, d_model 512, 65M parameters | N 3, d_model 256, about 10M
+  source: attn
+  path: README.md
+  lines: "87"
+- id: batches
+  text: Batches went from 25k tokens to 2k, and training from 100K steps on 8 P100 to 26 epochs (5,642 steps) on 1 GPU
+  quote: 25k-token batches, 100K steps, 8 P100 | 2k-token batches, 26 epochs (5,642 steps), 1 GPU
+  source: attn
+  path: README.md
+  lines: "88"
+- id: at-scale
+  text: trained numbers are labeled at scale
+  quote: trained numbers are labeled "at scale"
+  source: attn
+  path: README.md
+  lines: "92"
+- id: deviations
+  text: 23 differences from the paper, including details the paper does not state
+  quote: All 23 differences, including details the paper does not state, are in
+  source: attn
+  path: README.md
+  lines: "92-93"
+- id: never-tested
+  text: Footnote 4 gives the reason for the scale; the paper never tests it
+  quote: Footnote 4 gives the reason; the paper never tests it.
+  source: attn
+  path: README.md
+  lines: "54"
+- id: variance
+  text: A dot product of two unit-variance vectors of length d_k has variance d_k
+  quote: A dot product of two unit-variance d_k-vectors has variance d_k (footnote 4, C01)
+  source: attn
+  path: topics/06-beyond-the-paper/topic.md
+  lines: "22"
+- id: var-check
+  text: The measured variance was 0.992 to 0.997 of d_k for d_k 1 to 1024
+  quote: var / d_k 0.992-0.997 for d_k 1-1024
+  source: attn
+  path: REPRODUCTION.md
+  lines: "81"
+- id: std-22
+  text: Without the scale the softmax input has standard deviation sqrt(d_k), about 22.6 for d_k 512, and one key wins almost all of the weight
+  quote: 'without the scale the softmax input has standard deviation sqrt(d_k): for d_k 512 about 22.6, and one key wins almost all of the weight.'
+  source: attn
+  path: topics/06-beyond-the-paper/topic.md
+  lines: "23-24"
+- id: init-entropy
+  text: At init with d_k 512 and no scale, softmax entropy falls from 2.357 to 0.127, and the softmax Jacobian norm is 4x smaller, 0.069 vs 0.305
+  quote: 'At init with d_k 512 and no scale, softmax entropy falls from 2.357 to 0.127: attention is nearly one-hot before any learning, and the softmax Jacobian norm is 4x smaller (0.069 vs 0.305).'
+  source: attn
+  path: README.md
+  lines: "55-56"
+- id: flat-entropy
+  text: With the scale, entropy is flat, a 0.75% spread, for d_k 8 to 512
+  quote: With the scale, entropy is flat (0.75% spread) for d_k 8 to 512.
+  source: attn
+  path: README.md
+  lines: "57"
+- id: saturated
+  text: A saturated softmax passes no gradient to the scores
+  quote: a saturated softmax passes no gradient to the scores
+  source: attn
+  path: topics/06-beyond-the-paper/topic.md
+  lines: "26"
+- id: no-scale-runs
+  text: Trained without the scale, BLEU falls from 35.34 to 8.59 with 8 heads and to 1.76 with 1 head and d_k 256
+  quote: Trained without it, BLEU falls from 35.34 to 8.59 (8 heads) and to 1.76 (1 head, d_k 256).
+  source: attn
+  path: README.md
+  lines: "58"
+- id: seeds
+  text: 3 seeds for base, 1 head and no label smoothing; one seed for the other rows, labeled single-seed
+  quote: 3 seeds for base, h 1 and eps_ls 0; one seed for the other rows (labeled single-seed)
+  source: attn
+  path: docs/deviations.md
+  lines: "22"
+- id: post-ln
+  text: The paper puts LayerNorm after the residual add (post-LN), every gradient then passes through N LayerNorms on the residual path, large early updates can blow up, and Eq. 3's warmup keeps the early steps small
+  quote: The paper puts LayerNorm after the residual add (post-LN). Every gradient then passes through N LayerNorms on the residual path, and large early updates can blow up; Eq. 3's warmup keeps the early steps small.
+  source: attn
+  path: topics/06-beyond-the-paper/topic.md
+  lines: "16-18"
+- id: pre-ln
+  text: Pre-LN puts LayerNorm inside the branch, which keeps an identity path; the hypothesis is that removing the warmup hurts post-LN much more than pre-LN
+  quote: 'Putting LayerNorm inside the branch (pre-LN: x + Sublayer(LN(x)), plus a final LN) keeps an identity path. Hypothesis: removing the warmup (D16) hurts post-LN much more than pre-LN.'
+  source: attn
+  path: topics/06-beyond-the-paper/topic.md
+  lines: "18-19"
+- id: pre-registered
+  text: Both hypotheses were written down before the runs
+  quote: Both hypotheses and their pass limits were written in `paper/claims.md` before the runs.
+  source: attn
+  path: README.md
+  lines: "65"
+- id: schedule
+  text: The learning rate grows linearly for the warmup steps, then decays
+  quote: the learning rate grows linearly for `warmup` steps, then decays as step^-0.5; the no-warmup variant (D16) starts at the peak.
+  source: attn
+  path: topics/03-training/topic.md
+  lines: "36-37"
+- id: warmup-len
+  text: The paper warms up for 4000 steps and the rebuild for 800, a similar share of the run
+  quote: warmup 4000 | warmup 800 (similar share of the run)
+  source: attn
+  path: README.md
+  lines: "89"
+- id: no-warmup-run
+  text: In the no-warmup run the learning rate jumps to the warmup run's peak at step 1 and then follows the same decay
+  quote: lr jumps to the warmup run's peak d_model^-0.5 x warmup^-0.5 at step 1 and then follows the same step^-0.5 decay
+  source: attn
+  path: docs/deviations.md
+  lines: "24"
+- id: pre-ln-result
+  text: Pre-LN, the layout later models use, still reaches 31.06 without warmup, against 35.86 with it
+  quote: Pre-LN (the layout later models use) without warmup still reaches 31.06 (35.86 with warmup).
+  source: attn
+  path: README.md
+  lines: "62"
+- id: post-needs
+  text: Post-LN needs warmup to train at all, and pre-LN mostly does not
+  quote: So post-LN needs warmup to train at all, and pre-LN mostly does not.
+  source: attn
+  path: README.md
+  lines: "63"
+- id: exact
+  text: The results that do not depend on scale include the parameter counts at the paper's base and big configs and the Table 1 path lengths, measured on the built layers
+  quote: the parameter counts at the paper's base and big configs; - the Table 1 complexity formulas and path lengths, measured on the built layers.
+  source: attn
+  path: REPRODUCTION.md
+  lines: "27-28"
+- id: params
+  text: The paper's base is 65M parameters and its big model 213M; the rebuild counts 63.08M, a little under, and 214.25M, a little over
+  quote: base 65M, big 213M; MHA cost equal for any h | Table 3 | 63.08M (-2.95%), 214.25M (+0.58%)
+  source: attn
+  path: REPRODUCTION.md
+  lines: "82"
+- id: paths
+  text: Table 1 path lengths at n 32 are 1 for self-attention, 31 for an RNN and 16 for a k 3 convolution
+  quote: Path length at n 32 (Table 1) | self-attention 1, RNN 31, k 3 convolution 16 layers
+  source: attn
+  path: README.md
+  lines: "48"
+- id: heads
+  text: 1 head scored 33.51 plus or minus 0.45 against 35.52 plus or minus 0.17 for 8 heads, and 32 heads scored 18.18
+  quote: h 1 33.51 +- 0.45 vs h 8 35.52 +- 0.17; h 32 18.18
+  source: attn
+  path: REPRODUCTION.md
+  lines: "86"
+- id: dropout
+  text: Without dropout BLEU was 32.63, and validation NLL rose 0.399 after its minimum, against 0.045 for the base model
+  quote: 32.63, val NLL rises 0.399 after its minimum (base 0.045)
+  source: attn
+  path: README.md
+  lines: "44"
+- id: not-whole
+  text: The paper as a whole is not claimed reproduced
+  quote: The paper as a whole is not claimed reproduced.
+  source: attn
+  path: REPRODUCTION.md
+  lines: "43"
+- id: verdicts
+  text: 3 claims reproduced, 3 reproduced at scale, 2 partially reproduced, 3 not reproduced and 1 not reproducible here
+  quote: '| reproduced | 3 | | reproduced at scale | 3 | | partially reproduced | 2 | | not reproduced | 3 | | not reproducible here | 1 |'
+  source: attn
+  path: README.md
+  lines: "29-33"
+- id: label-smoothing
+  text: Without label smoothing BLEU is 33.85 plus or minus 0.64, lower as in the paper, and perplexity is 9.77 against 7.75 with smoothing, also lower with smoothing, unlike the paper
+  quote: BLEU 33.85 +- 0.64 (lower, as in the paper), PPL 9.77 vs 7.75 (also lower with smoothing, unlike the paper)
+  source: attn
+  path: README.md
+  lines: "45"
+- id: c04-claim
+  text: The claim is that RNN time grows far faster with n than self-attention
+  quote: RNN time grows far faster with n than self-attention
+  source: attn
+  path: REPRODUCTION.md
+  lines: "84"
+- id: c04-limit
+  text: The limit was RNN growth of at least 8 and self-attention growth of at most half the RNN's
+  quote: 'RNN >= 8, SA <= RNN/2'
+  source: attn
+  path: REPRODUCTION.md
+  lines: "84"
+- id: timing
+  text: Self-attention wall time grew 11.4x from n 16 to 256 against a bound of 8.3, and is FLOP-bound at these lengths, though still 6.5x faster than the RNN at n 256
+  quote: grew 11.4x from n 16 to 256 against a bound of 8.3. It is FLOP-bound at these lengths, though still 6.5x faster than the RNN at n 256.
+  source: attn
+  path: REPRODUCTION.md
+  lines: "40-41"
+- id: dk16
+  text: d_k 16 cost 0.15 BLEU, inside seed noise
+  quote: d_k 16:** cost 0.15 BLEU, inside seed noise.
+  source: attn
+  path: REPRODUCTION.md
+  lines: "38"
+- id: learned-pe
+  text: Learned positions missed the pre-set identical bound by 0.16 BLEU on a single seed
+  quote: missed the pre-set "identical" bound by 0.16 BLEU (single seed).
+  source: attn
+  path: REPRODUCTION.md
+  lines: "39"
+- id: table2
+  text: Table 2 would need the data and about 100x the GPU time
+  quote: Table 2 (WMT14 EN-DE 27.3 / 28.4, EN-FR 38.1 / 41.8) | 4.5M / 36M pairs, 8 P100 for 12 h to 3.5 days | the data and about 100x the GPU time
+  source: attn
+  path: REPRODUCTION.md
+  lines: "132"
+- id: table4
+  text: Table 4, constituency parsing, needs the LDC licence for the WSJ Penn Treebank
+  quote: Table 4 (constituency parsing) | WSJ Penn Treebank is licensed | the LDC licence
+  source: attn
+  path: REPRODUCTION.md
+  lines: "134"
+- id: noscale-arm
+  text: The noscale_h8 arm overrides one field of the base model, scale, and sets it to False
+  quote: '"noscale_h8": Arm({"scale": False}),'
+  source: attn
+  path: src/attention/train.py
+  lines: "55"
+- id: fig-hand-example
+  text: The figure works the attention equation on a hand example, with the scores, the scale, the softmax rows and the product with V, and its bottom row repeats it with the causal mask
+  quote: 'Eq. 1 on hand example E1: scores, the 1/sqrt(d_k) scale, the softmax rows and the product with V; the bottom row repeats it with the causal mask, where illegal scores become -inf and get weight exactly 0.'
+  source: attn
+  path: scripts/build_results.py
+  lines: "58"
+headline_fact:
+  id: headline-no-scale
+  value: "8.59"
+  unit: BLEU without the scale
+---
+I rebuilt the Transformer from [Attention Is All You Need](https://arxiv.org/abs/1706.03762) in plain PyTorch on a 4 GB GTX 1650, then ran two experiments the paper does not. Both held. Without the `1/sqrt(d_k)` <Concept id="scaled-dot-product">scale</Concept>, BLEU fell from 35.34 to 8.59, and without <Concept id="warmup">warmup</Concept> the paper's layer-norm layout fell to 2.62 BLEU. These are validation scores on Multi30k, a small dataset, and I never compared them with the paper's 27.3 on WMT14.
+
+Every number below comes from my private repo `research_papers/attention` at commit `255d69c`, so I name it without a link.
+
+## I wrote every part, then shrank the model to fit
+
+The repo uses no `nn.Transformer` and no `nn.MultiheadAttention`; every part is written in `src/attention/`. That covers scaled dot-product attention with padding and causal masks, multi-head attention, the post-LN encoder-decoder, the learning-rate schedule, <Concept id="label-smoothing">label smoothing</Concept>, beam search and BLEU.
+
+The paper trained on WMT14 EN-DE with 4.5M pairs. I trained on Multi30k EN-DE with 29k pairs.
+
+The paper's model is N 6, `d_model` 512 and 65M parameters. Mine is N 3, `d_model` 256 and about 10M. Batches shrank from 25k tokens to 2k, and training from 100K steps on 8 P100s to 26 epochs, or 5,642 steps, on 1 GPU.
+
+Because of those cuts, the repo labels its trained numbers "at scale", and it lists 23 differences from the paper, including details the paper does not state.
+
+## Without the scale, attention is almost one-hot before training starts
+
+Footnote 4 of the paper gives the reason for the scale, and the paper never tests it.
+
+A dot product of two unit-variance vectors of length `d_k` has variance `d_k`. My check measured 0.992 to 0.997 of `d_k` for `d_k` from 1 to 1024. So without the scale the softmax input has a standard deviation of `sqrt(d_k)`, about 22.6 for `d_k` 512, and one key wins almost all of the weight.
+
+<Figure source="attn:docs/figures/01-scaled-dot-product.svg" caption="The attention equation worked on a hand example: the scores, the scale, the softmax rows and the product with V. The bottom row repeats it with the causal mask. It comes from the figures folder of my attention repo.">
+  <img src="/writing/attention-rebuilt/01-scaled-dot-product.svg" alt="A hand example of scaled dot-product attention drawn as a grid of scores, scaled scores, softmax weights and outputs, repeated with a causal mask" width="717" height="557" />
+</Figure>
+
+I measured the effect at initialization. With `d_k` 512 and no scale, softmax entropy falls from 2.357 to 0.127, and the softmax Jacobian norm is 4x smaller, 0.069 against 0.305. With the scale, entropy is flat, a 0.75% spread, for `d_k` from 8 to 512.
+
+The scale is one branch of `scaled_dot_product_attention` in `src/attention/attention.py`. The `noscale_h8` run is the base model with its `scale` field set to `False` in `src/attention/train.py`, and `noscale_h1` does the same with the single-head settings.
+
+```python step title="The scale" source="attn:src/attention/attention.py#L9-L20"
+def scaled_dot_product_attention(
+    q: Tensor, k: Tensor, v: Tensor, mask: Tensor | None = None, scale: bool = True
+) -> tuple[Tensor, Tensor]:
+    """Eq. 1: softmax(Q K^T / sqrt(d_k)) V. `mask` is boolean, True = may attend; it must
+    broadcast to [..., T, S]. Returns (output, weights); the softmax runs over the key axis."""
+    scores = q @ k.transpose(-2, -1)
+    if scale:
+        scores = scores / math.sqrt(q.size(-1))
+    if mask is not None:  # Sec. 3.2.3: illegal connections set to -inf before the softmax
+        scores = scores.masked_fill(~mask, float("-inf"))
+    weights = torch.softmax(scores, dim=-1)
+    return weights @ v, weights
+```
+
+```python step title="The scale turned off" source="attn:src/attention/train.py#L55-L56"
+    "noscale_h8": Arm({"scale": False}),
+    "noscale_h1": Arm({**H1, "scale": False}),
+```
+
+A saturated softmax passes no gradient to the scores. Trained without the scale, BLEU on Multi30k fell from 35.34 to 8.59 with 8 heads, and to 1.76 with 1 head and `d_k` 256.
+
+Both of those runs used one seed, so the size of the collapse is uncertain.
+
+## Without warmup, the paper's layout does not train
+
+Post-LN needs warmup to train at all, and pre-LN mostly does not.
+
+The paper puts LayerNorm after the residual add, called post-LN. Every gradient then passes through N LayerNorms on the residual path, and large early updates can blow up. Warmup in Eq. 3 keeps the early steps small.
+
+Pre-LN puts LayerNorm inside the branch, which keeps an identity path. My hypothesis, written down before the runs, was that removing warmup would hurt post-LN much more than pre-LN.
+
+The learning rate grows linearly for the warmup steps, then decays. The paper warms up for 4000 steps and I used 800, a similar share of my shorter run. The no-warmup run skips the ramp: its rate jumps to the warmup run's peak at step 1, then follows the same decay.
+
+On Multi30k, post-LN without warmup collapsed from 35.34 to 2.62 BLEU, and its loss stayed stuck for 5 or more epochs. Pre-LN, the layout later models use, still reached 31.06 without warmup, against 35.86 with it. X02 has a single seed per arm, so the exact gap between 2.62 and 31.06 could move.
+
+## The size-independent results held, and so did heads and dropout
+
+Footnote 4's variance held, and so did the parameter counts: the paper's base is 65M parameters and its big model 213M, and the rebuild counts 63.08M, a little under, and 214.25M, a little over. The Table 1 path lengths, measured on the built layers at n 32, are 1 for self-attention, 31 for an RNN and 16 for a k 3 convolution. None of these depends on model or data size.
+
+The base model translates. Its test BLEU is 36.76 plus or minus 0.69 over 3 seeds, averaging the last 5 epochs, on Multi30k and never compared with the paper's 27.3 on WMT14.
+
+Heads behaved as the paper says at this scale. On Multi30k, 1 head scored 33.51 plus or minus 0.45 against 35.52 plus or minus 0.17 for 8 heads, and 32 heads scored 18.18. The base, 1-head and no-label-smoothing arms got 3 seeds each.
+
+Dropout did too, on a single seed. Without it BLEU was 32.63, and validation NLL rose 0.399 after its minimum, against 0.045 for the base model.
+
+## Label smoothing split, and some claims did not hold
+
+My report does not claim the paper as a whole reproduced.
+
+The repo gives each of the paper's claims one verdict: 3 reproduced, 3 reproduced at scale, 2 partially reproduced, 3 did not reproduce and 1 could not be reproduced here.
+
+Label smoothing is one of the two partial ones. Without it BLEU fell to 33.85 plus or minus 0.64, as in the paper. Perplexity went the other way: 7.75 with smoothing against 9.77 without, where the paper has smoothing hurting perplexity. The repo's explanation is that without smoothing the model over-fits this small dataset.
+
+Self-attention's wall time did not behave. I expected it to grow far more slowly with length than the RNN's, but it grew 11.4x from n 16 to 256, over the bound I had set, 8.3, which is half the RNN's growth. It is FLOP-bound at these lengths, though still 6.5x faster than the RNN at n 256.
+
+Two smaller claims also failed, each on a single seed. Shrinking `d_k` to 16 cost 0.15 BLEU, inside seed noise. Learned positions missed the bound I had set for "identical" by 0.16 BLEU.
+
+## What this rebuild cannot tell you
+
+A laptop run cannot confirm Tables 2 and 4 of the paper. Table 2 would need the data and about 100x the GPU time, and Table 4 needs the LDC licence for the WSJ Penn Treebank.
+
+The first thing I would change is the seed count. Three arms got 3 seeds and the other rows got one, so the trained halves of X01 and X02 and the `d_k`, dropout and learned-positions results all rest on single runs.
+
+The one I am least sure about is pre-LN. It reached 31.06 without warmup against 35.86 with it, one run each, and I do not know whether "mostly does not need warmup" survives 3 seeds.
+
+If you have rebuilt a paper on hardware this small, which of its claims did you leave unchecked?
