@@ -63,7 +63,7 @@ describe('writer', () => {
       const res = await writeSuggestion({ text: 'shot', images: [{ bytes: input, name: 'shot.png' }] }, NOW);
       const files = readdirSync(imagesDir());
       expect(files).toHaveLength(1);
-      expect(files[0]).toMatch(new RegExp(`^\d{8}-\d{6}-[0-9a-f]{6}\.${ext}$`));
+      expect(files[0]).toMatch(new RegExp('^[0-9]{8}-[0-9]{6}-[0-9a-f]{6}[.]' + ext + '$'));
       expect(readFileSync(join(imagesDir(), files[0])).equals(input)).toBe(true);
       expect(readFileSync(mdPath(), 'utf8')).toContain(`](images/${files[0]})`);
       expect(res.images).toBe(1);
