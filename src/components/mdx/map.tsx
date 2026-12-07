@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import type { ComponentPropsWithoutRef, ReactNode } from 'react';
 import { Inspect } from '../article/inspect';
+import { CodeMorph } from '../code-morph/code-morph';
 
 const isExternal = (href: string): boolean => /^(https?:)?\/\//.test(href);
 
@@ -59,4 +60,4 @@ function Diagram({ label, caption, children }: DiagramProps) {
   );
 }
 
-export const mdxComponents = { a: A, img: Img, Figure, Diagram, Inspect };
+export const mdxComponents = { a: A, img: Img, Figure, Diagram, Inspect, CodeMorph };
