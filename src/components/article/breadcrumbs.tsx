@@ -1,3 +1,5 @@
+import { Breadcrumbs } from '../vendor/nexvyn/breadcrumbs';
+
 export interface BreadcrumbsProps {
   /** The Article's series: the middle crumb, `/series/<slug>`. */
   series: { slug: string; title: string };
@@ -6,13 +8,18 @@ export interface BreadcrumbsProps {
 }
 
 /**
- * Stub (#47, AD-17 pattern): Home / {Series} / {Article} as plain text in a 44px row, so the header keeps its final
- * height. S16 replaces this file with working links (E02-REQ-15) and keeps the props.
+ * Home / {Series} / {Article} (E02-REQ-15, EXPERIENCE.md#9). The row is 44px high, the same footprint the plain-text
+ * stub had, so the header does not move. `-ml-2` cancels the link padding so the text lines up with the column edge.
  */
-export default function Breadcrumbs({ series, article }: BreadcrumbsProps) {
+export default function ArticleBreadcrumbs({ series, article }: BreadcrumbsProps) {
   return (
-    <nav aria-label="Breadcrumbs" className="flex min-h-11 items-center text-meta text-text-secondary">
-      <p className="min-w-0 truncate">{`Home / ${series.title} / ${article.title}`}</p>
-    </nav>
+    <Breadcrumbs
+      className="-ml-2"
+      items={[
+        { label: 'Home', href: '/' },
+        { label: series.title, href: `/series/${series.slug}` },
+        { label: article.title, href: `/writing/${article.slug}` },
+      ]}
+    />
   );
 }
