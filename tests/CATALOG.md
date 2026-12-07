@@ -334,3 +334,10 @@ One row per test. The lead is the only writer of rows (workers report theirs in 
 | `tests/e03/rank.test.ts` > rank > fuzzy only from 5 letters | 4-letter words never fuzzy; 5-letter swap matches; two edits do not | fuzzy on short words, distance 2 matches | e03 | yes | yes |
 | `tests/e03/rank.test.ts` > rank > empty/blank queries, every term must match, case and accents, summary and series name, one hit per record and no mutation | boundaries | crash on blank query, OR instead of AND, accent mismatch, index mutated | e03 | yes | yes |
 | `tests/e03/rank.test.ts` > rank > answers under 50ms on the real index | median of 50 queries under 50 ms on the real (fixture) index and on a 200 KB index | slow scan | e03 | yes | yes |
+| `tests/e03/palette.test.ts` > Ctrl+K opens off Apple platforms, Cmd+K on Apple, also inside a text field | the bound key per platform | Cmd/Ctrl swapped, K ignored in inputs | e03 | yes | yes |
+| `tests/e03/palette.test.ts` > the other platform modifier, extra modifiers and IME composition do not open it | no false opens | hijacked macOS Ctrl+K, Shift/Alt combos, IME | e03 | yes | yes |
+| `tests/e03/palette.test.ts` > "/" opens outside a text field only | slash shortcut rules | slash eaten while typing | e03 | yes | yes |
+| `tests/e03/palette.test.ts` > text fields are inputs that take text | field detection | slash shortcut firing in a field, or dead on buttons | e03 | yes | yes |
+| `tests/e03/palette.test.ts` > the root renders nothing on the server and loads the palette only by import() | AC-7 seam | palette pulled into first load | e03 | yes | yes |
+| `tests/e03/palette.test.ts` > the root layout mounts the palette root | mount | palette never mounted | e03 | yes | yes |
+| `tests/e2e/e03-open.sh` | AC-1..AC-6, AC-90, #142, #155, motion, focus ring, 44px | dialog regressions | e03 | yes | yes |
