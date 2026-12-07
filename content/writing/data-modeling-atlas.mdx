@@ -1,7 +1,7 @@
 ---
 title: 7,011 pytest tests, and every Stripe query has a wrong twin
 date: 2026-12-07
-summary: The atlas models 12 real products as warehouses and counts 7,011 pytest tests. The checks I find most useful keep a wrong query beside each right one.
+summary: The atlas models 12 real products as warehouses and counts 7,011 pytest tests. Each of the 23 queries in its Stripe case ships with a wrong twin.
 series: data-modeling-atlas
 status: draft
 sticker: zoom
@@ -20,7 +20,7 @@ facts:
     lines: "36"
   - id: cases
     text: "12 case pages"
-    quote: "12 cases, each with a spec, design doc and site page"
+    quote: "12 cases"
     source: atlas
     path: README.md
     lines: "33"
@@ -91,7 +91,7 @@ facts:
     path: docs/agents/dimensional-modeling.md
     lines: "13"
   - id: headers
-    text: "every Stripe table file opens with header comments for grain, type, module, label and a plain-English grain"
+    text: "the Stripe spec says every table file opens with header comments for grain, type, module, label and a plain-English grain"
     quote: "Every table file has `-- grain:`, `-- type:`, `-- module:`, `-- label:`, `-- grain_plain:`"
     source: atlas
     path: docs/cases/stripe/spec.md
@@ -205,7 +205,7 @@ facts:
     path: docs/agents/dimensional-modeling.md
     lines: "24"
   - id: hashkey
-    text: "the md5 surrogate keys keep natural keys as columns"
+    text: "the Stripe spec uses md5 surrogate keys and keeps natural keys as columns"
     quote: "md5 surrogate keys, natural keys kept"
     source: atlas
     path: docs/cases/stripe/spec.md
@@ -380,7 +380,7 @@ headline_fact:
 
 data-modeling-atlas (private repo) has 7,011 pytest tests behind 12 case pages, and the ones that interest me most check that a wrong answer stays wrong. Each case pairs a mock of a real product with the warehouse that product would feed, and every query result comes from real DuckDB runs of the committed SQL.
 
-The atlas was built with AI agents. The modeling rules are written down in the repo, and tests enforce the ones a test can reach.
+The atlas was built with AI agents, and its modeling rules are written down in the repo.
 
 ## One real product, one warehouse, per case
 
@@ -466,7 +466,7 @@ I declare the grain before I pick a column.
 
 The <Concept id="grain">grain</Concept> says exactly what one fact row means. The repo's rules say to declare it first and choose dimensions and facts after, and every dimension and fact must match it.
 
-Every Stripe table file opens with header comments for grain, type, module, label and a plain-English grain. The user dimension reads "one row per user and per time their country, account type or verified status changed".
+The Stripe spec says every table file opens with header comments for grain, type, module, label and a plain-English grain. In the user dimension, `dim_user`, that last one reads "one row per user and per time their country, account type or verified status changed".
 
 One check backs the rule. `grain_unique` reports repeated grain rows and a NULL in a grain column, and a NULL there marks a coarser row, such as a subtotal. The same check guards the metric rule: a metric computed over a table at mixed grain double counts.
 
@@ -488,7 +488,7 @@ The repo keeps both shapes of one dimension side by side.
 
 In a <Concept id="star-schema">star schema</Concept> the dimension is flat. `dim_ad` copies the campaign and advertiser attributes onto each ad. `dim_ad_snowflake` keeps only the ad's own attributes, and its `campaign_key` points to `dim_campaign`. The schema explorer on the site shows modules, grain, keys, star or snowflake.
 
-Keys follow one rule: a natural key cannot be the key, because one member has many rows once history is kept. The atlas uses md5 surrogate keys and keeps the natural keys as columns. The rules call the hash of natural key and `valid_from` a project choice, not a Kimball rule.
+Keys follow one rule: a natural key cannot be the key, because one member has many rows once history is kept. The Stripe spec uses md5 surrogate keys and keeps the natural keys as columns. The rules call the hash of natural key and `valid_from` a project choice, not a Kimball rule.
 
 Missing members get rows too. The Stripe case reserves `'-1'` for an unknown member and `'-2'` for not applicable, and `fk_resolves` reports fact rows whose key has no dimension row.
 
@@ -504,7 +504,7 @@ In `q02`, which counts orders, a merchant that retries without an idempotency ke
 
 The unit is the trap in `q04`, gross volume in USD. Stripe stores `amount` in the smallest unit, so 1099 is $10.99, but in a zero-decimal currency such as JPY the same 1099 is 1099 yen. The trap divides by 100 for every currency and lands 100x low for JPY.
 
-`q10`, the month-end available balance, fails on additivity. The balance is semi-additive, so summing it across the month's days is wrong, and that trap comes out about 31x too high.
+`q10`, the month-end available balance, fails on additivity. The balance is semi-additive, so summing it across the month's days is wrong, and the trap is about 31x.
 
 ## What the 7,011 tests show
 
