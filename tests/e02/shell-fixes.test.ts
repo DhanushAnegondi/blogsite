@@ -64,3 +64,14 @@ describe('#187 the error page and the 768px switch', () => {
     expect(read('src/components/shell/top-bar.tsx')).toContain("matchMedia('(min-width: 768px)')");
   });
 });
+
+describe('#191 first-load JS of / (the root not-found rides in every route)', () => {
+  it('the 404 card imports the QSL art by dynamic import(), never statically: 12 KB gzip it would add to every page', () => {
+    const card = read('app/not-found-card.tsx');
+    expect(card).not.toMatch(/^import[^;]*from\s+'[^']*art\/qsl\//m);
+    expect(card).toMatch(/dynamic\(\(\)\s*=>\s*import\('[^']*art\/qsl\/qsl-card'\)\)/);
+  });
+  it('the dynamic import sits in the client card: a dynamic() in the server not-found.tsx preloads the chunk on every page (measured 171 KB)', () => {
+    expect(read('app/not-found.tsx')).not.toMatch(/next\/dynamic/);
+  });
+});
