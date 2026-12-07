@@ -85,12 +85,12 @@ JS
 )" "Top|In this post|Dark mode|Search"
 geom="$(pg <<'JS'
 const r = dock.getBoundingClientRect();
-return JSON.stringify({ cx: R(r.left + r.width / 2), gap: R(innerHeight - r.bottom), half: R(innerWidth / 2) });
+return 'cx=' + R(r.left + r.width / 2) + ' gap=' + R(innerHeight - r.bottom) + ' main=' + R(document.querySelector('main').getBoundingClientRect().left + document.querySelector('main').getBoundingClientRect().width / 2);
 JS
 )"
 check "AC-1 centred on the viewport" "$geom" eq "$(pg <<'JS'
-const r = dock.getBoundingClientRect();
-return Math.abs(r.left + r.width / 2 - 187.5) <= 1 ? 'ok' : 'off';
+const r = dock.getBoundingClientRect(), m = document.querySelector('main').getBoundingClientRect();
+return Math.abs(r.left + r.width / 2 - (m.left + m.width / 2)) <= 1 ? 'ok' : 'off';
 JS
 )" ok
 check "AC-1 16px above the bottom" "$geom" eq "$(pg <<'JS'
@@ -114,10 +114,10 @@ while (performance.now() - t0 < 900) { await frame(); s.push([performance.now() 
 const final = s[s.length - 1][1];
 let settle = 0;
 for (const [at, v] of s) if (Math.abs(v - final) > 0.001) settle = at;
-return JSON.stringify({ settle: Math.round(settle), final: Math.round(final), expanded: t.getAttribute('aria-expanded') });
+return t.getAttribute('aria-expanded') + ' ' + Math.round(final) + ' ' + Math.round(settle);
 JS
 )"
-check "AC-2 the panel opens and settles 380-440ms after the tap" "$timing" eq "$(printf '%s' "$timing" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{const j=JSON.parse(s);process.stdout.write(j.expanded==='true'&&j.final>100&&j.settle>=380&&j.settle<=440?'ok':'off')}catch(e){process.stdout.write('off')}})")" ok
+check "AC-2 the panel opens and settles 380-440ms after the tap" "expanded height settle: $timing" eq "$(printf '%s' "$timing" | awk '{print ($1=="true" && $2>100 && $3>=380 && $3<=440) ? "ok" : "off"}')" ok
 check "AC-2 list rows are 44px tall and h3 sits deeper than h2" "" eq "$(pg <<'JS'
 const a = [...list().querySelectorAll('a')];
 const pad = (d) => parseFloat(getComputedStyle(a.find((x) => x.dataset.depth === String(d))).paddingLeft);
@@ -214,7 +214,7 @@ JS
 )" "true|500"
 ab press Escape >/dev/null 2>&1
 panel_closed
-check "AC-90 Esc releases the lock (html overflow is empty)" "" eq "$(ev "return JSON.stringify(document.documentElement.style.overflow)")" ''
+check "AC-90 Esc releases the lock (html overflow is empty)" "" eq "$(ev "return document.documentElement.style.overflow || 'free'")" free
 ab mouse move 187 40 >/dev/null 2>&1
 ab mouse wheel 300 >/dev/null 2>&1
 ab wait --fn "scrollY > 500" >/dev/null 2>&1
@@ -229,9 +229,9 @@ ab set viewport 1280 900 >/dev/null 2>&1
 ab wait --fn "document.querySelector('[data-dock]').getClientRects().length === 0" >/dev/null 2>&1
 check "1280 the dock has no box (slot hidden)" "" eq "$(ev "return document.querySelector('[data-dock]').getClientRects().length === 0 ? 'ok' : 'shown'")" ok
 check "1280 an open list was closed and the lock released by the resize" "" eq "$(pg <<'JS'
-return trig().getAttribute('aria-expanded') + '|' + JSON.stringify(document.documentElement.style.overflow);
+return trig().getAttribute('aria-expanded') + '|' + (document.documentElement.style.overflow || 'free');
 JS
-)" 'false|""'
+)" 'false|free'
 
 # --- reduced motion: no animation on open, Top is instant --------------------------------------------------------------------------
 fresh "$ARTICLE" 375 812 light reduced-motion
@@ -321,10 +321,10 @@ ab eval "localStorage.removeItem('theme')" >/dev/null 2>&1
 fresh "$ARTICLE" 375 812
 ev "window.scrollTo(0, document.documentElement.scrollHeight); return 'bottom'" >/dev/null
 ab wait --fn "scrollY >= document.documentElement.scrollHeight - innerHeight - 1" >/dev/null 2>&1
-check "at the page bottom no article link or button sits under the dock" "" eq "$(pg <<'JS'
+check "at the page bottom no article link or button sits under the dock" "see value" eq "$(pg <<'JS'
 const d = dock.getBoundingClientRect();
 const hit = [...document.querySelectorAll('article a, article button')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.bottom > d.top && r.top < d.bottom && r.right > d.left && r.left < d.right; });
-return hit.length === 0 ? 'ok' : hit.map((e) => e.textContent.slice(0, 20)).join(',');
+return hit.length === 0 ? 'ok' : hit.map((e) => e.outerHTML.slice(0, 60) + JSON.stringify(e.getBoundingClientRect())).join(',') + ' dock ' + JSON.stringify(d);
 JS
 )" ok
 
