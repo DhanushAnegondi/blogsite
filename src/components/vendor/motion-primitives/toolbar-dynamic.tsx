@@ -47,7 +47,13 @@ export default function ToolbarDynamic({
         className={clsx('overflow-hidden rounded-xl border border-dock-line bg-dock shadow-dock', className)}
         {...rest}
       >
-        <motion.div data-dock-panel initial={false} animate={{ height: open ? 'auto' : 0 }} inert={!open}>
+        <motion.div
+          data-dock-panel
+          initial={false}
+          animate={{ height: open ? 'auto' : 0 }}
+          inert={!open}
+          className="overflow-hidden"
+        >
           {panel}
         </motion.div>
         <div className="flex justify-between gap-1 p-2">{children}</div>

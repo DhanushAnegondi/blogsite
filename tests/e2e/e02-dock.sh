@@ -102,6 +102,11 @@ return [...dock.querySelectorAll('button')].every((b) => { const r = b.getBoundi
 JS
 )" ok
 
+check "AC-1 closed: the panel is 0 tall and clips its list (no list text over the buttons)" "" eq "$(pg <<'JS'
+return panel().getBoundingClientRect().height === 0 && getComputedStyle(panel()).overflow === 'hidden' ? 'ok' : 'leaks';
+JS
+)" ok
+
 # --- AC-2: open in 400ms, pick item 3 ----------------------------------------------------------------------------------------------
 lenis_up
 timing="$(pg <<'JS'
