@@ -80,6 +80,20 @@ done
 fresh "$ARTICLE" 1280 800 light
 got="$(ev "const t = $B[0].querySelector('[role=tab]'); t.firstElementChild.textContent = 'A'; return Math.round(t.getBoundingClientRect().width)")"
 check "#198 a one-letter step title: the tab is still >= 44px wide (${got}px)" "" ge "${got:-0}" 44
+for w in 375 320; do
+  fresh "$ARTICLE" "$w" 812 light
+  got="$(ev "const l = $B[0].querySelector('[role=tablist]'); const r = [...l.querySelectorAll('[role=tab]')].map((t) => t.getBoundingClientRect()); return new Set(r.map((x) => Math.round(x.top))).size + '|' + (l.scrollWidth > l.clientWidth) + '|' + Math.round(Math.min(...r.map((x) => Math.min(x.width, x.height)))) + '|' + Math.round(l.getBoundingClientRect().height)")"
+  IFS='|' read -r rows over min bar <<<"$got"
+  check "#200 at $w: the 3 tabs share one row (rows $rows)" "got $got" eq "$rows" 1
+  check "#200 at $w: the tab row scrolls sideways (overflows $over)" "got $got" eq "$over" true
+  check "#200 at $w: every tab is >= 44px both ways, the bar is under 60px tall (min $min, bar ${bar}px)" "got $got" eq "$(ge "${min:-0}" 44 && lt "${bar:-999}" 60 && echo ok)" ok
+  ab press Tab >/dev/null 2>&1
+  ev "$B[0].querySelector('[role=tab][aria-selected=true]').focus(); return 1" >/dev/null
+  key End >/dev/null
+  got="$(ev "const t = document.activeElement, l = t.closest('[role=tablist]'), cs = getComputedStyle(t), g = parseFloat(cs.outlineOffset) + parseFloat(cs.outlineWidth), a = t.getBoundingClientRect(), c = l.getBoundingClientRect(); return getComputedStyle(l).overflowX === 'visible' || (a.left - g >= c.left - 0.5 && a.right + g <= c.right + 0.5 && a.top - g >= c.top - 0.5 && a.bottom + g <= c.bottom + 0.5)")"
+  check "#200 at $w: the focus ring of the last tab is not clipped by the scrolling row (0.5px for text widths)" "got $got" eq "$got" true
+done
+
 # --- AC-2: arrows/Home/End move and select (wrapping), Enter selects, focus ring in both themes; Doherty -------------
 fresh "$ARTICLE" 1280 800 light
 check "AC-2 roving tabindex: only the selected tab is in the Tab order" "" eq "$(ev "return [...$B[0].querySelectorAll('[role=tab]')].map((t) => t.tabIndex).join(',')")" "0,-1,-1"
