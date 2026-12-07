@@ -3,7 +3,8 @@ title: I built 112 system design topics in seven days. The design review failed 
 date: 2026-12-07
 summary: A site of 112 data engineering topics that teaches system design by stepping through the mechanism, and the tests, gates and failed reviews behind it.
 series: system-design-de
-status: draft
+status: published
+humanized: 2026-12-07
 sticker: zoom
 cover: sticker
 sources:
@@ -26,7 +27,7 @@ facts:
     path: docs/case-study/01-overview.md
     lines: "4"
   - id: design-failed
-    text: The design review failed the first round in all 28 batches, 10 to 37
+    text: The design review failed its one round in all 28 batches, 10 to 37
     quote: The design review failed its one round in all 28 batches from 10 to 37
     source: sdde
     path: docs/case-study/01-overview.md
@@ -296,7 +297,7 @@ facts:
     path: docs/case-study/10-testing.md
     lines: "75-76"
   - id: status-field
-    text: The curriculum status field reads 105 draft and 7 planned because it was not updated as batches closed
+    text: The curriculum status field reads 105 draft and 7 planned, and the case study infers it was not updated as batches closed
     quote: The curriculum `status` field reads 105 draft and 7 planned. It was not updated as batches closed
     source: sdde
     path: docs/case-study/01-overview.md
@@ -338,7 +339,7 @@ facts:
     path: docs/case-study/01-overview.md
     lines: "48"
   - id: audits-not-run
-    text: the case study found no run of the per-section audits in the ledger
+    text: the case study found no run of the per-section steps in the ledger
     quote: No run of these per-section steps was found in the ledger
     source: sdde
     path: docs/case-study/10-testing.md
@@ -349,7 +350,7 @@ headline_fact:
   unit: topics
 ---
 
-I built a static site that teaches data engineering system design: 112 topics in 9 tracks, in seven days, by directing AI agents. The design review failed the first round in all 28 batches, 10 to 37.
+I built a static site that teaches data engineering system design: 112 topics in 9 tracks, in seven days, by directing AI agents. The design review failed its one round in all 28 batches, 10 to 37.
 
 I directed the agents with 141 text messages and 323 screenshot-only messages before the last day. Every number below is read from the [public repo](https://github.com/DhanushAnegondi/System-Design-DE/tree/f5e614a255f943ac185eeae9336c8e64aedba938) at commit `f5e614a`.
 
@@ -361,13 +362,13 @@ The curriculum file lists 112 topics in 9 tracks. By type that is 91 concepts, 1
 
 Every page carries an architecture board with official product logos, a simulator with play, pause and step controls, and tables of the rows each step wrote. The URL keeps the step, so a reload or a shared link opens the same moment.
 
-The Iceberg commit page shows it best. At step 6 of 13 the first commit's files are already in the table block, so the page shows a <Concept id="iceberg-snapshot">snapshot</Concept> forming where an empty table would sit.
+The Iceberg commit page, `/concepts/iceberg-one-commit/`, is the example. At step 6 of 13 the first commit's files are already in the table block, so the repo's screenshot of that step shows the mechanism, not an empty table. The built board takes its file ids from a real PyIceberg run and greys the previous <Concept id="iceberg-snapshot">snapshot</Concept>.
 
 <Figure source="sdde:docs/case-study/figures/06-built-iceberg-internals-1440.png" caption="The built board of Iceberg internals: a catalog layer that points at the current metadata file, a metadata layer of manifest lists and manifests, and a data layer of Parquet files. It comes from the figures folder of the case study in the repo.">
   <img src="/writing/system-design-for-data-engineers/iceberg-internals.webp" alt="The Iceberg internal architecture board with a catalog layer, a metadata layer and a data layer, the previous snapshot greyed" width="984" height="756" />
 </Figure>
 
-The page's rows are not typed in. `scripts/capture_iceberg.py`, run as `make capture-iceberg`, loads the captured extracts into Iceberg and records every step, and Apache Spark runs the checks in `sql/verify/` over each one, so it needs Docker. `--verify-only` reruns only those checks over a capture already on disk. The excerpt below is the whole `main` function in three steps: the flags, the run, and the failures it turns into exit codes.
+The page's rows come from a capture script, `scripts/capture_iceberg.py`, run as `make capture-iceberg`. It loads the captured extracts into Iceberg and records every step, and Apache Spark runs the checks in `sql/verify/` over each one, so it needs Docker. `--verify-only` reruns only those checks over a capture already on disk. The excerpt below is the whole `main` function in three steps: the flags, the run, and the failures it turns into exit codes.
 
 ```python step title="Flags" source="sdde:scripts/capture_iceberg.py#L29-L41"
 def main() -> int:
@@ -413,7 +414,7 @@ def main() -> int:
     return 0
 ```
 
-Sizing is part of the page. A commit writes 3 metadata files, one manifest, one manifest list and one `metadata.json`, so at an assumed one commit a minute a table adds 4320 metadata files a day. The sizing then names the decision it forces: decide how long old metadata files stay.
+Sizing is part of the page. A commit writes 3 metadata files, one manifest, one manifest list and one `metadata.json`, so at an assumed one commit a minute a table adds 4320 metadata files a day. The sizing then names what it decides: how long old metadata files stay.
 
 ## Two readers share every page
 
@@ -447,7 +448,7 @@ The catalog reached 489 rows, the Python suite collects 1,540 tests, and one gat
 
 A scripted gate runs after every batch: a clean build, the unit tests, lint, the type check, the page rules over the built site and a set of browser specs.
 
-Each rule below answers a defect that got through the earlier checks. A decision table rendered as raw pipe text and passed every test, so `check_site.py` now rejects literal markdown in built HTML. A Kafka animation played commits in reverse order and passed its tests, so stage tests now assert event order against the capture.
+Each defect that got past the earlier checks became a rule. A decision table rendered as raw pipe text and passed every test, so `check_site.py` now rejects literal markdown in built HTML. A Kafka animation played commits in reverse order and passed its tests, so stage tests now assert event order against the capture.
 
 ## Reviews failed first, and one fix pass followed
 
@@ -459,7 +460,7 @@ The design seat failed every batch from 10 to 37 that has the file. The claim sh
 
 Then came one fix pass. A fresh agent per page fixed every must-fix item and each open item a reader would hit, and reran only the checks its edits touched. There was no second review: the gate ran again and the batch closed.
 
-Reviews also failed at the top. On the last day the section-end design look and the final gate both failed on question pages, and I made four calls that were built as item 10.
+The last reviews failed too. On the last day the section-end design look and the final gate both failed on question pages, and I made four calls that were built as item 10.
 
 ## What I would change
 
@@ -467,7 +468,7 @@ The case study lists what is not tested, and the gate is the first thing I would
 
 In the batch 36 gate, 6 of 46 browser tests failed in the parallel run and all 6 passed when rerun alone. The gate counts that as a pass, which hides a real failure that only shows under load. I would report a spec that needs the rerun as a failure.
 
-The curriculum status field reads 105 draft and 7 planned because it was not updated as batches closed, so the batch queue is the better record today. I would make the status field the one record.
+The curriculum status field reads 105 draft and 7 planned. The case study infers that it was not updated as batches closed, so the batch queue is the better record today. I would make the status field the one record.
 
 Light was built and approved first, and some dark tokens are still `initial`. The full browser suite runs only at section end or before a push. The change data capture replay is unit-tested only.
 
@@ -479,6 +480,6 @@ I am not sure how long a checked claim stays checked.
 
 `check_cards.py` needs the network, so a documentation page that changes after a batch is found only when the check is run again.
 
-The first-five-minutes score is the other soft spot. It was 16 of 20 after item 10, up from 14, but the case study found no run of the per-section audits in the ledger.
+The first-five-minutes score is the other soft spot. It was 16 of 20 after item 10, up from 14, but the case study found no run of the per-section steps in the ledger.
 
 I am leaving it open. If you review generated pages, what check would you add that a gate cannot run?
