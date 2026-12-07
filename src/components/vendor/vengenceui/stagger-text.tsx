@@ -1,79 +1,34 @@
-// Source: https://raw.githubusercontent.com/Ashutoshx7/VengeanceUI/main/public/r/stagger-text.json | Licence: MIT (Ashutoshx7/VengeanceUI) | Installed: 2026-12-06 | Local change: imports motion/react (pinned motion 14.14.0) instead of framer-motion, so no second animation package is added.
-'use client'
-import React from "react";
-import { motion } from 'motion/react'
+// Source: https://raw.githubusercontent.com/Ashutoshx7/VengeanceUI/main/public/r/stagger-text.json | Licence: MIT (Ashutoshx7/VengeanceUI) | Installed: 2026-12-06 | modified 2026-12-06: server component, CSS keyframes instead of framer-motion/Motion, 8px rise on the site curve, no clip mask, static under reduced motion
+import { Fragment, type CSSProperties } from 'react';
 
-const EASE = [0.22, 1, 0.36, 1] as const;
+const RISE = 8; // px
+const DURATION = 400; // ms
+const OFFSET = 20; // ms per word
+const MAX_OFFSETS = 10; // words past the tenth start with the tenth
 
-const container = (stagger: number, delay: number) => ({
-  hidden: {},
-  show: {
-    transition: {
-      staggerChildren: stagger,
-      delayChildren: delay,
-    },
-  },
-});
+/*
+ * Transform only: the words are in the server HTML at their final size and opacity, so the line is visible at first
+ * paint with or without JavaScript and nothing shifts. `backwards` fill holds each word 8px low until its offset.
+ */
+const CSS = `@keyframes stagger-rise{from{transform:translateY(${RISE}px)}to{transform:translateY(0)}}
+[data-stagger]>span{display:inline-block;animation:stagger-rise ${DURATION}ms var(--ease) backwards;animation-delay:calc(var(--i)*${OFFSET}ms)}
+@media (prefers-reduced-motion:reduce){[data-stagger]>span{animation:none}}`;
 
-const item = {
-  hidden: { y: "110%" },
-  show: {
-    y: "0%",
-    transition: { duration: 0.6, ease: EASE },
-  },
-};
-
-const TextAnimation = ({
-  children,
-  delay = 0,
-  divideBy = "word",
-}: {
-  children: React.ReactNode;
-  delay?: number;
-  divideBy?: "word" | "letter";
-}) => {
-  if (typeof children !== "string") {
-    if (typeof children === "number" || typeof children === "boolean") {
-      children = String(children);
-    } else {
-      console.warn("TextAnimation only supports plain text/string children.");
-      return <>{children}</>;
-    }
-  }
-
-  const text = children as string;
-  const parts =
-    divideBy === "letter" ? text.split("") : text.split(" ");
-  const stagger = divideBy === "letter" ? 0.02 : 0.05;
-
+export default function StaggerText({ children }: { children: string }) {
+  const words = children.split(/\s+/).filter(Boolean);
   return (
-    <motion.span
-      variants={container(stagger, delay)}
-      initial="hidden"
-      whileInView="show"
-      viewport={{ once: true }}
-      style={{ display: "inline-block" }}
-    >
-      {parts.map((part, i) => (
-        <span
-          key={i}
-          className="inline-block overflow-hidden relative"
-          style={{ verticalAlign: "top" }}
-        >
-          <motion.span
-            variants={item}
-            className="inline-block will-change-transform"
-          >
-            {divideBy === "letter"
-              ? part === " "
-                ? "\u00A0"
-                : part
-              : part + "\u00A0"}
-          </motion.span>
-        </span>
-      ))}
-    </motion.span>
+    <>
+      <style href="stagger-text" precedence="default">
+        {CSS}
+      </style>
+      <span data-stagger>
+        {words.map((word, i) => (
+          <Fragment key={i}>
+            {i > 0 && ' '}
+            <span style={{ '--i': Math.min(i, MAX_OFFSETS - 1) } as CSSProperties}>{word}</span>
+          </Fragment>
+        ))}
+      </span>
+    </>
   );
-};
-
-export default TextAnimation;
+}
