@@ -132,7 +132,7 @@ export default function Results({ id, query, input, onClose }: ResultsProps) {
       >
         {status === 'ready' && isNoResult(query, rows.filter((r) => r.kind !== 'action')) && <EmptyState kind="search" query={query} />}
         <div id={id} role="listbox" aria-label="Results" className="relative isolate">
-          <HighlightPlate ref={plate} />
+          <HighlightPlate ref={plate} selected />
           {gs.map((g) => (
             <div key={g.label} role="group" aria-labelledby={`${id}-${g.label}`}>
               <div id={`${id}-${g.label}`} role="presentation" className="flex h-7 items-end pb-1 text-small text-gray-11">
