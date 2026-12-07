@@ -20,7 +20,7 @@ fi
 
 BASE_URL="${BASE_URL:-http://localhost:3102}"
 SHOTS_DIR="${SHOTS_DIR:-results/e07/shots}"
-SESSION="$(agent-browser session id --scope worktree --prefix e07-$SLUG)"
+SESSION="$(agent-browser session id --scope worktree --prefix e07-dma-$$)"
 PAGE="/writing/$SLUG"
 failed=0
 mkdir -p "$SHOTS_DIR"

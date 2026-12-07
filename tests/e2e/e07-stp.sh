@@ -22,7 +22,7 @@ fi
 
 BASE_URL="${BASE_URL:-http://localhost:3103}"
 SHOTS_DIR="${SHOTS_DIR:-results/e07/shots}"
-SESSION="$(agent-browser session id --scope worktree --prefix e07-$SLUG)"
+SESSION="$(agent-browser session id --scope worktree --prefix e07-stp-$$)"
 ARTICLE="/writing/$SLUG"
 MORPH='document.querySelectorAll("[data-code-morph]")'
 failed=0
