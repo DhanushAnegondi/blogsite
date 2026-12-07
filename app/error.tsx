@@ -10,7 +10,7 @@ import { applyStoredTheme } from '../src/components/shell/theme-script';
 export default function RouteError() {
   useLayoutEffect(applyStoredTheme, []);
   return (
-    <main id="main" className="mx-auto w-full max-w-[644px] px-4 py-12 md:px-3">
+    <main id="main" className="w-full">
       <div data-render-error role="alert">
         <p className="text-body text-text">This page broke while loading.</p>
         <div className="mt-4 flex flex-wrap gap-3 text-ui">

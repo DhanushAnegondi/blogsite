@@ -40,7 +40,7 @@ export const STICKER_TILT: Record<StickerSize, number> = {
 
 /**
  * A square, pre-sized, decorative image. No shadow: the cream die-cut border is the edge (taste.md). `max-w-none`:
- * preflight's `max-width: 100%` would shrink it inside a shrink-to-fit parent (the preview-pane corner), breaking the size.
+ * preflight's `max-width: 100%` would shrink it inside a shrink-to-fit parent, breaking the size.
  */
 export default function Sticker({ id, size, alt = '', className }: StickerProps) {
   const file = (density: 1 | 2) => `/stickers/${id}-${size}@${density}x.webp`;

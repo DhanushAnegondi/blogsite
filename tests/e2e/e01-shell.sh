@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# E01 shell flow (#24, #124, #141): rail and index column sizes at 1440/1200/1024, rail DOM order, nav count with the
-# flag off or on, current-route bar, skip link (hidden, 44px, ring, Enter focuses main), search hint, 44px + ring on
-# every rail control, a pressed lens button scales once and a forwarded ref reaches the tooltip anchor, phone top bar.
+# E01 shell flow (#24, #124, #141, issue 177): rail (clamped width) and text column at 1440/1200/1024, rail DOM order, nav count with the
+# flag off or on, current route (no bar), skip link (hidden, 44px, ring, Enter focuses main), icon-only search + tooltip, 44px + ring on
+# every rail control (the nav links are 28px from 768, #184, and still >= 24px), a pressed lens button scales once and a forwarded ref reaches the tooltip anchor, phone top bar.
 # Needs a dev server on the 4-series fixture. Run it twice, once per flag value, restarting the server in between:
 #   CONTENT_DIR=tests/fixtures/shell-content npm run dev -- -p 3101                       then  SUGGESTIONS=off bash tests/e2e/e01-shell.sh
 #   ENABLE_SUGGESTIONS=1 CONTENT_DIR=tests/fixtures/shell-content npm run dev -- -p 3101  then  SUGGESTIONS=on  bash tests/e2e/e01-shell.sh
@@ -42,19 +42,12 @@ if [ "$SUGGESTIONS" = on ]; then LINKS=7; else LINKS=6; fi
 # --- AC-1: sizes at 1440, 1200 and 1024 -------------------------------------------------------------------------
 for w in 1440 1200 1024; do
   fresh / "$w" 900
-  got="$(ev "return document.querySelector('[data-rail]').getBoundingClientRect().width")"
-  check "AC-1 rail is 220px at $w" "got $got" eq "$got" 220
-  got="$(ev "return document.querySelector('main').getBoundingClientRect().width")"
-  check "AC-1 index column is 560px at $w" "got $got" eq "$got" 560
-  got="$(ev "const r=document.querySelector('[data-rail]').getBoundingClientRect(),m=document.querySelector('main').getBoundingClientRect();return Math.round(m.left-r.right)")"
-  check "AC-1 gap between rail and index is 40px at $w" "got $got" eq "$got" 40
+  got="$(ev "const w=document.querySelector('[data-rail]').getBoundingClientRect().width,want=Math.min(384,Math.max(216,innerWidth*0.3-48));return Math.abs(w-want)<=1")"
+  check "#177 rail is clamp(216px, 30vw - 48px, 384px) at $w" "got $got" eq "$got" true
+  got="$(ev "const r=document.querySelector('[data-rail]').getBoundingClientRect(),m=document.querySelector('main').getBoundingClientRect();return [Math.round(m.left-r.right),m.width<=944,m.width>=440].join('|')")"
+  check "#177 the text column starts 40px right of the rail and is 440-944px wide at $w" "got $got" eq "$got" "40|true|true"
   check "AC-1 no horizontal scroll at $w" "" eq "$(ev "$SCROLLFIT")" true
-  if [ "$w" -ge 1200 ]; then
-    got="$(ev "const p=document.querySelector('[data-preview]').getBoundingClientRect(),l=document.querySelector('[data-index-row]').getBoundingClientRect(),r=document.querySelector('[data-rail]').getBoundingClientRect();return (p.left>=l.right)+'|'+(p.right<=innerWidth)+'|'+(p.left>=r.right)")"
-    check "AC-1 preview pane sits right of the column, inside the viewport at $w" "got $got" eq "$got" "true|true|true"
-  else
-    check "AC-1 no preview pane at $w" "" eq "$(ev "return document.querySelectorAll('[data-preview]').length")" 0
-  fi
+  check "#177 no preview pane at $w" "" eq "$(ev "return document.querySelectorAll('[data-preview]').length")" 0
   ab screenshot "$SHOTS_DIR/shell-$w.png" >/dev/null 2>&1
 done
 
@@ -62,40 +55,46 @@ done
 fresh / 1440 900
 got="$(ev "
 const q=(s)=>document.querySelector(s);
-const seq=['[data-rail] [data-wordmark]','[data-rail-description]','[data-rail] nav','[data-rail] [data-theme-toggle]','[data-rail] [data-search]'].map(q);
+const seq=['[data-rail] [data-wordmark]','[data-rail] [data-rail-name]','[data-rail] nav','[data-rail] [data-theme-toggle]','[data-rail] [data-search]'].map(q);
 const ok=seq.every((el,i)=>i===0||(seq[i-1].compareDocumentPosition(el)&Node.DOCUMENT_POSITION_FOLLOWING)!==0);
 return ok+'|'+q('[data-rail]').tagName+'|'+q('[data-rail] nav').getAttribute('aria-label')")"
-check "AC-2 rail order: wordmark, description, nav, Theme, Search" "got $got" eq "$got" "true|HEADER|Site"
-got="$(ev "return document.querySelector('[data-rail] [data-wordmark]').getAttribute('href')+'|'+getComputedStyle(document.querySelector('[data-rail] [data-wordmark]')).fontFamily.split(',')[0].includes('Pirata')")"
-check "Jakob: the wordmark links to / and is set in Pirata One" "got $got" eq "$got" "/|true"
+check "AC-2 rail order: identity (mark, name), nav, Theme, Search" "got $got" eq "$got" "true|HEADER|Site"
+got="$(ev "const w=document.querySelector('[data-rail] [data-wordmark]');return w.getAttribute('href')+'|'+getComputedStyle(w).fontFamily.split(',')[0].includes('Inter')+'|'+w.querySelector('[data-rail-name]').textContent")"
+check "#177 Jakob: the identity block links to / and is set in Inter" "got $got" eq "$got" "/|true|Dhanush Anegondi"
 got="$(ev "const a=[...document.querySelectorAll('[data-rail] [data-nav-link]')];return a.length+'|'+a[0].textContent+'|'+a.at(-1).textContent+'|'+a.some((x)=>x.getAttribute('href')==='/suggestions')")"
 if [ "$SUGGESTIONS" = on ]; then want="7|Writing|Suggestions|true"; else want="6|Writing|About|false"; fi
 check "AC-3 flag $SUGGESTIONS: $LINKS links, Writing first" "got $got" eq "$got" "$want"
 got="$(ev "return [...document.querySelectorAll('[data-rail] [data-nav-link]')].map((a)=>a.getAttribute('href')).join(',')")"
 if [ "$SUGGESTIONS" = on ]; then want="/,/series/atlas,/series/papers,/series/pipelines,/series/streaming,/about,/suggestions"; else want="/,/series/atlas,/series/papers,/series/pipelines,/series/streaming,/about"; fi
 check "AC-3 series come in metadata order, About next" "got $got" eq "$got" "$want"
-got="$(ev "const b=document.querySelector('[data-rail] [data-search]');return b.tagName+'|'+[...b.childNodes].filter((n)=>n.nodeType===3).map((n)=>n.textContent).join('')+'|'+b.querySelector('[data-key-hint]').textContent+'|'+b.getAttribute('aria-label')")"
+got="$(ev "const b=document.querySelector('[data-rail] [data-search]');return b.tagName+'|'+b.textContent.trim()+'|'+(b.querySelector('[data-key-hint]')?'kbd':'none')+'|'+b.getAttribute('aria-label')")"
+check "#177 AC-6 search is icon-only: no text, no kbd chip, named Search" "got $got" eq "$got" "BUTTON||none|Search"
 case "$(ev "return navigator.platform")" in Mac*|iP*) hint=$'\u2318 K' ;; *) hint="Ctrl K" ;; esac
-check "AC-6 search button shows its key hint inline" "got $got" eq "$got" "BUTTON|Search|$hint|Search"
+pos="$(ev "const r=document.querySelector('[data-rail] [data-search]').getBoundingClientRect();return Math.round(r.left+r.width/2)+' '+Math.round(r.top+r.height/2)")"
+ab mouse move ${pos% *} ${pos#* } >/dev/null 2>&1
+ab wait --fn "document.querySelector('[data-tooltip-surface]')?.dataset.state==='open'" >/dev/null 2>&1
+got="$(ev "const c=document.querySelector('[data-tooltip-surface] [data-active]');return c?c.textContent.trim():'closed'")"
+check "#177 AC-6 hovering Search opens its tooltip with the name and the key hint" "got $got" eq "$got" "Search$hint"
+ab mouse move 700 400 >/dev/null 2>&1
 got="$(ev "return document.querySelector('[data-rail] [data-nav-link][aria-current]').textContent+'|'+document.querySelectorAll('[data-rail] [aria-current]').length")"
 check "AC-4 on /: Writing is current, only one" "got $got" eq "$got" "Writing|1"
 
 fresh /about 1440 900
 got="$(ev "
 const a=document.querySelector('[data-rail] [data-nav-link][href=\"/about\"]');
-const bar=getComputedStyle(a,'::before');
-const other=[...document.querySelectorAll('[data-rail] [data-nav-link]')].filter((x)=>x!==a).map((x)=>getComputedStyle(x,'::before').opacity);
-return a.getAttribute('aria-current')+'|'+bar.width+'|'+(bar.backgroundColor===getComputedStyle(a).color)+'|'+bar.opacity+'|'+other.every((o)=>o==='0')")"
-check "AC-4 /about: About has aria-current=page and a 2px gray-12 bar, no other bar" "got $got" eq "$got" "page|2px|true|1|true"
+const others=[...document.querySelectorAll('[data-rail] [data-nav-link]')].filter((x)=>x!==a);
+const plates=[a,...others].map((x)=>getComputedStyle(x,'::before').opacity);
+return a.getAttribute('aria-current')+'|'+others.every((x)=>getComputedStyle(x).color!==getComputedStyle(a).color)+'|'+plates.every((o)=>o==='0')")"
+check "#177 AC-4 /about: About has aria-current=page and the strong text colour; no bar, no plate at rest" "got $got" eq "$got" "page|true|true"
 got="$(ev "return document.querySelectorAll('[data-rail] [aria-current]').length")"
 check "AC-4 /about: exactly one aria-current" "got $got" eq "$got" 1
 # #151: the link colour and the bar opacity fade on the colour duration and the one curve; reduced motion ends in the same state.
 NAVFADE="const a=document.querySelector('[data-rail] [data-nav-link][href=\"/about\"]');const l=getComputedStyle(a),b=getComputedStyle(a,'::before');return [l.transitionProperty.includes('color'),b.transitionProperty,l.transitionDuration,b.transitionDuration,l.transitionTimingFunction,b.transitionTimingFunction,b.opacity].join('|')"
 got="$(ev "$NAVFADE")"
-check "#151 link colour and bar opacity fade 0.15s on --ease" "got $got" eq "$got" "true|opacity|0.15s|0.15s|cubic-bezier(0.23, 1, 0.32, 1)|cubic-bezier(0.23, 1, 0.32, 1)|1"
+check "#151 link colour and plate opacity fade 0.15s on --ease" "got $got" eq "$got" "true|opacity|0.15s|0.15s|cubic-bezier(0.23, 1, 0.32, 1)|cubic-bezier(0.23, 1, 0.32, 1)|0"
 ab set media light reduced-motion >/dev/null 2>&1
 got="$(ev "$NAVFADE")"
-check "#151 reduced motion: duration 0s, bar still at opacity 1" "got $got" eq "$got" "true|opacity|0s|0s|cubic-bezier(0.23, 1, 0.32, 1)|cubic-bezier(0.23, 1, 0.32, 1)|1"
+check "#151 reduced motion: duration 0s, plate still at rest" "got $got" eq "$got" "true|opacity|0s|0s|cubic-bezier(0.23, 1, 0.32, 1)|cubic-bezier(0.23, 1, 0.32, 1)|0"
 ab set media light >/dev/null 2>&1
 ab screenshot "$SHOTS_DIR/shell-about-1440.png" >/dev/null 2>&1
 
@@ -117,18 +116,18 @@ for path in / /about; do
   check "AC-5 $path: the Tab after Enter continues inside the page, not at the top of the rail" "got $got" eq "$got" false
 done
 
-# --- AC-7: Tab through the rail: every control >= 44px with the ring; Search is last ----------------------------
+# --- AC-7: Tab through the rail: every control >= 44px (nav links >= 24px, #184) with the ring; Search is last ----------------------------
 fresh / 1440 900
 ab press Tab >/dev/null 2>&1
 bad="" seen=0
 for _ in $(seq 1 14); do
   ab press Tab >/dev/null 2>&1
-  row="$(ev "const a=document.activeElement;const r=a.getBoundingClientRect();const c=getComputedStyle(a);return (document.querySelector('[data-rail]').contains(a)?'rail':'out')+'|'+(a.dataset.search!==undefined?'search':(a.getAttribute('href')||a.getAttribute('aria-label')))+'|'+(r.width>=44&&r.height>=44)+'|'+c.outlineWidth+'|'+c.outlineStyle+'|'+c.outlineOffset")"
+  row="$(ev "const a=document.activeElement;const r=a.getBoundingClientRect();const c=getComputedStyle(a);const min=a.hasAttribute('data-nav-link')?24:44;return (document.querySelector('[data-rail]').contains(a)?'rail':'out')+'|'+(a.dataset.search!==undefined?'search':(a.getAttribute('href')||a.getAttribute('aria-label')))+'|'+(r.width>=min&&r.height>=min)+'|'+c.outlineWidth+'|'+c.outlineStyle+'|'+c.outlineOffset")"
   case "$row" in rail*) seen=$((seen + 1)) ;; *) break ;; esac
   case "$row" in *"|true|2px|solid|2px") ;; *) bad="$bad [$row]" ;; esac
   case "$row" in rail\|search\|*) last=search ;; *) last="" ;; esac
 done
-check "AC-7 every rail control (wordmark, $LINKS links, Theme, Search = $((LINKS + 3))) is >=44x44 with a 2px ring at 2px offset" "$bad" eq "$seen$bad" "$((LINKS + 3))"
+check "AC-7 every rail control (wordmark, $LINKS links, Theme, Search = $((LINKS + 3))) is >=44x44 (nav links >=24x24) with a 2px ring at 2px offset" "$bad" eq "$seen$bad" "$((LINKS + 3))"
 check "AC-2 Tab order: Search is the last rail control" "" eq "${last:-}" search
 ab press Tab >/dev/null 2>&1
 check "AC-2 the Tab after Search leaves the rail" "" eq "$(ev "return document.querySelector('[data-rail]').contains(document.activeElement)")" false

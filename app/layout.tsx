@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Inter, JetBrains_Mono, Pirata_One } from 'next/font/google';
+import { Inter, JetBrains_Mono } from 'next/font/google';
 import type { ReactNode } from 'react';
 import { getSeries } from '../src/content';
 import RouteLoader from '../src/components/art/route-loader';
@@ -12,8 +12,7 @@ import SmoothScroll from '../src/motion/smooth-scroll';
 import './globals.css';
 
 const inter = Inter({ subsets: ['latin'], display: 'swap', variable: '--font-inter' });
-const pirataOne = Pirata_One({ weight: '400', subsets: ['latin'], display: 'swap', variable: '--font-pirata-one' });
-// AD-11: only Inter and Pirata One preload.
+// AD-11 (amended by issue 177): Inter is the one face and the only preload; the mono loads when code is on the page.
 const jetbrainsMono = JetBrains_Mono({
   subsets: ['latin'],
   display: 'swap',
@@ -28,7 +27,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${inter.variable} ${pirataOne.variable} ${jetbrainsMono.variable}`}>
+    <html lang="en" suppressHydrationWarning className={`${inter.variable} ${jetbrainsMono.variable}`}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>

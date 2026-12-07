@@ -28,6 +28,7 @@
   --text: var(--g12);
   --text-secondary: var(--g11);
   --hairline: var(--g4);
+  --prose: color-mix(in oklch, var(--g12) 82%, var(--g11)); /* article paragraphs (sourcetms.md 3) */
   --focus-ring: var(--g12);
   --selection: #ffe52f; /* marker: text selection only */
   --on-selection: #202020;
@@ -36,6 +37,9 @@
   --dock-line: light-dark(#2a2a2a, #3a3a3a);
   --dock-ink: #b4b4b4;
   --dock-ink-hover: #eeeeee;
+  /* The hover plate (sourcetms.md 5): a 6px dot grid with an inset hairline. */
+  --plate-dot: light-dark(rgb(0 0 0 / 0.09), rgb(255 255 255 / 0.07));
+  --plate-line: light-dark(rgb(0 0 0 / 0.06), rgb(255 255 255 / 0.06));
 
   /* Motion (INV-3): same values as src/motion/tokens.ts. */
   --ease: cubic-bezier(0.23, 1, 0.32, 1);
@@ -43,8 +47,19 @@
   --dur-plate: 180ms;
   --dur-reflow: 400ms;
 
+  /* Shell columns (sourcetms.md 4): the rail grows with the window, the aside matches it from 1280px. */
+  --sidebar-w: clamp(216px, 30vw - 48px, 384px);
+  --rail-pad: clamp(32px, 30vw - 264px, 168px);
+  --aside-w: 32px;
+
   /* Where anchors land (AD-19). The top bar scrolls away, so this is breathing room, not a bar's height. */
   --anchor-offset: 24px;
+}
+
+@media (min-width: 1280px) {
+  :root {
+    --aside-w: var(--sidebar-w);
+  }
 }
 
 :root[data-theme='light'] {
@@ -84,6 +99,7 @@
   --color-text: var(--text);
   --color-text-secondary: var(--text-secondary);
   --color-hairline: var(--hairline);
+  --color-prose: var(--prose);
   --color-focus-ring: var(--focus-ring);
   --color-in-progress: var(--in-progress);
   --color-dock: var(--dock);
@@ -105,43 +121,68 @@
   --color-object-red: #ef4b4b;
   --color-object-violet: #7a5ea0;
 
-  /* Type (INV-13). Pirata One is font-display, for wordmark, initials, counts and the drop cap only. */
+  /* Type (issue 177, docs/references/sourcetms.md, overrides design.md's scale): Inter only, weight carries the hierarchy.
+     The root is 14px; --spacing stays 4px so every existing utility (h-11 = 44px targets) keeps its pixels. */
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-pirata-one), serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+  --spacing: 4px;
 
   --text-ui: 14px;
-  --text-ui--line-height: 22px;
-  --text-meta: 12px;
-  --text-meta--line-height: 16px;
+  --text-ui--line-height: 21px;
+  --text-ui--letter-spacing: -0.006em;
+  --text-label: 14px; /* page heads, section labels, the 404 line */
+  --text-label--line-height: 22.4px;
+  --text-label--letter-spacing: -0.006em;
+  --text-label-phone: 16px; /* the sub-line under a list page's title under 768px (measured on sourcetms.com/notes at 375) */
+  --text-label-phone--line-height: 25.6px;
+  --text-label-phone--letter-spacing: -0.006em;
+  --text-ident: 14px; /* the rail's name and muted line */
+  --text-ident--line-height: 20.3px;
+  --text-ident--letter-spacing: -0.006em;
+  --text-meta: 13px;
+  --text-meta--line-height: 19.5px;
+  --text-meta--letter-spacing: -0.006em;
+  --text-small: 12px; /* tooltips, captions, table cells */
+  --text-small--line-height: 18px;
+  --text-small--letter-spacing: 0.01px;
   --text-body: 17px;
-  --text-body--line-height: 28px;
-  --text-code: 13px;
-  --text-code--line-height: 22px;
-  --text-title: 22px;
-  --text-title--line-height: 30px;
-  --text-title--letter-spacing: -0.01em;
-  --text-title--font-weight: 500;
-  --text-wordmark: 44px;
-  --text-wordmark--line-height: 1;
-  --text-wordmark--letter-spacing: -0.02em;
-  --text-wordmark-compact: 32px;
-  --text-wordmark-compact--line-height: 1;
-  --text-wordmark-compact--letter-spacing: -0.02em;
-  --text-row-initial: 17px;
-  --text-row-initial--line-height: 1;
-  --text-count-row: 30px;
-  --text-count-row--line-height: 1;
-  --text-count-large: 76px;
-  --text-count-large--line-height: 0.8;
-  --text-drop-cap: 78px;
-  --text-drop-cap--line-height: 0.74;
+  --text-body--line-height: 28.05px;
+  --text-body--letter-spacing: -0.011em;
+  --text-lead: 18px; /* the first paragraph of an article */
+  --text-lead--line-height: 28.8px;
+  --text-lead--letter-spacing: -0.011em;
+  --text-h1: 18px;
+  --text-h1--line-height: 24.3px;
+  --text-h1--letter-spacing: -0.012em;
+  --text-h1--font-weight: 500;
+  --text-h1-phone: 27px;
+  --text-h1-phone--line-height: 31.86px;
+  --text-h1-phone--letter-spacing: -0.024em;
+  --text-h1-phone--font-weight: 600;
+  --text-h2: 16px;
+  --text-h2--line-height: 20.8px;
+  --text-h2--letter-spacing: -0.02em;
+  --text-h2--font-weight: 600;
+  --text-h2-phone: 20px;
+  --text-h2-phone--line-height: 26px;
+  --text-h2-phone--letter-spacing: -0.02em;
+  --text-h2-phone--font-weight: 600;
+  --text-h3: 15px;
+  --text-h3--line-height: 20.25px;
+  --text-h3--letter-spacing: -0.02em;
+  --text-h3--font-weight: 600;
+  --text-h3-phone: 18px;
+  --text-h3-phone--line-height: 24.3px;
+  --text-h3-phone--letter-spacing: -0.02em;
+  --text-h3-phone--font-weight: 600;
+  --text-row-phone: 16px; /* list rows under 768px */
+  --text-row-phone--line-height: 24px;
+  --text-row-phone--letter-spacing: -0.006em;
+  --text-code: 0.875em;
 
   --radius-cover: 4px;
   --radius-sm: 5px;
-  --radius-initial: 6px;
-  --radius-chip: 13px;
-  --radius-row: 8px;
+  --radius-row: 6px;
   --radius-tile: 11px;
   --radius-dock-item: 12px;
   --radius-palette: 14px;
@@ -163,6 +204,7 @@
 /* In @layer base so a component utility (outline-*, bg-*) can still override these on purpose. */
 @layer base {
   html {
+    font-size: 14px; /* sourcetms.md 3: the rem unit is 14px */
     background-color: var(--background);
     color: var(--text);
     /* A scroll lock (src/motion/scroll.ts) removes the scrollbar; the reserved gutter keeps the page from shifting. */
@@ -171,6 +213,8 @@
 
   body {
     @apply font-sans text-ui bg-background text-text;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   ::selection {
@@ -187,6 +231,13 @@
     outline: 2px solid var(--focus-ring);
     outline-offset: 2px;
   }
+}
+
+/* The hover plate: rows and rail links fade it in on hover or focus. Nothing moves; it is a texture. */
+@utility dot-plate {
+  background: radial-gradient(circle, var(--plate-dot) 0.35px, transparent 0.4px) 0 0 / 6px 6px;
+  box-shadow: inset 0 0 0 1px var(--plate-line);
+  border-radius: var(--radius-row);
 }
 
 /* Print and "Save as PDF" never scroll, so index rows the rise left hidden below the fold print at their end state. */
