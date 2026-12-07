@@ -127,6 +127,19 @@ describe('rank', () => {
     expect(JSON.stringify(idx)).toBe(before);
   });
 
+  it('#179 a pasted repeat of one word ranks like the word, under 50ms on a 200 KB index', () => {
+    // 1,000 records of ~35 words, every one holding `batch` last, so each repeated term would rescan every record.
+    const filler = Array.from({ length: 34 }, (_, i) => `word${i}`).join(' ');
+    const idx = index(...Array.from({ length: 1000 }, (_, i) => article(`a-${i}`, `Record ${i}`, `${filler} batch`)));
+    expect(JSON.stringify(idx).length).toBeGreaterThan(200_000);
+    const single = rank(idx, 'batch'); // warm-up: builds the token cache
+    const t0 = performance.now();
+    const pasted = rank(idx, 'batch '.repeat(5000));
+    const ms = performance.now() - t0;
+    expect(slugs(pasted)).toEqual(slugs(single));
+    expect(ms).toBeLessThan(50);
+  });
+
   it('answers under 50ms on the real index', () => {
     // The real content/ once it holds an Article, the committed fixture until then (E03-REQ-15 does the same).
     const root = getArticles(contentRoot()).length > 0 ? contentRoot() : fixtures;
