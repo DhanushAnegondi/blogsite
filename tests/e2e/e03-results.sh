@@ -247,7 +247,8 @@ check "#207 reopen: the plate shows only as the 44px box on row 1 (24 samples, a
 
 # --- #210: the selected row is outlined at >= 3:1 against the panel, in both themes (WCAG 1.4.11) ------------------------------
 for theme in light dark; do
-  THEME="$theme" fresh / 1280 800
+  fresh / 1280 800
+  ev "document.documentElement.dataset.theme='$theme';return 'ok'" >/dev/null # earlier checks flip the stored theme; set it, do not trust it
   open_k
   query pipeline "12 results"
   ab press ArrowDown >/dev/null 2>&1

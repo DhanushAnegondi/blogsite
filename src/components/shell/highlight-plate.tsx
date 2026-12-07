@@ -10,14 +10,15 @@ export function plateTarget<T>(hover: T | null, focus: T | null, last: 'hover' |
  * the rows). Created once by the list and only ever moved (transform) and resized (height, for the phone rows
  * that grow); never re-created. Slide time and curve come from --dur-plate and --ease, so reduced motion (which zeroes
  * --dur-plate) makes it jump. It sits behind the rows: the list wrapper is `isolate`, the plate is `-z-10`.
+ * `selected` is the palette's variant: a fill and a 3:1 outline, because there the plate marks the row Enter will open.
  */
-export function HighlightPlate({ ref }: { ref: Ref<HTMLDivElement> }) {
+export function HighlightPlate({ ref, selected = false }: { ref: Ref<HTMLDivElement>; selected?: boolean }) {
   return (
     <div
       ref={ref}
       data-plate
       aria-hidden="true"
-      className="pointer-events-none absolute -inset-x-[10.5px] top-0 -z-10 h-11 rounded-row dot-plate opacity-0 transition-[transform,height,opacity] duration-(--dur-plate) ease-(--ease) data-shown:opacity-100"
+      className={`pointer-events-none absolute -inset-x-[10.5px] top-0 -z-10 h-11 rounded-row ${selected ? 'selected-plate' : 'dot-plate'} opacity-0 transition-[transform,height,opacity] duration-(--dur-plate) ease-(--ease) data-shown:opacity-100`}
     />
   );
 }
