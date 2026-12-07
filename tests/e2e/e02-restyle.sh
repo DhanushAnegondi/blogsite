@@ -12,7 +12,7 @@ set -uo pipefail
 
 BASE_URL="${BASE_URL:-http://localhost:3101}"
 REF="${REF_URL:-https://sourcetms.com/notes/what-it-would-take-for-gemini-to-win}"
-SESSION="$(agent-browser session id --scope worktree --prefix e02-restyle)"
+SESSION="$(agent-browser session id --scope worktree --prefix e02-restyle-$$)"
 ARTICLE=/writing/uj1-fixture
 failed=0
 
@@ -77,7 +77,7 @@ want() { # want <element> <width>
 }
 # The family token is matched loosely for code: any monospace stack ("ui-monospace", "jetbrains mono", ...).
 same() { # same <got> <want>
-  if [ "${2##*/}" = mono ]; then [ "${1%/*}" = "${2%/*}" ] && printf '%s' "${1##*/}" | grep -qiE 'mono|courier|consolas|menlo'; else [ "$1" = "$2" ]; fi
+  if [ "${2##*/}" = mono ]; then [ "${1%/*}" = "${2%/*}" ] && grep -qiE 'mono|courier|consolas|menlo' <<<"${1##*/}"; else [ "$1" = "$2" ]; fi
 }
 
 for W in 1440 1280 375; do

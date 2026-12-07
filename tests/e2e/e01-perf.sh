@@ -28,7 +28,7 @@ THEME_MAX_MS="${THEME_MAX_MS:-400}"
 RM_LCP_DELTA_MS="${RM_LCP_DELTA_MS:-300}"
 RM_CLS_DELTA="${RM_CLS_DELTA:-0.01}"
 ERRORS_MAX="${ERRORS_MAX:-0}"
-SESSION="$(agent-browser session id --scope worktree --prefix e01-perf)"
+SESSION="$(agent-browser session id --scope worktree --prefix e01-perf-$$)"
 ROUTES="/ /about"
 failed=0
 mkdir -p "$OUT_DIR" "$SHOTS_DIR"
@@ -103,8 +103,8 @@ nj() { node -e "$NODE_LIB" "$@"; }
 
 # --- preflight: the server must be up and a production build (a dev server's numbers are meaningless) -------------------
 headers="$(curl -s -D - -o /dev/null "$BASE_URL/" 2>/dev/null | tr -d '\r')"
-if ! printf '%s' "$headers" | grep -qi '^HTTP/.* 200'; then echo "FAIL preflight: $BASE_URL/ is not answering 200. Start: ENABLE_E2E_ROUTES=1 npm run build && npx next start -p 3101"; exit 1; fi
-if ! printf '%s' "$headers" | grep -qi '^cache-control:.*s-maxage'; then echo "FAIL preflight: $BASE_URL/ is not a production build (dev server). Run next build, then next start."; exit 1; fi
+if ! grep -qi '^HTTP/.* 200' <<<"$headers"; then echo "FAIL preflight: $BASE_URL/ is not answering 200. Start: ENABLE_E2E_ROUTES=1 npm run build && npx next start -p 3101"; exit 1; fi
+if ! grep -qi '^cache-control:.*s-maxage' <<<"$headers"; then echo "FAIL preflight: $BASE_URL/ is not a production build (dev server). Run next build, then next start."; exit 1; fi
 echo "PASS preflight: production build on $BASE_URL (RUNS=$RUNS)"
 
 # --- AC-2: first-load JS per route, gzip bytes the server sends for every script the HTML loads -------------------------

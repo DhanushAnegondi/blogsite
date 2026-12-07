@@ -23,7 +23,7 @@ fi
 
 BASE_URL="${BASE_URL:-http://localhost:3101}"
 SHOTS_DIR="${SHOTS_DIR:-results/e02/shots}"
-SESSION="$(agent-browser session id --scope worktree --prefix e02-crumbs)"
+SESSION="$(agent-browser session id --scope worktree --prefix e02-crumbs-$$)"
 ARTICLE=/writing/uj1-fixture
 LONG=/writing/long-title
 NAV="nav[aria-label=Breadcrumb]"

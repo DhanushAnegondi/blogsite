@@ -8,7 +8,7 @@
 set -uo pipefail
 
 BASE_URL="${BASE_URL:-http://localhost:3102}"
-SESSION="$(agent-browser session id --scope worktree --prefix targets-selftest)-$$"
+SESSION="$(agent-browser session id --scope worktree --prefix targets-selftest-$$)"
 failed=0
 
 check() { # check <name> <detail on failure> <test command...>

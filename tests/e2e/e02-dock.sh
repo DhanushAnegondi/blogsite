@@ -16,7 +16,7 @@ set -uo pipefail
 
 BASE_URL="${BASE_URL:-http://localhost:3102}"
 SHOTS_DIR="${SHOTS_DIR:-results/e02/shots}"
-SESSION="$(agent-browser session id --scope worktree --prefix e02-dock)"
+SESSION="$(agent-browser session id --scope worktree --prefix e02-dock-$$)"
 export AGENT_BROWSER_DEFAULT_TIMEOUT=8000 # a missing dock fails in seconds, not minutes
 ARTICLE=/writing/uj1-fixture
 failed=0

@@ -21,7 +21,7 @@ fi
 
 BASE_URL="${BASE_URL:-http://localhost:3101}"
 SHOTS_DIR="${SHOTS_DIR:-results/e04/shots}"
-SESSION="$(agent-browser session id --scope worktree --prefix e04-series)"
+SESSION="$(agent-browser session id --scope worktree --prefix e04-series-$$)"
 SERIES=/series/pipelines
 NAV="nav[aria-label=Breadcrumb]"
 MEMBER="[data-series-member]"
@@ -52,8 +52,8 @@ at_path() { ab wait --fn "location.pathname==='$1'" >/dev/null 2>&1; ev "return 
 
 # --- preflight: a production build on the prepared content ----------------------------------------------------------------
 headers="$(curl -s -D - -o /dev/null "$BASE_URL$SERIES" 2>/dev/null | tr -d '\r')"
-if ! printf '%s' "$headers" | grep -qi '^HTTP/.* 200'; then echo "FAIL preflight: $BASE_URL$SERIES is not 200. Run 'prepare', build and start on CONTENT_DIR=$CONTENT_OUT (header of this file)."; exit 1; fi
-if ! printf '%s' "$headers" | grep -qi '^cache-control:.*s-maxage'; then echo "FAIL preflight: not a production build (dev server). Run next build, then next start."; exit 1; fi
+if ! grep -qi '^HTTP/.* 200' <<<"$headers"; then echo "FAIL preflight: $BASE_URL$SERIES is not 200. Run 'prepare', build and start on CONTENT_DIR=$CONTENT_OUT (header of this file)."; exit 1; fi
+if ! grep -qi '^cache-control:.*s-maxage' <<<"$headers"; then echo "FAIL preflight: not a production build (dev server). Run next build, then next start."; exit 1; fi
 echo "PASS preflight: production build on $BASE_URL"
 
 # --- AC-4: an unknown slug is the 404 page, never a render on request -----------------------------------------------------

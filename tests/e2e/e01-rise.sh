@@ -12,7 +12,7 @@ set -uo pipefail
 
 BASE_URL="${BASE_URL:-http://localhost:3102}"
 SHOTS_DIR="${SHOTS_DIR:-results/e01/shots}"
-SESSION="$(agent-browser session id --scope worktree --prefix e01-rise)"
+SESSION="$(agent-browser session id --scope worktree --prefix e01-rise-$$)"
 failed=0
 mkdir -p "$SHOTS_DIR"
 
@@ -92,13 +92,13 @@ const res = log.map((l) => { const mid = l.filter((s) => s[1] > 0.05 && s[1] < 0
 window.__res = res;
 return JSON.stringify(res.map((r) => ({ start: Math.round(r.start), end: Math.round(r.end), samples: r.samples, spread: Math.round(r.spread), dev: +r.dev.toFixed(1) })))")"
 echo "sampled rows: $got"
-ev_dur() { ev "return window.__res.every((r) => r.end - r.start >= 140 && r.end - r.start <= 280)" | grep -q true; }
+ev_dur() { local o; o="$(ev "return window.__res.every((r) => r.end - r.start >= 140 && r.end - r.start <= 280)")"; grep -q true <<<"$o"; }
 check "AC-1 every row finishes 200ms after its start (+-80ms)" "$got" ev_dur
-ev_path() { ev "return window.__res.every((r) => r.samples >= 2 && r.dev < 2)" | grep -q true; }
+ev_path() { local o; o="$(ev "return window.__res.every((r) => r.samples >= 2 && r.dev < 2)")"; grep -q true <<<"$o"; }
 check "AC-1 translateY travels 10px to 0 with opacity (<= 2px off the curve in every sample)" "$got" ev_path
-ev_stagger() { ev "const s = window.__res.map((r) => r.start); return s.slice(1).every((v, i) => v - s[i] >= 25 && v - s[i] <= 60)" | grep -q true; }
+ev_stagger() { local o; o="$(ev "const s = window.__res.map((r) => r.start); return s.slice(1).every((v, i) => v - s[i] >= 25 && v - s[i] <= 60)")"; grep -q true <<<"$o"; }
 check "AC-1 rows start 40ms apart in DOM order (25..60ms)" "$got" ev_stagger
-ev_ease() { ev "return window.__res.every((r) => r.samples >= 3 && r.spread < 40)" | grep -q true; }
+ev_ease() { local o; o="$(ev "return window.__res.every((r) => r.samples >= 3 && r.spread < 40)")"; grep -q true <<<"$o"; }
 check "AC-1 opacity follows the site curve: one start time fits every in-flight sample (spread < 40ms)" "$got" ev_ease
 got="$(ev "$HELPERS
 return rows().filter((a) => a.getBoundingClientRect().top < innerHeight - 100).every((a) => getComputedStyle(a).opacity === '1')")"
