@@ -71,6 +71,9 @@ describe('IndexList markup (E01-REQ-28, #177)', () => {
     expect(html).toContain('grid-cols-[64px_14px_minmax(0,1fr)_auto]');
     expect(html).toContain('min-h-11');
     expect(html).toContain('max-md:text-row-phone');
+    // Under 768px the year becomes a 16px/600 heading line above its first row (sourcetms.com at 375).
+    expect(html).toMatch(/data-index-year="2026" class="[^"]*max-md:col-span-full[^"]*max-md:text-h2/);
+    expect(html.match(/<span class="[^"]*max-md:hidden"><\/span>/g)).toHaveLength(2);
   });
 
   it('shows an empty state, not a crash, with no rows', () => {

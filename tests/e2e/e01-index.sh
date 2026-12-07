@@ -87,8 +87,8 @@ for w in 375 320; do
   at_width "$w" 812
   got="$(ev "$ROWS.map(r=>Math.round(r.getBoundingClientRect().height)>=44).every(Boolean)")"
   check "AC-4 rows >= 44px at $w" "got $got" eq "$got" true
-  got="$(ev "(()=>{const t=getComputedStyle($ROWS[1].querySelector('[data-index-title]'));return [t.fontSize,t.lineHeight,getComputedStyle($ROWS[1].querySelector('[data-index-year]')||$ROWS[0].querySelector('[data-index-year]')).display,getComputedStyle($ROWS[1].querySelector('time')).fontSize].join('|')})()")"
-  check "#177 phone: title 16px/24px, year column hidden, date 14px at $w" "got $got" eq "$got" "16px|24px|none|14px"
+  got="$(ev "(()=>{const t=getComputedStyle($ROWS[1].querySelector('[data-index-title]'));return [t.fontSize,t.lineHeight,(()=>{const y=getComputedStyle($ROWS[0].querySelector('[data-index-year]'));return y.fontSize+'/'+y.fontWeight})(),getComputedStyle($ROWS[1].querySelector(':scope > span:first-child')).display,getComputedStyle($ROWS[1].querySelector('time')).fontSize].join('|')})()")"
+  check "issue 177 phone: title 16px/24px, the year is a 16px/600 heading line above its first row (as the reference), empty year cells hidden, date 14px at $w" "got $got" eq "$got" "16px|24px|16px/600|none|14px"
   got="$(ev "$ROWS.map(r=>{const t=r.querySelector('[data-index-title]'),lh=parseFloat(getComputedStyle(t).lineHeight);return Math.round(t.getBoundingClientRect().height/lh)<=2}).every(Boolean)")"
   check "AC-4 title at most 2 lines at $w" "got $got" eq "$got" true
   got="$(ev "document.documentElement.scrollWidth<=window.innerWidth")"

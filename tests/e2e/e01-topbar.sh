@@ -214,7 +214,7 @@ got="$(ev "return document.querySelector('[data-menu-button]').getAttribute('ari
 check "Widening to 1280 closes the sheet, releases the lock; the rail shows and the bar is gone" "got $got" eq "$got" "false||false|flex|none"
 fresh / 1280 900
 got="$(ev "return getComputedStyle(document.querySelector('[data-top-bar]')).display+'|'+(document.querySelector('[data-rail] [data-key-hint]')?getComputedStyle(document.querySelector('[data-rail] [data-key-hint]')).display:'none')")"
-check "#150 the 1280 rail still shows its key hint; no top bar" "got $got" eq "$got" "none|block"
+check "#150 -> issue 177: no top bar at 1280; the rail Search is icon-only (its key hint lives in the tooltip)" "got $got" eq "$got" "none|none"
 
 # --- AC-4: 320 and the tablet width, closed and open ---------------------------------------------------------------------------
 for w in 320 768 1023; do

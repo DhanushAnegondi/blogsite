@@ -57,7 +57,10 @@ export function IndexRow({ row }: { row: IndexRowData }) {
       data-press
       className="-mx-[10.5px] grid min-h-11 grid-cols-[64px_14px_minmax(0,1fr)_auto] items-center gap-x-[14px] rounded-row px-[10.5px] py-[7px] text-ui text-text max-md:grid-cols-[14px_minmax(0,1fr)_auto] max-md:items-start max-md:gap-x-3 max-md:py-[10.5px]"
     >
-      <span data-index-year={row.year ?? undefined} className="text-gray-11 tabular-nums max-md:hidden">
+      <span
+        data-index-year={row.year ?? undefined}
+        className={`text-gray-11 tabular-nums ${row.year ? 'max-md:col-span-full max-md:mb-[10.5px] max-md:text-h2 max-md:text-gray-12' : 'max-md:hidden'}`}
+      >
         {row.year}
       </span>
       <img
