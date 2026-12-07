@@ -64,7 +64,7 @@ type_note "a"
 check "AC-1 after typing a: enabled" "got $(disabled)" eq "$(disabled)" false
 got="$(printf '%s\nconst s = getComputedStyle(document.querySelector("%s")); return `border=${s.borderTopColor};g12=${tok("--g12")}`' "$TOKEN" "$BTN" | ev)"
 check "enabled look: border is gray-12" "got $got" same "$(kv border)" "$(kv g12)"
-ab fill "$TA" "" >/dev/null 2>&1
+ab focus "$TA" >/dev/null 2>&1; ab press Control+a >/dev/null 2>&1; ab press Backspace >/dev/null 2>&1 # fill "" does not fire an input event
 ab wait --fn "document.querySelector('$BTN').disabled === true" >/dev/null 2>&1
 check "AC-1 after clearing: disabled again" "got $(disabled)" eq "$(disabled)" true
 ab fill "$TA" "   " >/dev/null 2>&1
@@ -90,10 +90,9 @@ ab press Enter >/dev/null 2>&1
 ab wait --fn "window.__v !== null" >/dev/null 2>&1
 check "AC-4 Enter: the value read one frame after keydown is empty" "got $(ev 'return "[" + window.__v + "]"')" eq "$(ev 'return "[" + window.__v + "]"')" "[]"
 type_note "hi"
-ev "$ARM" >/dev/null
 ab press Shift+Enter >/dev/null 2>&1
-ab wait --fn "window.__v !== null" >/dev/null 2>&1
-check "AC-4 Shift+Enter: a line is added and nothing is cleared" "got $(ev 'return window.__v.replace(/\n/g, "~")')" eq "$(ev 'return window.__v.replace(/\n/g, "~")')" "hi~"
+# The newline is the default action of the char event that follows the keydown, so it can land after the next frame: wait on it.
+check "AC-4 Shift+Enter: a line is added and nothing is cleared" "got $(value)" wait_value 'hi\n'
 
 # --- AC-5: click, Enter on the button, tap each submit -------------------------------------------------------------------
 fresh 1440 900
@@ -118,7 +117,7 @@ SESSION="$SAVED"
 # --- Growth: 10 lines show 6, then scroll --------------------------------------------------------------------------------
 fresh 1440 900
 ab fill "$TA" "$(printf 'l1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\nl9\nl10')" >/dev/null 2>&1
-ab wait --fn "getComputedStyle(document.querySelector('$TA')).overflowY === 'auto'" >/dev/null 2>&1
+ab wait --fn "(() => { const s = getComputedStyle(document.querySelector('$TA')); return Math.abs((parseFloat(s.height) - parseFloat(s.paddingTop) - parseFloat(s.paddingBottom)) / parseFloat(s.lineHeight) - 6) < 0.25 && s.overflowY === 'auto'; })()" >/dev/null 2>&1 # the 180ms growth tween has ended
 got="$(ev 'const t = document.querySelector("'"$TA"'"), s = getComputedStyle(t); const pad = parseFloat(s.paddingTop) + parseFloat(s.paddingBottom); return `rows=${((parseFloat(s.height) - pad) / parseFloat(s.lineHeight)).toFixed(2)};overflow=${s.overflowY}`')"
 check "growth: 10 lines show 6 text rows and scroll" "got $got" eq "$(le "$(kv rows)" 6.25 && ge "$(kv rows)" 5.75 && echo ok)|$(kv overflow)" "ok|auto"
 ab screenshot "$SHOTS_DIR/prompt-ours-1440.png" >/dev/null 2>&1
@@ -133,10 +132,10 @@ ab wait --fn "window.__ink.done" >/dev/null 2>&1
 got="$(ev 'const rows = window.__ink.rows, end = rows.at(-1)[1], max = Math.max(...rows.map((r) => r[1])); const late = rows.filter((r) => r[0] >= 500).map((r) => r[1]); const at450 = rows.find((r) => r[0] >= 450)[1]; return `end=${end};over=${(max - end).toFixed(2)};gap450=${Math.abs(at450 - end).toFixed(2)};drift=${(Math.max(...late) - Math.min(...late)).toFixed(2)}`')"
 echo "info  ink: $got"
 check "ink: fills the button, no overshoot, settled by 450ms, no breathing after" "got $got" eq "$(ge "$(kv end)" 60 && le "$(kv over)" 0.5 && le "$(kv gap450)" 0.5 && le "$(kv drift)" 0.5 && echo ok)" ok
-ev 'const b = document.querySelector("'"$BTN"'"); window.__d = (type) => b.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: "mouse", clientX: 40, clientY: 20 })); window.__d("pointerdown"); return "down"' >/dev/null
+ev 'const b = document.querySelector("'"$BTN"'"); window.__d = (type) => b.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: "mouse", clientX: 40, clientY: 20 })); window.__d("pointerdown"); const c = b.querySelector("svg > circle"); window.__ring = `display=${getComputedStyle(c).display};stroke=${getComputedStyle(c).stroke}`; return "down"' >/dev/null
 ab wait --fn "getComputedStyle(document.querySelector('$BTN')).scale === '0.97'" >/dev/null 2>&1
 check "press: the button scales to 0.97" "got $(ev 'return getComputedStyle(document.querySelector("'"$BTN"'")).scale')" eq "$(ev 'return getComputedStyle(document.querySelector("'"$BTN"'")).scale')" 0.97
-got="$(ev 'const c = document.querySelector("'"$BTN"' svg > circle"); const s = getComputedStyle(c); return `display=${s.display};stroke=${s.stroke}`')"
+got="$(ev 'return window.__ring')" # read in the same tick as the pointerdown, the ring lasts 400ms
 check "press: the ring shows and is not the demo violet" "got $got" eq "$(kv display)|$([ "$(kv stroke)" != "rgb(97, 95, 255)" ] && echo gray)" "block|gray"
 ab wait --fn "getComputedStyle(document.querySelector('$BTN svg > circle')).display === 'none'" >/dev/null 2>&1
 check "press: the ring is one-off, gone within a second" "got $(ev 'return getComputedStyle(document.querySelector("'"$BTN"' svg > circle")).display')" eq "$(ev 'return getComputedStyle(document.querySelector("'"$BTN"' svg > circle")).display')" none
