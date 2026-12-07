@@ -80,8 +80,13 @@ warm() {
     for (let k = 0; k < 60; k++) {
       tabs[k % 2 ? 0 : 1].click();
       await frame();
-      if (document.getAnimations().length) { while (document.getAnimations().length) await frame(); tabs[0].click(); while (document.getAnimations().length) await frame(); await frame(); return 'warm'; }
-      await new Promise((r) => setTimeout(r, 100));
+      if (!document.getAnimations().length) { await new Promise((r) => setTimeout(r, 100)); continue; }
+      // One full 1 -> 3 -> 1 round first: a fresh headless profile compiles the blur pipeline on first use (one stall of
+      // up to 300ms, measured), which a real browser's shader cache does not repeat.
+      for (const to of [0, 2, 0]) { while (document.getAnimations().length) await frame(); tabs[to].click(); }
+      while (document.getAnimations().length) await frame();
+      await frame();
+      return 'warm';
     }
     tabs[0].click(); return 'cold';"
 }
@@ -105,6 +110,8 @@ got="$(lib_ev "
   const y0 = Number(String(move.effect.getKeyframes()[0].transform).match(/-?[\d.]+/g)?.at(-1)), entering = changed.flatMap((i) => solid(linesOf(N)[i]));
   // entering timing: every entering token's opacity animation has delay 270 + i*s and ends by 440
   const bad = [], ends = [];
+  const mt = move.effect.getTiming();
+  if (Math.abs(mt.duration - 400) > 2 || mt.delay) bad.push('move ' + mt.delay + '+' + mt.duration);
   changed.forEach((li, i) => solid(linesOf(N)[li]).forEach((t) => {
     const a = opacityAnims(t)[0];
     if (!a) { bad.push('line ' + li + ' no opacity animation'); return; }
@@ -112,27 +119,36 @@ got="$(lib_ev "
     ends.push(delay + duration);
     if (Math.abs(delay - (270 + i * s)) > 2) bad.push('line ' + li + ' delay ' + delay);
   }));
-  let first = null, identityAt = null, fit = null, opaqueAt = null;
+  // Sampled on rAF: a frame gap (headless Chrome stalls on its first blur rasters) only widens the window between two
+  // samples, so each bound is read on the side it constrains: last moving sample <= 430, first identity sample >= 370.
+  let first = null, identityAt = null, lastMoving = null, fit = null, lastFaded = null, start = null, gap = 0, prevT = performance.now();
   while (performance.now() - t0 < 600) {
     await frame();
-    const el = now() - move.startTime, y = ty(tok);
-    if (first === null && y !== 0) first = performance.now() - t0;
-    if (identityAt === null && first !== null && getComputedStyle(tok).transform.replace(/\\s/g, '').match(/^(none|matrix\\(1,0,0,1,0,0\\))$/)) identityAt = el;
+    gap = Math.max(gap, performance.now() - prevT);
+    prevT = performance.now();
+    const y = ty(tok);
+    if (first === null && y !== 0) first = performance.now() - t0; // before startTime: a pending animation already paints
+    start ??= move.startTime; // Motion cancels the WAAPI animation at its end, which clears startTime
+    if (start === null) continue;
+    const el = now() - start;
+    const identity = /^(none|matrix\(1,0,0,1,0,0\))$/.test(getComputedStyle(tok).transform.replace(/\s/g, ''));
+    if (!identity) lastMoving = el;
+    else if (identityAt === null && first !== null) identityAt = el;
     if (el >= 185 && el <= 215 && fit === null) fit = Math.abs((1 - y / y0) - EASE(el / 400));
-    if (opaqueAt === null && entering.every((t) => getComputedStyle(t).opacity === '1')) opaqueAt = el;
+    if (!entering.every((t) => getComputedStyle(t).opacity === '1')) lastFaded = el;
   }
-  return [n, Math.round(first ?? -1), Math.round(identityAt ?? -1), (fit ?? 9).toFixed(3), Math.round(opaqueAt ?? -1), Math.round(Math.max(...ends)), bad.join(';') || 'ok', y0 < 0].join('|');
+  return [n, Math.round(first ?? -1), Math.round(lastMoving ?? 9999) + '-' + Math.round(identityAt ?? -1), (fit ?? 9).toFixed(3), Math.round(lastFaded ?? 9999), Math.round(Math.max(...ends)), bad.join(';') || 'ok', y0 < 0, Math.round(gap)].join('|');
 ")"
-IFS='|' read -r n first identity fit opaque maxend timing moved_up <<<"$got"
-echo "  0->2: changed lines $n, first move ${first}ms, identity at ${identity}ms, EASE error at 200ms $fit, entering opaque at ${opaque}ms, last entering end ${maxend}ms"
+IFS='|' read -r n first identity fit faded maxend timing moved_up gap <<<"$got"
+echo "  0->2: changed lines $n, first move ${first}ms, last moving|first identity sample ${identity}ms, EASE error at 200ms $fit, last sample with an entering token below opacity 1 ${faded}ms, last entering end ${maxend}ms, longest frame ${gap}ms"
 check "AC-1 the step change animates on WAAPI (got: $got)" "" eq "$(echo "$got" | grep -c '|')" 1
 check "AC-1 the fixture's step 1 -> 3 changes 4 lines and the closing bracket moves down (n|moved)" "" eq "$n|$moved_up" "4|true"
 check "Doherty: first transform change <= 50ms after the click (${first}ms)" "" le "${first:-999}" 50
-check "AC-1 shared token reaches identity at 400 +- 30ms (${identity}ms on rAF; +17 frame slack)" "" eq "$(awk -v t="${identity:--1}" 'BEGIN{print (t>=370 && t<=447)}')" 1
+check "AC-1 shared token reaches identity at 400 +- 30ms: moving at no sample after 430, identity at no sample before 370 (${identity}ms)" "" eq "$(echo "${identity:-x-x}" | awk -F- '{print ($1<=430 && $2>=370)}')" 1
 check "AC-1 shared token progress at 200ms fits EASE within 0.05 (error $fit)" "" le "${fit:-9}" 0.05
-check "AC-1 entering delays = 270 + i*s (cap s = min(14, 20/(n-1))) +- 2ms ($timing)" "" eq "$timing" ok
+check "AC-1 shared move runs 0-400ms; entering delays = 270 + i*s (cap s = min(14, 20/(n-1))) +- 2ms ($timing)" "" eq "$timing" ok
 check "AC-1 entering animations end by 440ms (${maxend}ms)" "" le "${maxend:-999}" 440
-check "AC-1 entering tokens all opaque by 457ms (${opaque}ms)" "" eq "$(awk -v t="${opaque:--1}" 'BEGIN{print (t>=0 && t<=457)}')" 1
+check "AC-1 entering tokens all opaque by 457ms: no sample after 457 sees one below opacity 1 (last ${faded}ms)" "" le "${faded:-9999}" 457
 until_true "$IDLE" >/dev/null
 got="$(lib_ev "return bars(panels[2]) + '|' + unmatched(linesOf(panels[0]), linesOf(panels[2])).join(',') + '|' + b.querySelectorAll('[data-gutter-bar]').length + '|' + visible() + '|' + residue()")"
 IFS='|' read -r barlines expected barcount vis res <<<"$got"
@@ -150,10 +166,12 @@ got="$(lib_ev "
   tabs[0].click();
   const anims = gone.map((t) => opacityAnims(t)[0]);
   if (anims.some((a) => !a)) return 'no opacity animation on a leaving token';
-  let zeroAt = null;
+  let zeroAt = null, start = null;
   while (performance.now() - t0 < 300) {
     await frame();
-    const el = now() - anims[0].startTime;
+    start ??= anims[0].startTime;
+    if (start === null) continue;
+    const el = now() - start;
     if (zeroAt === null && gone.every((t) => getComputedStyle(t).opacity === '0')) zeroAt = el;
   }
   return gone.length + '|' + Math.round(zeroAt ?? -1);
