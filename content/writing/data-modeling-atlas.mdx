@@ -415,9 +415,9 @@ The atlas was built with AI agents, and its modeling rules are written down in t
 
 ## One real product, one warehouse, per case
 
-A case is a small site with a working mock of the app on top and the warehouse model under it. The 12 case pages run from Instagram to Apple services.
+A case is a small site with a working mock of the app on top and the warehouse model under it.
 
-The warehouse side is committed SQL: 1,917 SQL files, split into raw, staging, dims, facts, marts, queries and perf. A rule in the repo says every SQL statement a run uses is a committed file, so nothing lives only in a terminal.
+The 12 case pages run from Instagram to Apple services. The warehouse side is committed SQL: 1,917 SQL files, split into raw, staging, dims, facts, marts, queries and perf. A rule in the repo says every SQL statement a run uses is a committed file, so nothing lives only in a terminal.
 
 Seed data is small on purpose, about 300 rows per table in the demo mocks, so everything runs in minutes on a laptop. The generators can scale up, and the perf runs say so when they do.
 
@@ -474,6 +474,8 @@ One check backs the rule. `grain_unique` reports repeated grain rows and a NULL 
 
 ## A changed dimension gets a new row
 
+When a user in the Instagram case changes country, the user dimension adds a row instead of editing the old one.
+
 This is <Concept id="scd-type-2">SCD type 2</Concept>: a change adds a new row and does not overwrite the old one, and a fact keeps the key of the row that was valid when the fact happened.
 
 The Instagram user dimension applies it to country, account type and verified status, which are type 2. The username and the private flag are type 1 and simply overwrite. The key is `md5(user_id || '|' || valid_from)`, so each version of a user gets its own.
@@ -484,7 +486,9 @@ The check, `scd2_no_overlap`, reports overlapping windows, gaps, empty windows, 
 
 ## The ad dimension is built as a star and as a snowflake
 
-The Instagram case keeps both shapes of its ad dimension. In a <Concept id="star-schema">star schema</Concept> it is flat: `dim_ad` copies the campaign and advertiser attributes onto each ad. `dim_ad_snowflake` keeps only the ad's own attributes, and its `campaign_key` points to `dim_campaign`. The schema explorer on the site shows modules, grain, keys, star or snowflake.
+The Instagram case builds its ad dimension twice, once flat and once split across tables.
+
+In a <Concept id="star-schema">star schema</Concept> the dimension is flat: `dim_ad` copies the campaign and advertiser attributes onto each ad. `dim_ad_snowflake` keeps only the ad's own attributes, and its `campaign_key` points to `dim_campaign`. The schema explorer on the site shows modules, grain, keys, star or snowflake.
 
 Keys follow one rule: a natural key cannot be the key, because one member has many rows once history is kept. The Stripe spec uses md5 surrogate keys and keeps the natural keys as columns. The rules call the hash of natural key and `valid_from` a project choice, not a Kimball rule.
 
