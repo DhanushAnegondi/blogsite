@@ -267,6 +267,13 @@ got="$(printf '%s' "$MARKS" | ev)"
 check "#297 375px the top-bar mark is 32x32 at (20,18) +-2" "got $(kv bar)" eq "$(near "$(part bar 1)" 20 2 && near "$(part bar 2)" 18 2 && near "$(part bar 3)" 32 1 && echo ok)" ok
 check "#297 375px the top bar stays 56px and the home link 44x44" "" eq "$(ev "const b=document.querySelector('[data-top-bar]').getBoundingClientRect(),l=document.querySelector('[data-top-bar] [data-wordmark]').getBoundingClientRect();return b.height+'|'+l.width+'x'+l.height")" "56|44x44"
 check "#297 375px no column mark takes space" "got $(kv col)" eq "$(part col 3)" 0.0
+# polish5 #344: below 768 the h1 sits at the reference's y 88 (56px bar + 24px shell padding + 8px header margin), at 375 and 320.
+for w in 375 320; do
+  fresh "$ARTICLE" "$w" 812
+  ab wait "[data-article-body] p" >/dev/null 2>&1
+  got="$(printf '%s' "$MARKS" | ev)"
+  check "#344 ${w}px the h1 is at y 88 +-2 (reference)" "got $(kv h1)" near "$(part h1 2)" 88 2
+done
 
 # --- polish4 #298: a native "In this post" details between the meta line and the body below 1280 (sourcetms.md:166) -----------
 # Reference at 375: 325x48 at x 20, summary min-h 48, title 14px/500, count 13px/500, links 44px tall 14px; the first paragraph
@@ -297,9 +304,15 @@ check "#298 375px the dock still has exactly one In this post button" "got $(kv 
 html="$(curl -s "$BASE_URL$ARTICLE")"
 check "#298 the details is in the server HTML, before the article body" "" eq "$(grep -o '<details[^>]*data-article-toc\|data-article-body' <<<"$html" | head -2 | tr '
 ' ' ' | sed 's/<details[^>]*data-article-toc/details/')" "details data-article-body "
-fresh "$ARTICLE" 1280 800
-ab wait "[data-article-body] p" >/dev/null 2>&1
-check "#298 1280px the details is not rendered" "" eq "$(ev "const d=document.querySelector('main [data-article-toc]');return d?String(d.getBoundingClientRect().width):'absent'")" 0
+# polish5 #341: the reference renders no details from 768 (sourcetms.md:166,347); the dock gives the list from 768 to 1279. Three widths asserted.
+seen=0
+for w in 768 1024 1280; do
+  fresh "$ARTICLE" "$w" 800
+  ab wait "[data-article-body] p" >/dev/null 2>&1
+  seen=$((seen + 1))
+  check "#341 ${w}px the details is not rendered (width 0 or absent)" "" eq "$(ev "const d=document.querySelector('main [data-article-toc]');return d?String(d.getBoundingClientRect().width):'0'")" 0
+done
+check "#341 the details is checked at 3 widths" "got $seen" eq "$seen" 3
 
 # --- polish4 #310: no separator dot dangles at the end of a meta row when the series title wraps ----------------------------
 # The fixture's series title is short, so a long one is put in; every dot must sit on the same row as the token after it.
