@@ -110,7 +110,7 @@
   function targets(width) {
     const bad = [];
     let checked = 0;
-    const small = width >= 768 ? 'nav[aria-label=Site] a, [data-index-row]' : null; // lead ruling 184, design.md Fitts: 24px
+    const small = width >= 768 ? 'nav[aria-label=Site] a, [data-index-row], [data-series-member]' : null; // lead rulings 184 and L2 (issue 316: series rows share the index-row pattern), design.md Fitts: 24px
     for (const e of document.querySelectorAll('a[href], button, input, textarea, select, summary, [role=button]')) {
       if (!visible(e) || e.closest('[inert]') || (e.type === 'hidden')) continue;
       if (inProse(e)) continue;
