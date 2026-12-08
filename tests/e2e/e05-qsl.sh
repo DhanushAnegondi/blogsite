@@ -52,9 +52,9 @@ for f in "SDE-1" "Freq 2026.12.05" "Ch 1 OF 3" "Ur Sig 6 MIN"; do
   check "AC-3 caption repeats '$f'" "caption: $cap" grep -qF -- "$f" <<<"$cap"
 done
 
-# UX law proximity: the caption sits within 8px under the card; Inter 12/16.
+# UX law proximity: the caption sits within 8px under the card; Inter 12/16.5 (the reference figcaption, sourcetms.md:194).
 got="$(ev "(()=>{const s=$END.getBoundingClientRect(),c=$END.closest('figure').querySelector('figcaption'),r=c.getBoundingClientRect(),st=getComputedStyle(c);return [Math.round(r.top-s.bottom),st.fontSize,st.lineHeight,st.fontFamily.toLowerCase().includes('inter')].join(',')})()")"
-check "caption gap 8px, Inter 12px/16px" "got $got" eq "$got" "8,12px,16px,true"
+check "caption gap 8px, Inter 12px/16.5px" "got $got" eq "$got" "8,12px,16.5px,true"
 
 # Prägnanz / INV-2: stock, ink, pen and cream are the only colours; same in both themes.
 colours_js="(()=>{const s=$END;const q=(n,a)=>getComputedStyle(s.querySelector('[data-qsl=\"'+n+'\"]'))[a];return [q('stock','fill'),q('die-cut','fill'),q('call-sign','fill'),q('pen','stroke'),q('rule','stroke')].join('|')})()"
