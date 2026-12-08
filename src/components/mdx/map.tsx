@@ -57,8 +57,9 @@ function largerImage(children: ReactNode): { inline: ImgElement; big: ImgElement
   return { inline: cloneElement(img, lazy), big: cloneElement(img, { ...lazy, width, height: Math.round((h * width) / w) }) };
 }
 
-// The popover API gives the larger view its Esc, light dismiss and focus-back-to-the-image for free, with no script on the page.
-// The panel takes tabindex -1 so a click on the backdrop leaves focus inside it; only then does the browser send it back to the button.
+// The popover API gives the larger view its Esc and focus-back-to-the-image for free, with no script on the page. The panel fills
+// the screen and its scrim is a button: a click on ::backdrop reaches the page below and moves focus to body, so the browser would
+// have nothing to send back; a click on a button inside the panel keeps focus there.
 function Figure({ caption, children }: FigureProps) {
   const id = useId();
   const imgs = largerImage(children);
@@ -69,20 +70,20 @@ function Figure({ caption, children }: FigureProps) {
           <button type="button" popoverTarget={id} className="block w-full text-left">
             {imgs.inline}
           </button>
-          <div
-            id={id}
-            popover="auto"
-            tabIndex={-1}
-            role="dialog"
-            aria-label={`Larger view: ${imgs.big.props.alt ?? 'figure'}`}
-            className="m-auto h-[calc(100dvh-32px)] w-[calc(100vw-32px)] max-h-none max-w-none overflow-auto rounded-tray border border-hairline bg-background p-0 text-text shadow-palette backdrop:bg-gray-1/80 [&_img]:max-w-none"
-          >
-            <div className="sticky top-0 flex justify-end p-2">
-              <button type="button" popoverTarget={id} popoverTargetAction="hide" autoFocus className="h-11 min-w-11 rounded-row bg-gray-3 px-4 text-ui text-text">
-                Close
-              </button>
+          <div id={id} popover="auto" className="fixed inset-0 m-0 size-full max-h-none max-w-none overflow-hidden border-0 bg-transparent p-0 text-text backdrop:bg-transparent">
+            <button type="button" popoverTarget={id} popoverTargetAction="hide" tabIndex={-1} aria-label="Close larger view" className="absolute inset-0 cursor-default bg-gray-1/80" />
+            <div
+              role="dialog"
+              aria-label={`Larger view: ${imgs.big.props.alt ?? 'figure'}`}
+              className="absolute inset-4 overflow-auto rounded-tray border border-hairline bg-background shadow-palette [&_img]:max-w-none"
+            >
+              <div className="sticky top-0 flex justify-end p-2">
+                <button type="button" popoverTarget={id} popoverTargetAction="hide" autoFocus className="h-11 min-w-11 rounded-row bg-gray-3 px-4 text-ui text-text">
+                  Close
+                </button>
+              </div>
+              {imgs.big}
             </div>
-            {imgs.big}
           </div>
         </>
       ) : (
