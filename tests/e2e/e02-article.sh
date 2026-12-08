@@ -201,8 +201,8 @@ ab wait "[data-article-body] p" >/dev/null 2>&1
 got="$(ev "const b=document.querySelector('[data-article-body]');b.insertAdjacentHTML('afterbegin','<table><thead><tr><th>Topic</th><th>Count</th></tr></thead><tbody><tr><td>Bars</td><td>12</td></tr></tbody></table>');const [a,c]=b.querySelectorAll('th'),d=b.querySelector('td'),s=getComputedStyle(a),t=getComputedStyle(d);return [s.fontSize+'/'+s.lineHeight,s.fontWeight,s.paddingTop+' '+s.paddingRight,c.getBoundingClientRect().left-a.getBoundingClientRect().right+parseFloat(s.paddingRight)>=10,s.color!==t.color].join('|')")"
 check "#226 table cells 12px/18px, 5.25px 10.5px padding, th 400 and muted, a 10px+ gap between columns" "got $got" eq "$got" "12px/18px|400|5.25px 10.5px|true|true"
 # The label column (first td) is muted like th, a figure cell is darker and set in tabular figures.
-got="$(ev "const b=document.querySelector('[data-article-body]'),[l,n]=b.querySelectorAll('td'),h=b.querySelector('th');return [getComputedStyle(l).color===getComputedStyle(h).color,getComputedStyle(n).color!==getComputedStyle(h).color,getComputedStyle(n).fontVariantNumeric.includes('tabular-nums')].join('|')")"
-check "#226 first td muted like th, figure td darker and tabular" "got $got" eq "$got" "true|true|true"
+got="$(ev "const b=document.querySelector('[data-article-body]'),[l,n]=b.querySelectorAll('td'),h=b.querySelector('th');return [getComputedStyle(l).color===getComputedStyle(h).color,getComputedStyle(n).color!==getComputedStyle(h).color,getComputedStyle(n).fontVariantNumeric.includes('tabular-nums'),getComputedStyle(h).fontVariantNumeric.includes('tabular-nums')].join('|')")"
+check "#226 first td muted like th, figure td darker, td and th both tabular" "got $got" eq "$got" "true|true|true|true"
 
 # --- evidence ---------------------------------------------------------------------------------------------------------
 fresh "$ARTICLE" 1280 800

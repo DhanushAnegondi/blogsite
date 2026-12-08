@@ -51,7 +51,8 @@ describe('article tables align numeric columns (#226)', () => {
     expect(cells(await render(RANK))).toEqual(['plain', 'right', 'plain', 'right']);
   });
 
-  it('td sets figures tabular', async () => {
-    expect(rules(await generatedCss(PROSE), 'td')).toMatch(/tabular-nums/);
+  // #226 (round 3): the reference sets tabular-nums on the table, so th and td both compute it; a td-only rule left th `normal`.
+  it('the table sets figures tabular, so th and td inherit it', async () => {
+    expect(rules(await generatedCss(PROSE), 'table')).toMatch(/tabular-nums|font-variant-numeric/);
   });
 });
