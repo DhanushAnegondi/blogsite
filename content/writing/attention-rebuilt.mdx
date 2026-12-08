@@ -139,6 +139,24 @@ facts:
   source: attn
   path: topics/06-beyond-the-paper/topic.md
   lines: "26"
+- id: baseline-seed0
+  text: The base model's seed 0 run scored a last-checkpoint validation BLEU of 35.34; base seeds 0-2 scored 35.34 / 35.68 / 35.52
+  quote: 'Base seeds 0-2 done: val BLEU last 35.34 / 35.68 / 35.52'
+  source: attn
+  path: ledger/2026-11-18/logs.md
+  lines: "20"
+- id: ablation-seed0
+  text: The no-scale arms (X01) and the no-warmup arms (X02) each ran on seed 0 only
+  quote: '| noscale_h8, noscale_h1 | no 1/sqrt(d_k) | 0 | X01 | | postln_nowarm, preln, preln_nowarm | D16 schedule and/or pre-LN (final LayerNorm added in pre-LN) | 0 | X02 |'
+  source: attn
+  path: docs/scale-plan.md
+  lines: "63-64"
+- id: seed-mean
+  text: A multi-seed BLEU is the seed mean and sample std over the seeds listed
+  quote: Seed mean and sample std over the seeds listed.
+  source: attn
+  path: paper/claims.md
+  lines: "11"
 - id: no-scale-runs
   text: Trained without the scale, BLEU falls from 35.34 to 8.59 with 8 heads and to 1.76 with 1 head and d_k 256
   quote: Trained without it, BLEU falls from 35.34 to 8.59 (8 heads) and to 1.76 (1 head, d_k 256).
@@ -312,7 +330,7 @@ headline_fact:
   value: "8.59"
   unit: BLEU without the scale
 ---
-I rebuilt the Transformer from [Attention Is All You Need](https://arxiv.org/abs/1706.03762) in plain PyTorch on a 4 GB GTX 1650, then ran two experiments the paper does not. Both held. Without the `1/sqrt(d_k)` <Concept id="scaled-dot-product">scale</Concept>, BLEU fell from 35.34 to 8.59, and without <Concept id="warmup">warmup</Concept> the paper's layer-norm layout fell to 2.62 BLEU. These are validation scores on Multi30k, a small dataset, and I never compared them with the paper's 27.3 on WMT14.
+I rebuilt the Transformer from [Attention Is All You Need](https://arxiv.org/abs/1706.03762) in plain PyTorch on a 4 GB GTX 1650, then ran two experiments the paper does not. Both held. Without the `1/sqrt(d_k)` <Concept id="scaled-dot-product">scale</Concept>, BLEU fell from 35.34 to 8.59, and without <Concept id="warmup">warmup</Concept> the paper's layer-norm layout fell to 2.62 BLEU. These are validation scores on Multi30k, a small dataset, and I never compared them with the paper's 27.3 on WMT14. The 35.34 is the unmodified base model on seed 0, and both experiments ran on that seed.
 
 Every number below comes from my private repo `research_papers/attention` at commit `255d69c`, so I name it without a link.
 
@@ -382,7 +400,7 @@ Footnote 4's variance held, and so did the parameter counts: the paper's base is
 
 The base model translates. Its test BLEU is 36.76 plus or minus 0.69 over 3 seeds, averaging the last 5 epochs, on Multi30k and never compared with the paper's 27.3 on WMT14.
 
-Heads behaved as the paper says at this scale. On Multi30k, 1 head scored 33.51 plus or minus 0.45 against 35.52 plus or minus 0.17 for 8 heads, and 32 heads scored 18.18. The base, 1-head and no-label-smoothing arms got 3 seeds each.
+Heads behaved as the paper says at this scale. On Multi30k, 1 head scored 33.51 plus or minus 0.45 against 35.52 plus or minus 0.17 for 8 heads, and 32 heads scored 18.18. The 35.52 is the mean of the base model's 3 seeds, and the 35.34 used as the baseline above is its seed 0 run. The base, 1-head and no-label-smoothing arms got 3 seeds each.
 
 Dropout did too, on a single seed. On Multi30k, without it BLEU was 32.63, and validation NLL rose 0.399 after its minimum, against 0.045 for the base model.
 
