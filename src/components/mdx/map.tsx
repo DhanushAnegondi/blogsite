@@ -73,8 +73,9 @@ function Figure({ caption, children }: FigureProps) {
           <dialog
             id={id}
             {...{ closedby: 'any' }}
+            data-lenis-prevent
             aria-label={`Larger view: ${imgs.big.props.alt ?? 'figure'}`}
-            className="fixed inset-4 m-0 size-auto max-h-none max-w-none overflow-auto rounded-tray border border-hairline bg-background p-0 text-text shadow-palette backdrop:bg-gray-1/80 [&_img]:max-w-none"
+            className="fixed inset-4 m-0 size-auto max-h-none max-w-none overflow-auto overscroll-contain rounded-tray border border-hairline bg-background p-0 text-text shadow-palette backdrop:bg-gray-1/80 [&_img]:max-w-none"
           >
             <div className="sticky top-0 flex justify-end p-2">
               <button type="button" {...{ commandfor: id, command: 'close' }} autoFocus className="h-11 min-w-11 rounded-row bg-gray-3 px-4 text-ui text-text">
