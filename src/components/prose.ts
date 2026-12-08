@@ -15,8 +15,8 @@ export const PROSE = [
   // Code blocks (#51 mounts on [data-code-morph]) set like the reference pre and scroll in their own box (INV-9).
   '[&_[data-code-morph]]:my-6 [&_[data-code-morph]]:overflow-x-auto [&_[data-code-morph]]:rounded-[8px] [&_[data-code-morph]]:font-mono [&_[data-code-morph]]:text-[17px] [&_[data-code-morph]]:leading-[28.05px]',
   '[&_table]:my-6 [&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto',
-  // Cells set like the reference's data table (sourcetms.md:195, issue 226): 12px/18px, th regular and muted, td dark.
-  '[&_:is(th,td)]:py-[5.25px] [&_:is(th,td)]:pr-[10.5px] [&_:is(th,td)]:text-small [&_th]:text-left [&_th]:font-[400] [&_th]:text-gray-11 [&_td]:text-gray-12',
+  // Cells set like the reference's data table (sourcetms.md:195, issue 226): 12px/18px, th regular and muted, td dark with tabular figures, the label column muted like th.
+  '[&_:is(th,td)]:py-[5.25px] [&_:is(th,td)]:pr-[10.5px] [&_:is(th,td)]:text-small [&_th]:text-left [&_th]:font-[400] [&_th]:text-gray-11 [&_td]:text-gray-12 [&_td]:tabular-nums [&_td:first-child]:text-gray-11',
   '[&_hr]:my-5 [&_hr]:border-gray-4 md:[&_hr]:my-12',
   '[&_img]:h-auto [&_img]:max-w-full',
 ].join(' ');

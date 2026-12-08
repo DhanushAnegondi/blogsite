@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { compileMdx } from '../../src/content/mdx/compile';
 import { PROSE } from '../../src/components/prose';
 import { generatedCss } from './tailwind-css';
 
@@ -22,5 +25,33 @@ describe('PROSE table cells (#226)', () => {
 
   it('th is regular weight, not the browser bold', async () => {
     expect(rules(await generatedCss(PROSE), 'th')).toMatch(/font-weight:\s*400/);
+  });
+});
+
+// #226 (round 2): the reference sets numeric columns right-aligned with tabular figures, label columns left. An author
+// who writes no `--:` marker still gets that: a column whose body cells are all numbers is aligned right, th included.
+const TABLE = '| Run | Rows | Time |\n|---|---|---|\n| first | 1,200 | 3.5 s |\n| second | 40 | 12 ms |\n';
+const MIXED = '| A | B |\n|---|:-:|\n| 1 | x |\n| two | 3 |\n';
+const RANK = '| # | n |\n|---|---|\n| 1 | 2 |\n';
+const cells = (markup: string): string[] => [...markup.matchAll(/<t[hd](?=[\s>])([^>]*)>/g)].map(([, attrs]) => (/text-align:\s*right/.test(attrs) ? 'right' : 'plain'));
+const render = async (source: string): Promise<string> => renderToStaticMarkup(createElement(await compileMdx(source)));
+
+describe('article tables align numeric columns (#226)', () => {
+  it('a column of numbers is right in th and td, the label column is untouched', async () => {
+    expect(cells(await render(TABLE))).toEqual(['plain', 'right', 'right', 'plain', 'right', 'right', 'plain', 'right', 'right']);
+  });
+
+  it('a column with any word in its body stays left, and a marker the author wrote is kept', async () => {
+    const markup = await render(MIXED);
+    expect(markup).toMatch(/<th style="text-align:center">B<\/th>/);
+    expect(cells(markup)).toEqual(['plain', 'plain', 'plain', 'plain', 'plain', 'plain']);
+  });
+
+  it('the first column is the label column and stays left even when it holds numbers', async () => {
+    expect(cells(await render(RANK))).toEqual(['plain', 'right', 'plain', 'right']);
+  });
+
+  it('td sets figures tabular', async () => {
+    expect(rules(await generatedCss(PROSE), 'td')).toMatch(/tabular-nums/);
   });
 });
