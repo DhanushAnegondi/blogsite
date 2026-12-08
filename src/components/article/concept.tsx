@@ -66,8 +66,10 @@ export function Concept({ id, term, summary, source, more, children }: ConceptPr
     const b = termRef.current!;
     const sync = () => {
       const mine = [...b.getClientRects()];
+      // Trigger boxes are taller than the line pitch by about 0.4em (the 0.2em padding each side), so lines overlap by that much at any font size.
+      const tol = parseFloat(getComputedStyle(b).fontSize) * 0.5;
       const stacked = [...document.querySelectorAll('button[data-concept]')].some(
-        (o) => o !== b && [...o.getClientRects()].some((q) => mine.some((r) => q.bottom > r.top - 12 && q.bottom <= r.top + 6 && q.left < r.right && r.left < q.right)),
+        (o) => o !== b && [...o.getClientRects()].some((q) => mine.some((r) => q.bottom > r.top - 12 && q.bottom <= r.top + tol && q.left < r.right && r.left < q.right)),
       );
       b.toggleAttribute('data-stacked', stacked);
     };
