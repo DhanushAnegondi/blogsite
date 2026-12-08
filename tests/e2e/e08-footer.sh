@@ -95,4 +95,24 @@ for w in 375 1440; do
   check "#317 $w /design Sources links are at least 44 x 44" "got $got" test "${got#*|}" = true -a "${got%%|*}" -ge 1
 done
 
+# --- #317 round 2: the 44px link box must win every hit test, and /design rows are the reference 20.6px at 1440 ---------------
+fresh /writing/system-design-for-data-engineers 375 812 light
+got="$(ev "const a=document.querySelector('section[aria-label=Sources] li a');a.scrollIntoView({block:'center'});await new Promise((r)=>setTimeout(r,200));const r=a.getBoundingClientRect();let hit=0,n=0;for(let x=r.left+2;x<r.right-1;x+=r.width/11)for(let y=r.top+1;y<r.bottom;y+=r.height/12){n++;const e=document.elementFromPoint(x,y);if(e&&a.contains(e))hit++}return hit+'/'+n")"
+check "#317 375 every sample inside the first source link's 44px box hits the link (wrapped ref text lies under it)" "got $got" test "${got%%/*}" = "${got##*/}" -a "${got##*/}" -ge 100
+fresh /design 1440 900 light
+got="$(ev "const l=[...document.querySelectorAll('main ul li')].map((e)=>Math.round(e.getBoundingClientRect().height*10)/10);const y=[...document.querySelectorAll('main ul li')].map((e)=>e.getBoundingClientRect().top);const pitch=y.slice(1).map((v,i)=>Math.round((v-y[i])*10)/10);return l.length+'|'+l.every((h)=>h<=21)+'|'+pitch.every((p)=>p>=29.3&&p<=29.5)")"
+check "#317 1440 /design Sources rows are 20.6px with pitch 29.4px (reference), links keep a 44px box" "got $got" test "${got#*|}" = true\|true -a "${got%%|*}" -ge 2
+
+# --- #314 round 2: breakpoints measured on sourcetms.com at 640, 700, 768, 900, 1023: pt 84 pb 35 from 640, columns from 768 ---
+for w in 640 700; do
+  fresh / "$w" 900 light
+  got="$(ev "const s=getComputedStyle(document.querySelector('footer'));return s.paddingTop+'|'+s.paddingBottom+'|'+(document.querySelector('footer [data-footer-pages]').offsetParent===null?'hidden':'shown')")"
+  check "#314 $w footer is pt 84, pb 35 and still one row (columns hidden)" "got $got" eq "$got" "84px|35px|hidden"
+done
+for w in 768 900 1023; do
+  fresh / "$w" 900 light
+  got="$(ev "const s=getComputedStyle(document.querySelector('footer'));const p=document.querySelector('footer [data-footer-pages]'),e=document.querySelector('footer [data-footer-elsewhere]');const pr=p.getBoundingClientRect(),er=e.getBoundingClientRect();return s.paddingTop+'|'+s.paddingBottom+'|'+(p.offsetParent===null?'hidden':'shown')+'|'+(pr.right<=er.left&&er.right<=innerWidth)+'|'+(document.documentElement.scrollWidth<=innerWidth)+'|'+(pr.height>100)")"
+  check "#314 $w footer is pt 84, pb 35 with the Pages and Elsewhere columns inside the viewport, no sideways scroll" "got $got" eq "$got" "84px|35px|shown|true|true|true"
+done
+
 [ "$failed" = 0 ] && echo "ALL PASS" || { echo "SOME FAILED"; exit 1; }
