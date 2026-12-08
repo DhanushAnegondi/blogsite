@@ -145,12 +145,18 @@ facts:
     source: platform
     path: learnings/tickets/SP-060.md
     lines: "26"
-  - id: kill-bars
-    text: "816 live bars from 68,438 trades, 0 lost, after kill -9 and a forced replay"
-    quote: "816 live bars from 68,438 trades, 0 lost, after `kill -9` and a forced replay"
+  - id: final-catchup
+    text: "In the final catch-up gold held 816 bars from 68,438 trades, 0 lost"
+    quote: "gold **816 bars, 68,438 trades, 0 lost**, Kafka 993 / 816"
     source: platform
-    path: README.md
-    lines: "45"
+    path: learnings/tickets/SP-060.md
+    lines: "51"
+  - id: kill-restart
+    text: "The integration test passes with kill -9 and a restart"
+    quote: "3 passed: Spark bars == Decimal reference; 5 s late counts, 90 s late dropped; kill -9 + restart"
+    source: platform
+    path: learnings/tickets/SP-060.md
+    lines: "46"
   - id: mutant-survived
     text: "The Parquet append mutant survived the random kill, so a forced replay was added"
     quote: "Parquet append **survived** the random kill (13, E11) -> forced replay added (14)"
@@ -476,7 +482,7 @@ Lag, the gap between a trade's own time and its arrival, is about 0.63 s. What d
 
 Spark does not tell you which trades the watermark dropped. The job counts them itself from the lake, as silver trades in closed minutes minus trades counted in bars.
 
-The kill test came next. After `kill -9` and a forced replay, the count was 816 live bars from 68,438 trades, with 0 lost. One mutant that appended Parquet files instead of overwriting them survived my random kill, which is why the test now includes a forced replay.
+In the final catch-up, gold held 816 bars from 68,438 trades, with 0 lost. The integration test that kills the job with `kill -9` and restarts it passes too. One mutant that appended Parquet files instead of overwriting them survived my random kill, which is why the test now includes a forced replay.
 
 A second check uses the exchange as the source of truth. I joined the bars to its own one-minute candles: 703 minutes, 537 matching, 160 explained by the exchange's bucketing rule, 6 cut at the range end, and 0 unexplained.
 

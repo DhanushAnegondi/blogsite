@@ -49,7 +49,7 @@ describe('coinbase-streaming-platform claims', () => {
   it('#253 816 bars from 68,438 trades is the final catch-up, not the kill test', () => {
     const [p] = paragraphWith('68,438');
     expect(sentences(p).find((x) => x.includes('68,438'))).toMatch(/final catch-up/);
-    expect(paragraphs.filter((x) => /kill/.test(x) && /68,438/.test(x))).toEqual([]);
+    expect(paragraphs.flatMap(sentences).filter((x) => /kill/.test(x) && /68,438/.test(x))).toEqual([]); // one sentence must not join them
     expect(body).not.toMatch(/kill test came next/);
     expect(factQuotes('gold **816 bars, 68,438 trades, 0 lost**')).not.toHaveLength(0);
   });
