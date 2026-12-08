@@ -69,10 +69,14 @@ const until = async (fn, ms = 20000) => { const t0 = performance.now(); while (p
 const setText = (text) => { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(ta(), text); ta().dispatchEvent(new Event("input", { bubbles: true })); };
 const png = () => new Promise((res) => { const c = document.createElement("canvas"); c.width = 160; c.height = 120; const x = c.getContext("2d"); x.fillStyle = "#8a8a8a"; x.fillRect(0, 0, 160, 120); c.toBlob((b) => res(new File([b], "note.png", { type: "image/png" })), "image/png"); });
 const fill = async (text) => {
-  setText(text);
-  const dt = new DataTransfer(); dt.items.add(await png());
-  ta().dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
-  await until(() => document.querySelector("[data-prompt-input] img") && !document.querySelector("[data-liquid-button]").disabled);
+  const thumb = () => document.querySelector("[data-prompt-input] img") && !document.querySelector("[data-liquid-button]").disabled;
+  for (let i = 0; i < 6 && !thumb(); i++) { // a paste before hydration is lost: repeat until the thumbnail shows (issue 354)
+    setText(text);
+    const dt = new DataTransfer(); dt.items.add(await png());
+    ta().dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+    await until(thumb, 3000);
+  }
+  return thumb();
 };
 const wrap = () => {
   if (window.__posts) return;
@@ -107,9 +111,14 @@ fresh() { # fresh <width> <height> [touch|reduced-motion]: a new /suggestions lo
 if want flow; then
   # warm-up by browser: curl compiles the page but not the client chunks the first rail click loads (issue 329), so step 1 read "/"
   ab close >/dev/null 2>&1; ab open about:blank >/dev/null 2>&1; ab set viewport 1440 900 >/dev/null 2>&1
-  AGENT_BROWSER_DEFAULT_TIMEOUT=60000 ab open "$BASE_URL/" >/dev/null 2>&1
+  for i in 1 2 3; do # the first open from about:blank aborts (net::ERR_ABORTED) and leaves the page blank (issue 354)
+    AGENT_BROWSER_DEFAULT_TIMEOUT=60000 ab open "$BASE_URL/" >/dev/null 2>&1
+    [ "$(ev "return location.pathname")" = / ] && break
+  done
   AGENT_BROWSER_DEFAULT_TIMEOUT=60000 ab click '[data-rail] [data-nav-link][href="/suggestions"]' >/dev/null 2>&1
   AGENT_BROWSER_DEFAULT_TIMEOUT=60000 ab wait --fn "location.pathname === '/suggestions' && !!document.querySelector('$TA')" >/dev/null 2>&1
+  wp="$(ev "return location.pathname")" # a renamed rail selector leaves the page here and warms nothing (issue 354)
+  [ "$wp" = /suggestions ] || check "warm-up: the rail click reached /suggestions" "location.pathname is '$wp' after the wait" false
   h0="$(headings)"
   for m in mouse keyboard touch reduced-motion; do n0[$m]="$(mentions "uj4 $m note")"; done
   out="$(BASE_URL="$BASE_URL" SUGGESTIONS_DIR="$SUGGESTIONS_DIR" bash tests/e2e/e06-uj4-partial.sh 2>&1)"
