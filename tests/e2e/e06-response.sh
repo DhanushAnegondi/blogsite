@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # E06 response (#78, part [a]). The response slot under a message holds the QSL receipt stub: AC-1 it is there with empty
 # blanks in the frame after the submit, then fills (Rcvd date-time, Words, Images, a 56px sticker) from the server's
-# answer, and Doherty: the blanks fill within 400ms of the keydown on localhost; AC-2 the Rcvd equals the last "## "
+# answer, and Doherty: the page adds under 400ms to the server's answer (a 600ms one is injected, so a loaded dev box cannot
+# fail it, issue 301); AC-2 the Rcvd equals the last "## "
 # heading in suggestions.md; AC-3 a forced 500 shows NOT LOGGED, "Not saved: {reason}." and a 44px Try again that resends
 # the same text once (and an empty 404 reads "the server answered 404"); AC-4 the slot holds nothing but the receipt in
 # the saved state (no model text, no caret, no streaming).
@@ -21,7 +22,7 @@ SHOTS_DIR="${SHOTS_DIR:-D:/Projects/WebDesign/Blogsite/results/e06/shots}"
 SESSION="$(agent-browser session id --scope worktree --prefix e06-response-$$)"
 TA="main textarea"
 BTN="[data-liquid-button]"
-export AGENT_BROWSER_DEFAULT_TIMEOUT="${AGENT_BROWSER_DEFAULT_TIMEOUT:-6000}"
+export AGENT_BROWSER_DEFAULT_TIMEOUT="${AGENT_BROWSER_DEFAULT_TIMEOUT:-40000}"
 failed=0
 mkdir -p "$SHOTS_DIR"
 
@@ -49,7 +50,7 @@ fresh() { # fresh <width> <height>: a new /suggestions load at that size, waitin
 # count) in window.__posts and answers the next one with window.__force when that is set (one shot). `send(text, png)`
 # types the note like a reader, optionally pastes a PNG, then presses Enter. Before the keydown a MutationObserver on the
 # log stores performance.now() in __t1 when its text first holds "Logged to suggestions.md"; the capture keydown listener
-# stores __t0 and one rAF reads the newest entry's receipt in the frame after it.
+# stores __t0, and a second observer returns the new entry's first receipt caption, read in the mutation that adds it.
 LIB='const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
 const ta = () => document.querySelector("main textarea");
 const log = () => document.querySelector("[role=log]");
@@ -67,7 +68,8 @@ const wrap = () => {
     const f = window.__force; window.__force = null;
     if (f === "500") return Promise.resolve(new Response(JSON.stringify({ ok: false, reason: "the disk is full" }), { status: 500 }));
     if (f === "404") return Promise.resolve(new Response(null, { status: 404 }));
-    return real(url, init);
+    const d = window.__delay; window.__delay = 0;
+    return real(url, init).then(async (r) => { if (d) await new Promise((res) => setTimeout(res, d)); const j = r.json.bind(r); r.json = () => j().then((v) => { window.__tResp = performance.now(); return v; }); return r; });
   };
 };
 const send = async (text, withPng) => {
@@ -77,34 +79,68 @@ const send = async (text, withPng) => {
   for (let i = 0; i < 30 && document.querySelector("[data-liquid-button]").disabled; i++) await frame();
   window.__t0 = 0; window.__t1 = 0;
   new MutationObserver((_, o) => { if (log().textContent.includes("Logged to suggestions.md")) { window.__t1 = performance.now(); o.disconnect(); } }).observe(log(), { subtree: true, childList: true, characterData: true });
-  const seen = new Promise((res) => ta().addEventListener("keydown", () => { window.__t0 = performance.now(); requestAnimationFrame(() => { const last = entries().pop(), fig = last && last.querySelector("figure"); res({ fig: !!fig, caption: fig ? fig.querySelector("figcaption").textContent : "", status: last ? last.dataset.status : "" }); }); }, { capture: true, once: true }));
+  const before = entries().length;
+  // The first caption of the new entry is read in the mutation that adds it, not in a frame after the keydown: the server can
+  // fill the blanks within one frame of the stub (20 to 50ms), so a single rAF read raced the answer (#232). 30s cap, the dev server stalled a write for 7s once.
+  const seen = new Promise((res) => {
+    const give = (o, last, fig) => { o.disconnect(); res({ fig: !!fig, caption: fig ? fig.querySelector("figcaption").textContent : "", status: last ? last.dataset.status : "" }); };
+    const o = new MutationObserver(() => { const last = entries()[before], fig = last && last.querySelector("figure"); if (fig) give(o, last, fig); });
+    o.observe(log(), { subtree: true, childList: true, characterData: true });
+    setTimeout(() => give(o, entries()[before], null), 30000);
+    ta().addEventListener("keydown", () => { window.__t0 = performance.now(); }, { capture: true, once: true });
+  });
   ta().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", bubbles: true, cancelable: true }));
   return seen;
 };
-const until = async (fn, ms = 3000) => { const t0 = performance.now(); while (performance.now() - t0 < ms && !fn()) await frame(); return fn(); };
+const until = async (fn, ms = 30000) => { const t0 = performance.now(); while (performance.now() - t0 < ms && !fn()) await frame(); return fn(); };
 const newest = () => entries().pop();
 const capOf = (e) => (e.querySelector("figcaption") || {}).textContent || "";
-const slotOf = (e) => slot(e) || document.createElement("div");'
+const slotOf = (e) => slot(e) || document.createElement("div");
+const inside = (el) => { // the focus ring box (border box grown by outline width + offset) lies inside every clipping ancestor
+  const s = getComputedStyle(el), r = el.getBoundingClientRect(), g = parseFloat(s.outlineOffset) + parseFloat(s.outlineWidth);
+  const c = { l: -Infinity, t: -Infinity, r: Infinity, b: Infinity };
+  for (let p = el.parentElement; p; p = p.parentElement) { const ps = getComputedStyle(p); if (ps.overflowX === "visible" && ps.overflowY === "visible") continue; const q = p.getBoundingClientRect(); c.l = Math.max(c.l, q.left + p.clientLeft); c.t = Math.max(c.t, q.top + p.clientTop); c.r = Math.min(c.r, q.left + p.clientLeft + p.clientWidth); c.b = Math.min(c.b, q.top + p.clientTop + p.clientHeight); }
+  return `l=${r.left - g >= c.l};r=${r.right + g <= c.r};t=${r.top - g >= c.t};b=${r.bottom + g <= c.b}`;
+};'
 evl() { { printf '%s\n' "$LIB"; cat; } | ev; }
 
-# Warm-up: one throwaway empty POST (400) so next dev compiles /api/suggestions and the proxy before the timed run.
-curl -s -o /dev/null -X POST "$BASE_URL/api/suggestions"
+# Try again by keyboard on the newest failed entry (focus the button, Enter), then the slot that takes focus must show its
+# whole focus ring: on all four sides it lies inside every clipping ancestor, not cut at the thread column's edge (#231).
+ring_check() { # ring_check <label>
+  evl <<'JS' >/dev/null
+newest().querySelector("[role=status] button").focus(); return "focused"
+JS
+  ab press Enter >/dev/null 2>&1
+  got="$(evl <<'JS'
+await until(() => newest().dataset.status === "saved");
+const s = slot(newest()), cs = getComputedStyle(s);
+return `focus=${document.activeElement === s};vis=${s.matches(":focus-visible")};width=${cs.outlineWidth};${inside(s)}`
+JS
+)"
+  check "$1 the slot holds focus with a visible 2px ring" "got $got" eq "$(kv focus)|$(kv vis)|$(kv width)" "true|true|2px"
+  check "$1 the focus ring is inside the column on all four sides" "got $got" eq "$(kv l)|$(kv r)|$(kv t)|$(kv b)" "true|true|true|true"
+}
 
-# --- AC-1 + Doherty: the receipt is in the frame after the keydown with empty blanks, then fills within 400ms ------------
+# Warm-up: one throwaway note, so next dev compiles the writer too (an empty POST answers 400 before it and the first real
+# note took 5s cold, which failed the 375 saved line, issue 301). It lands in suggestions.md ahead of every check.
+curl -s -m 60 -o /dev/null -X POST -F text=warm-up "$BASE_URL/api/suggestions"
+
+# --- AC-1 + Doherty: the entry first shows the receipt with empty blanks, then fills within 400ms ------------
 fresh 1440 900
 got="$(evl <<'JS'
 wrap();
+window.__delay = 600;
 const first = await send("hello there friend", true);
 const ok = await until(() => newest().dataset.status === "saved");
 const cap = capOf(newest());
 const sticker = newest().querySelector("[data-qsl=sticker]");
-return `fig=${first.fig};pending=${first.caption.includes("Saving to suggestions.md")};noRcvd=${!first.caption.includes("Rcvd")};saved=${ok};dt=${Math.round(window.__t1 - window.__t0)};t1=${window.__t1 > 0};cap=${cap};sticker=${sticker ? sticker.getAttribute("href") : ""}`
+return `fig=${first.fig};pending=${first.caption.includes("Saving to suggestions.md")};noRcvd=${!first.caption.includes("Rcvd")};saved=${ok};dt=${Math.round(window.__t1 - window.__t0 - (window.__tResp - window.__posts[window.__posts.length - 1].t))};t1=${window.__t1 > 0};cap=${cap};sticker=${sticker ? sticker.getAttribute("href") : ""}`
 JS
 )"
-check "AC-1 receipt figure in the frame after the keydown, caption Saving to suggestions.md" "got $got" eq "$(kv fig)|$(kv pending)" "true|true"
-check "AC-1 empty blanks in that frame (a receipt, and no Rcvd value yet)" "got $got" eq "$(kv fig)|$(kv noRcvd)" "true|true"
+check "AC-1 the entry first shows a receipt figure, caption Saving to suggestions.md" "got $got" eq "$(kv fig)|$(kv pending)" "true|true"
+check "AC-1 empty blanks in that first caption (a receipt, and no Rcvd value yet)" "got $got" eq "$(kv fig)|$(kv noRcvd)" "true|true"
 check "AC-1 the entry turns saved" "got $got" eq "$(kv saved)" true
-check "Doherty: blanks fill < 400ms after the keydown" "got $got" awk -v t1="$(kv t1)" -v dt="$(kv dt)" 'BEGIN{exit !(t1=="true" && dt>0 && dt<400)}'
+check "Doherty: the page adds < 400ms to the server's 600ms answer (keydown to fill, minus the fetch)" "got $got" awk -v t1="$(kv t1)" -v dt="$(kv dt)" 'BEGIN{exit !(t1=="true" && dt>=0 && dt<400)}'
 CAP="$(kv cap)"
 RCVD="$(printf '%s' "$CAP" | sed -n 's/.*Rcvd \([0-9-]* [0-9:]*\).*/\1/p')"
 check "AC-1 caption fills Rcvd date-time, Words 3, Images 1" "caption $CAP" eq "$(printf '%s' "$CAP" | grep -cE 'Rcvd [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2} · Words 3 · Images 1 · Logged to suggestions.md')" 1
@@ -161,6 +197,7 @@ return `status=${newest().dataset.status};text=${slotOf(newest()).textContent}`
 JS
 )"
 check "AC-3 an empty 404 reads Not saved: the server answered 404." "got $got" eq "$(kv text | grep -c 'Not saved: the server answered 404\.')" 1
+ring_check "#231 1440"
 
 # --- 375: both states, for the shots and the tall layout -----------------------------------------------------------------
 fresh 375 812
@@ -183,6 +220,7 @@ return `h=${Math.round(r.height)};w=${Math.round(r.width)};hscroll=${document.do
 JS
 )"
 check "375 failed slot: Try again >= 44px, no horizontal scroll" "got $got" awk -v w="$(kv w)" -v h="$(kv h)" -v s="$(kv hscroll)" 'BEGIN{exit !(w>=44 && h>=44 && s=="false")}'
+ring_check "#231 375"
 ab screenshot "$SHOTS_DIR/response-failed-375.png" >/dev/null 2>&1
 
 exit "$failed"

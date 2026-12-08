@@ -77,6 +77,15 @@ export function checkQuotes(article: Article, cacheDir: string): string[] {
   });
 }
 
+const NO_CACHE = 'no cache: copy ledger/plans/e07/repos.local.json and run node tests/provenance/fetch.ts (the json goes next to fetch.ts)';
+
+/** Why the quote checks of this article cannot run here, else undefined: the cache directory is absent (a fresh clone),
+ *  or on CI a file of the article is missing (the repos are private). A half-fetched cache on a local run still fails. */
+export function quoteCheckSkip(article: Article, cacheDir: string, ci = !!process.env.CI): string | undefined {
+  if (!existsSync(cacheDir)) return NO_CACHE;
+  return ci && factFiles(article, cacheDir).some((f) => !existsSync(f.file)) ? NO_CACHE : undefined;
+}
+
 export function checkNumerals(article: Article, allow: string[]): string[] {
   const traced = (n: string): boolean => article.facts.some((f) => appearsAsNumber(f.text, n) && appearsAsNumber(f.quote, n));
   return [...new Set(numeralsIn(article.body, allow))].filter((n) => !traced(n)).map((n) => `${article.file}: numeral ${n} has no fact`);

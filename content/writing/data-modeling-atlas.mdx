@@ -193,6 +193,24 @@ facts:
     source: atlas
     path: sql/20_dims/dim_ad_snowflake.sql
     lines: "2"
+  - id: igspec
+    text: "the atlas spec at the repo root is for the Instagram case"
+    quote: "Spec: Data modeling interview atlas (v1: Instagram)"
+    source: atlas
+    path: docs/spec.md
+    lines: "1"
+  - id: igdimuser
+    text: "the Instagram spec defines dim_user as one row per user per version"
+    quote: "| `dim_user` | one row per user per version"
+    source: atlas
+    path: docs/spec.md
+    lines: "124"
+  - id: igdimad
+    text: "the Instagram spec defines dim_ad as one row per ad"
+    quote: "| `dim_ad` | one row per ad"
+    source: atlas
+    path: docs/spec.md
+    lines: "131"
   - id: explorer
     text: "the schema explorer shows modules, grain, keys, star or snowflake"
     quote: "Schema explorer: modules, grain, keys, star or snowflake"
@@ -367,6 +385,18 @@ facts:
     source: atlas
     path: sql/airbnb/40_marts/agg_guest.sql
     lines: "1"
+  - id: asof
+    text: "events after as_of are not read"
+    quote: "events after as_of are not read"
+    source: atlas
+    path: sql/airbnb/10_staging/stg_reservation_milestones.sql
+    lines: "6"
+  - id: firstbook
+    text: "agg_guest takes first_booked_at from the earliest confirmed_at of the guest's reservations"
+    quote: "first_booked_at = the earliest confirmed_at of the guest's reservations"
+    source: atlas
+    path: sql/airbnb/40_marts/agg_guest.sql
+    lines: "10"
   - id: guestcancel
     text: "agg_guest still counts a confirmed booking that was canceled later, because it was a booking"
     quote: "a confirmed booking that was canceled later still counts: it was a booking"
@@ -385,75 +415,48 @@ The atlas was built with AI agents, and its modeling rules are written down in t
 
 ## One real product, one warehouse, per case
 
-A case is a small site with a working mock of the app on top and the warehouse model under it. The 12 case pages run from Instagram to Apple services.
+A case is a small site with a working mock of the app on top and the warehouse model under it.
 
-The warehouse side is committed SQL: 1,917 SQL files, split into raw, staging, dims, facts, marts, queries and perf. A rule in the repo says every SQL statement a run uses is a committed file, so nothing lives only in a terminal.
+The 12 case pages run from Instagram to Apple services. The warehouse side is committed SQL: 1,917 SQL files, split into raw, staging, dims, facts, marts, queries and perf. A rule in the repo says every SQL statement a run uses is a committed file, so nothing lives only in a terminal.
 
 Seed data is small on purpose, about 300 rows per table in the demo mocks, so everything runs in minutes on a laptop. The generators can scale up, and the perf runs say so when they do.
 
 To watch the layers work, I follow one Airbnb table. `fct_reservation` has one row per reservation. It is an accumulating snapshot, rebuilt in full each run, and its rows come out of staging.
 
-```sql step title="Staging" source="atlas:sql/airbnb/10_staging/stg_reservation_milestones.sql#L22-L35"
-    coalesce(min(e.occurred_at) filter (where e.type = 'confirmed'), min(e.occurred_at) filter (where e.type = 'requested')) as booked_at,
-    case
-        when count(*) filter (where e.type = 'canceled') > 0 then 'canceled'
-        when count(*) filter (where e.type = 'checked_out') > 0 then 'completed'
-        when count(*) filter (where e.type = 'declined') > 0 then 'declined'
-        when count(*) filter (where e.type = 'expired') > 0 then 'expired'
-        when count(*) filter (where e.type = 'confirmed') > 0 then 'confirmed'
-        else 'pending'
-    end as event_status,
-    count(*) as events_n
+```sql step title="Staging" source="atlas:sql/airbnb/10_staging/stg_reservation_milestones.sql#L32-L35"
 from stg_reservation_events as e
 cross join stg_build_params as p
 where e.occurred_at <= p.as_of
 group by e.reservation_id;
 ```
 
-```sql step title="Fact" source="atlas:sql/airbnb/30_facts/fct_reservation.sql#L99-L123"
-    total_cents - refunded_cents as net_total_cents,
-    guest_fee_cents - fee_refunded_cents + host_fee_cents as net_fee_cents,
-    cast(booking_mode = 'request' as integer) as is_request,
-    cast(accepted_at is not null as integer) as is_accepted,
-    cast(status = 'declined' as integer) as is_declined,
-    cast(status = 'expired' as integer) as is_expired,
-    cast(confirmed_at is not null as integer) as is_confirmed,
-    cast(status = 'canceled' as integer) as is_canceled,
-    cast(status = 'canceled' and coalesce(canceled_by, canceled_by_role) = 'host' as integer) as is_canceled_by_host,
-    cast(checked_in_at is not null as integer) as is_checked_in,
-    cast(status = 'completed' as integer) as is_completed,
-    cast(status not in ('declined', 'expired', 'canceled', 'completed') as integer) as is_open,
-    alterations_n,
-    guest_key,
-    host_key,
-    listing_key,
-    market_key,
-    policy_key,
-    outcome_key,
-    ab_dkey(requested_local_date) as requested_date_key,
-    ab_dkey(booked_local_date) as booked_date_key,
-    ab_dkey(check_in) as check_in_date_key,
-    ab_dkey(check_out) as check_out_date_key,
-    case when canceled_at is null then -2 else ab_dkey(ab_local_date(canceled_at, timezone)) end as canceled_date_key
-from terms;
+```sql step title="Fact" source="atlas:sql/airbnb/30_facts/fct_reservation.sql#L72-L84"
+select
+    reservation_id,
+    confirmation_code,
+    booking_mode,
+    fee_scheme,
+    adults,
+    children,
+    requested_at,
+    responded_at,
+    expired_at,
+    confirmed_at,
+    canceled_at,
+    checked_in_at,
 ```
 
-```sql step title="Mart" source="atlas:sql/airbnb/40_marts/agg_guest.sql#L14-L25"
+```sql step title="Mart" source="atlas:sql/airbnb/40_marts/agg_guest.sql#L14-L18"
 create or replace table agg_guest as
 with first_booking as (
     select
         g.guest_id,
         min(f.confirmed_at) as first_booked_at,
-        arg_min(f.booked_date_key, f.confirmed_at) as first_booked_date_key,
-        count(*) as reservations_n
-    from fct_reservation as f
-    inner join dim_guest as g on g.guest_key = f.guest_key
-    where f.is_confirmed = 1
-    group by g.guest_id
-),
 ```
 
-Staging turns events into one row per reservation: `stg_reservation_milestones` groups the event rows by `reservation_id` and keeps the time of each step. The fact reads those milestones and adds status flags and keys, and its guest, host, listing, market and policy keys point at the dimension versions in force when the reservation was booked. The mart groups the fact by guest, and `agg_guest` still counts a confirmed booking that was canceled later, because it was a booking.
+Staging turns events into one row per reservation and keeps the time each step happened. The Staging step is the end of `stg_reservation_milestones`, which groups the event rows by `reservation_id` and reads no event after `as_of`. The fact reads those milestones, and the Fact step is the top of its final select, with `reservation_id` first and then the milestone times. Its guest, host, listing, market and policy keys point at the dimension versions in force when the reservation was booked.
+
+The mart has one row per guest. The Mart step is the head of `agg_guest`, which takes the first booking from the earliest `confirmed_at` and still counts a confirmed booking that was canceled later, because it was a booking.
 
 <Figure source="atlas:docs/media/airbnb-schema.jpg" caption="The Airbnb case's schema explorer on the atlas site, in the flat star view: the reservations fact in the middle, with the guest, host, listing, city, date, cancellation policy and outcome dimensions around it. A screenshot from the docs media folder of the data-modeling-atlas repo.">
   <img src="/writing/data-modeling-atlas/airbnb-schema.webp" alt="The Airbnb schema explorer showing the reservations fact table with its guest, host, listing, city, date, cancellation policy and outcome dimension tables around it" width="1200" height="750" />
@@ -465,15 +468,17 @@ I declare the grain before I pick a column.
 
 The <Concept id="grain">grain</Concept> says exactly what one fact row means. The repo's rules say to declare it first and choose dimensions and facts after, and every dimension and fact must match it.
 
-The Stripe spec says every table file opens with header comments for grain, type, module, label and a plain-English grain. In the user dimension, `dim_user`, that last one reads "one row per user and per time their country, account type or verified status changed".
+The Stripe spec says every table file opens with header comments for grain, type, module, label and a plain-English grain. The user dimension of the Instagram case, `dim_user`, has one too, and it reads "one row per user and per time their country, account type or verified status changed".
 
 One check backs the rule. `grain_unique` reports repeated grain rows and a NULL in a grain column, and a NULL there marks a coarser row, such as a subtotal. The same check guards the metric rule: a metric computed over a table at mixed grain double counts.
 
 ## A changed dimension gets a new row
 
+When a user in the Instagram case changes country, the user dimension adds a row instead of editing the old one.
+
 This is <Concept id="scd-type-2">SCD type 2</Concept>: a change adds a new row and does not overwrite the old one, and a fact keeps the key of the row that was valid when the fact happened.
 
-The user dimension applies it to country, account type and verified status, which are type 2. The username and the private flag are type 1 and simply overwrite. The key is `md5(user_id || '|' || valid_from)`, so each version of a user gets its own.
+The Instagram user dimension applies it to country, account type and verified status, which are type 2. The username and the private flag are type 1 and simply overwrite. The key is `md5(user_id || '|' || valid_from)`, so each version of a user gets its own.
 
 A version ends on the day the next begins, and the current row has `valid_to` NULL. The dimension itself ends a current version at the sentinel `9999-12-31` instead. The repo's rules cover it: convert the sentinel to NULL before the check, or the current-row count is wrong.
 
@@ -481,7 +486,9 @@ The check, `scd2_no_overlap`, reports overlapping windows, gaps, empty windows, 
 
 ## The ad dimension is built as a star and as a snowflake
 
-The repo keeps both shapes of one dimension. In a <Concept id="star-schema">star schema</Concept> it is flat: `dim_ad` copies the campaign and advertiser attributes onto each ad. `dim_ad_snowflake` keeps only the ad's own attributes, and its `campaign_key` points to `dim_campaign`. The schema explorer on the site shows modules, grain, keys, star or snowflake.
+The Instagram case builds its ad dimension twice, once flat and once split across tables.
+
+In a <Concept id="star-schema">star schema</Concept> the dimension is flat: `dim_ad` copies the campaign and advertiser attributes onto each ad. `dim_ad_snowflake` keeps only the ad's own attributes, and its `campaign_key` points to `dim_campaign`. The schema explorer on the site shows modules, grain, keys, star or snowflake.
 
 Keys follow one rule: a natural key cannot be the key, because one member has many rows once history is kept. The Stripe spec uses md5 surrogate keys and keeps the natural keys as columns. The rules call the hash of natural key and `valid_from` a project choice, not a Kimball rule.
 

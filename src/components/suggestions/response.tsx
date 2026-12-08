@@ -7,6 +7,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
 
 // The slot under a message: the receipt stub shows at once with empty blanks, fills from the server's answer, and on a
 // failure reads NOT LOGGED with the reason and a Try again that resends the same entry. No model text (OQ-4).
+// The focus ring sits inside the slot (negative offset): the slot is as wide as the thread column, whose scroller would clip it.
 export default function Response({ entry, onRetry }: { entry: Entry; onRetry: () => void }) {
   const at = new Date(entry.at);
   // The local day, not at.slice(0, 10): that is the UTC day.
@@ -19,7 +20,7 @@ export default function Response({ entry, onRetry }: { entry: Entry; onRetry: ()
   const sticker = heading ? `/stickers/${REACTIONS[minute % 4]}-56@2x.webp` : undefined;
 
   return (
-    <AIResponse className="mt-3">
+    <AIResponse className="mt-3 focus-visible:-outline-offset-2">
       <QslCard
         variant="receipt"
         date={date}

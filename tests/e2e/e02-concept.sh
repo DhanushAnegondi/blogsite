@@ -322,6 +322,26 @@ HOVERED="(()=>{const i=document.createElement('i');i.style.backgroundColor='var(
 check "term hover tint is gray-3" "" eq "$(timeout 8 agent-browser --session "$SESSION" wait --fn "$HOVERED" >/dev/null 2>&1 && echo ok)" ok
 ab mouse move 20 20 >/dev/null 2>&1
 check "term hit zone: the hover/focus tint pads the text (padding >= 0.2em x 0.35em) on a >= 17px line (inline text, WCAG 2.5.8 exception)" "got $(ev "const s=getComputedStyle(T('$TERM'));return s.paddingTop+' '+s.paddingLeft")" eq "$(ev "const s=getComputedStyle(T('$TERM'));return parseFloat(s.paddingTop)>=3.3&&parseFloat(s.paddingLeft)>=5.9")" true
+# --- #246: every concept trigger has a 44px tall hit band (elementFromPoint down its centre line), at 375 and 1280 --------------
+read -r -d '' BAND <<'JS'
+const hits = [];
+for (const b of document.querySelectorAll('button[data-concept]')) {
+  b.scrollIntoView({ block: 'center' });
+  let top = -1;
+  await wait(() => { const t = b.getBoundingClientRect().top; const done = t === top; top = t; return done; });
+  const r = b.getBoundingClientRect();
+  const x = r.left + r.width / 2, y = r.top + r.height / 2;
+  let n = 0;
+  for (let d = -22; d < 22; d++) if (document.elementFromPoint(x, y + d) === b) n++;
+  hits.push(n);
+}
+return (hits.length >= 2 && hits.every((n) => n === 44)) + '|' + hits.join(',');
+JS
+for w in 375 1280; do
+  fresh "$w" 812 light
+  got="$(printf '%s' "$BAND" | ev)"
+  check "#246 at $w: elementFromPoint across the 44px band around every concept trigger returns it (>= 2 triggers; ok|hits per trigger)" "got $got" eq "${got%%|*}" true
+done
 fresh 375 812 light
 check "no horizontal scroll at 375" "" eq "$(ev "return document.documentElement.scrollWidth<=innerWidth")" true
 check "no console errors (hydration included)" "" eq "$(ab console 2>/dev/null | grep -c '^\[error\]')" 0

@@ -91,7 +91,7 @@ function Frame({ stock, label, caption, height = CARD_H, maxW = 'max-w-[620px]',
           {narrow.children}
         </Drawing>
       )}
-      <figcaption className="mt-2 text-meta tabular-nums text-gray-11 [overflow-wrap:anywhere]">{caption}</figcaption>
+      <figcaption className="mt-[10.5px] text-small leading-[16.5px] tabular-nums text-gray-11 [overflow-wrap:anywhere]">{caption}</figcaption>
     </figure>
   );
 }

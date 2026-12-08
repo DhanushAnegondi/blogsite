@@ -13,10 +13,12 @@ const ROLE_CLASS: Record<TokenRole, string> = { plain: 'text-gray-12', strong: '
 export function CodeMorph({ steps }: { steps: CodeMorphStep[] }) {
   const id = useId();
   const grouped = steps.length > 1;
+  const label = grouped ? `Code in ${steps.length} steps` : steps[0].label;
   return (
-    <div data-code-morph="" role="group" aria-label={grouped ? `Code in ${steps.length} steps` : steps[0].label} className="border border-gray-4 bg-gray-2">
+    <div data-code-morph="" role="group" aria-label={label} className="border border-gray-4 bg-gray-2">
       <CodeMorphIsland id={id} labels={steps.map((s) => s.label)} />
-      <div data-code-box="" className="overflow-x-auto px-4 pb-4">
+      {/* A named stop so the keyboard reaches the cut-off part of long lines in every browser, not only where scrollers focus natively; the ring sits inside because the scrolling block clips it (issue 263). */}
+      <div data-code-box="" tabIndex={0} role="region" aria-label={`${label}, code`} className="overflow-x-auto px-4 pb-4 focus-visible:-outline-offset-2">
         <div className="grid">
           {steps.map((step, i) => (
             <code

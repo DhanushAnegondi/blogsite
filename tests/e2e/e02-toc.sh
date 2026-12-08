@@ -17,7 +17,8 @@ BASE_URL="${BASE_URL:-http://localhost:3104}"
 SHOTS_DIR="${SHOTS_DIR:-results/e02/shots}"
 SESSION="$(agent-browser session id --scope worktree --prefix e02-toc-$$)"
 ARTICLE=/writing/uj1-fixture
-NAV='nav[aria-label="In this post"]'
+# The rail list only: the dock holds a second nav with the same label (data-dock-list) that stays in the DOM, hidden, at 1280.
+NAV='nav[aria-label="In this post"]:not([data-dock-list])'
 failed=0
 mkdir -p "$SHOTS_DIR"
 
