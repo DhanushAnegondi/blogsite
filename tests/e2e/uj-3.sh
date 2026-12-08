@@ -7,7 +7,8 @@
 #   bash tests/e2e/uj-3.sh prepare
 #   CONTENT_DIR=scratch/uj3-content npx next dev -p 3103
 #   BASE_URL=http://localhost:3103 bash tests/e2e/uj-3.sh
-# Env: BASE_URL (default http://localhost:3102), SHOTS_DIR (default results/e08/shots).
+# Env: BASE_URL (default http://localhost:3102), SHOTS_DIR (default results/e08/shots; on Windows an absolute one is a
+# drive path, D:/..., since ab() turns off Git Bash path conversion and a /d/... path is not written).
 # No -e: every check prints PASS/FAIL; exit 1 when one fails. Every wait is on a condition with a limit, never a fixed delay.
 set -uo pipefail
 
@@ -61,8 +62,16 @@ first_hit() {
   ab fill "[data-palette-input]" "$QUERY" >/dev/null 2>&1
   ev "let t='none';for(let i=0;i<400;i++){t=$OPT?.querySelector('[data-result-title]')?.textContent??'none';if(t===\`$TITLE\`)break;await new Promise(r=>setTimeout(r,50))}return t"
 }
-# path|h1 once the article has landed (or what is there at the limit).
-landed() { ev "for(let i=0;i<400;i++){if(location.pathname==='$HREF'&&document.querySelector('main h1')?.textContent===\`$TITLE\`)break;await new Promise(r=>setTimeout(r,50))}return location.pathname+'|'+(document.querySelector('main h1')?.textContent??'none')"; }
+# path|h1 once the article has landed (or what is there at the limit). Up to 3 polls: the first push to the article
+# route compiles it on a cold dev server, which took longer than one 20s poll.
+landed() {
+  local got i
+  for i in 1 2 3; do
+    got="$(ev "for(let i=0;i<400;i++){if(location.pathname==='$HREF'&&document.querySelector('main h1')?.textContent===\`$TITLE\`)break;await new Promise(r=>setTimeout(r,50))}return location.pathname+'|'+(document.querySelector('main h1')?.textContent??'none')")"
+    [ "$got" = "$HREF|$TITLE" ] && break
+  done
+  printf '%s' "$got"
+}
 
 # --- preflight: the server answers and the index carries the fixture ---------------------------------------------------------
 if [ "$(curl -s -o /dev/null -w '%{http_code}' "$BASE_URL/")" != 200 ]; then echo "FAIL preflight: $BASE_URL/ is not 200. Run 'prepare' and start next dev on CONTENT_DIR=$CONTENT_OUT (header of this file)."; exit 1; fi
