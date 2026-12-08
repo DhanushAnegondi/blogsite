@@ -55,10 +55,10 @@ describe('figure larger view', () => {
   it('keeps Close outside the scrolling child, and the wheel on the dialog off Lenis (#303 #304)', () => {
     const m = figure();
     const [dialog] = tags(m, 'dialog');
-    const scroller = tags(m, 'div').find((t) => /overflow-auto/.test(t)) ?? '';
+    const scroller = tags(m, 'div').find((t) => /overflow-auto/.test(t)) ?? '';
     expect(dialog).toMatch(/\sdata-lenis-prevent/);
-    expect(dialog).not.toMatch(/overflow-auto/);
-    expect(scroller).toMatch(/overscroll-contain/);
+    expect(dialog).not.toMatch(/overflow-auto/);
+    expect(scroller).toMatch(/overscroll-contain/);
     expect(m.indexOf('>Close<')).toBeLessThan(m.indexOf(scroller));
     expect(m.indexOf(scroller)).toBeLessThan(m.lastIndexOf('<img'));
   });
