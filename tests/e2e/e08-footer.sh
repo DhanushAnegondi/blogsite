@@ -100,25 +100,33 @@ for scheme in light dark; do
   check "#315 $scheme /design date and read time use gray-11" "got $got" eq "$got" gray-11
 done
 
-# --- #317 source links are at least 44 x 44 at every width ----------------------------------------------------------------------
+# --- #317 / #337 / #351 / #347 source links (lead ruling L3, polish5) -------------------------------------------------------------
+# Under 768 each source row is a 44px hit row and the link fills it, so boxes cannot overlap. From 768 the link's pad stops at the
+# midpoint of the 8.75px row gap: the hit box is the reference pitch, 29.35px (above the WCAG 2.5.8 24px floor, like the nav and
+# index rows, ruling 184 and L2), and the rows keep the reference 20.6px. A link carries no min-width of its own (issue 337).
+SRC_ART='section[aria-label=Sources] li a'
+SRC_DES='main ul li a'
+HIT="const ls=[...document.querySelectorAll('SEL')];const tail=innerWidth>=768?3.5:0;let n=0,bad=0;for(const a of ls){a.scrollIntoView({block:'center'});await new Promise((r)=>setTimeout(r,150));const r=a.getBoundingClientRect(),l=a.closest('li').getBoundingClientRect();for(let y=l.top+0.5;y<l.bottom+tail;y+=3){n++;const e=document.elementFromPoint(r.left+10,y);if(!e||!a.contains(e))bad++}}return ls.length+'|'+n+'|'+bad"
 for w in 375 1440; do
+  if [ "$w" = 375 ]; then lo=43.5; hi=1000; else lo=29.3; hi=29.4; fi
   fresh /writing/system-design-for-data-engineers "$w" 900 light
-  got="$(ev "const a=[...document.querySelectorAll('section[aria-label=Sources] li a')].map((e)=>{const r=e.getBoundingClientRect();return r.height>=43.5});return a.length+'|'+a.every(Boolean)")"
-  check "#317 $w article source links are at least 44px tall" "got $got" test "${got#*|}" = true -a "${got%%|*}" -ge 1
+  got="$(ev "const a=[...document.querySelectorAll('$SRC_ART')].map((e)=>e.getBoundingClientRect().height);return a.length+'|'+a.every((h)=>h>=$lo&&h<=$hi)+'|'+a.join(',')")"
+  check "#351 $w article source link box is $lo to $hi px tall (44px rows under 768, the 29.35px row pitch from it)" "got $got" test "$(echo "$got" | cut -d'|' -f2)" = true -a "${got%%|*}" -ge 1
+  got="$(ev "const a=document.querySelector('$SRC_ART');const li=a.closest('li');return getComputedStyle(a).minWidth+'|'+getComputedStyle(li).alignItems")"
+  check "#337 $w a source link has no min-width of its own and its row aligns centre" "got $got" eq "$got" "auto|center"
+  got="$(ev "${HIT/SEL/$SRC_ART}")"
+  check "#351 $w every 3px of each article source row, underline included, hits its own link" "got $got" test "${got##*|}" = 0 -a "$(echo "$got" | cut -d'|' -f2)" -ge 6 -a "${got%%|*}" -ge 1
   [ "$w" = 1440 ] && { got="$(ev "const l=[...document.querySelectorAll('section[aria-label=Sources] li')].map((e)=>Math.round(e.getBoundingClientRect().height*10)/10);return l.length+'|'+l.every((h)=>h<=21)")"
-  check "#317 $w article source rows stay 20.6px (reference), the 44px hit box is the link's padding" "got $got" test "${got#*|}" = true -a "${got%%|*}" -ge 1; }
+  check "#317 $w article source rows stay 20.6px (reference), the hit box is the link's padding" "got $got" test "${got#*|}" = true -a "${got%%|*}" -ge 1; }
   fresh /design "$w" 900 light
-  got="$(ev "const a=[...document.querySelectorAll('main ul li a')].filter((e)=>e.closest('li')&&e.closest('ul')).map((e)=>{const r=e.getBoundingClientRect();return r.width>=43.5&&r.height>=43.5});return a.length+'|'+a.every(Boolean)")"
-  check "#317 $w /design Sources links are at least 44 x 44" "got $got" test "${got#*|}" = true -a "${got%%|*}" -ge 1
+  got="$(ev "const a=[...document.querySelectorAll('$SRC_DES')].map((e)=>e.getBoundingClientRect().height);return a.length+'|'+a.every((h)=>h>=$lo&&h<=$hi)+'|'+a.join(',')")"
+  check "#351 $w /design source link box is $lo to $hi px tall" "got $got" test "$(echo "$got" | cut -d'|' -f2)" = true -a "${got%%|*}" -ge 2
+  got="$(ev "${HIT/SEL/$SRC_DES}")"
+  check "#351 $w every 3px of each /design source row, underline included, hits its own link" "got $got" test "${got##*|}" = 0 -a "$(echo "$got" | cut -d'|' -f2)" -ge 12 -a "${got%%|*}" -ge 2
 done
-
-# --- #317 round 2: the 44px link box must win every hit test, and /design rows are the reference 20.6px at 1440 ---------------
-fresh /writing/system-design-for-data-engineers 375 812 light
-got="$(ev "const a=document.querySelector('section[aria-label=Sources] li a');a.scrollIntoView({block:'center'});await new Promise((r)=>setTimeout(r,200));const r=a.getBoundingClientRect();let hit=0,n=0;for(let x=r.left+2;x<r.right-1;x+=r.width/11)for(let y=r.top+1;y<r.bottom;y+=r.height/12){n++;const e=document.elementFromPoint(x,y);if(e&&a.contains(e))hit++}return hit+'/'+n")"
-check "#317 375 every sample inside the first source link's 44px box hits the link (wrapped ref text lies under it)" "got $got" test "${got%%/*}" = "${got##*/}" -a "${got##*/}" -ge 100
 fresh /design 1440 900 light
 got="$(ev "const l=[...document.querySelectorAll('main ul li')].map((e)=>Math.round(e.getBoundingClientRect().height*10)/10);const y=[...document.querySelectorAll('main ul li')].map((e)=>e.getBoundingClientRect().top);const pitch=y.slice(1).map((v,i)=>Math.round((v-y[i])*10)/10);return l.length+'|'+l.every((h)=>h<=21)+'|'+pitch.every((p)=>p>=29.3&&p<=29.5)+'|'+l.join(',')+'|'+pitch.join(',')")"
-check "#317 1440 /design Sources rows are 20.6px with pitch 29.4px (reference), links keep a 44px box" "got $got" test "$(echo "$got" | cut -d'|' -f2,3)" = 'true|true' -a "${got%%|*}" -ge 2
+check "#317 1440 /design Sources rows are 20.6px with pitch 29.4px (reference)" "got $got" test "$(echo "$got" | cut -d'|' -f2,3)" = 'true|true' -a "${got%%|*}" -ge 2
 
 # --- #314 round 3: breakpoints measured on sourcetms.com (640, 700, 767: pt 84, pb 28, 28px gutter; 768 up: pb 35, columns) ---
 for w in 640 700 767; do
@@ -134,12 +142,25 @@ for pair in 768:467.5 1023:616.4 1100:666.5 1440:711.5; do
   check "#314 $w footer is pt 84, pb 35, columns inside the viewport, Elsewhere at x $want (reference)" "got $got" eq "$got" "84px|35px|true|true|$want"
 done
 
-# --- #314 round 3: the phone article dock must not cover the footer's last row (dock is fixed, 78px from the window bottom) ---
-fresh /writing/system-design-for-data-engineers 375 812 light
-ab scroll down 99999 >/dev/null 2>&1
-ab wait 400 >/dev/null 2>&1
-got="$(ev "const c=document.querySelector('footer [data-footer-copy-row]').getBoundingClientRect(),d=document.querySelector('[data-dock]').getBoundingClientRect();return Math.round(c.bottom)+'|'+Math.round(d.top)+'|'+(c.bottom<=d.top)")"
-check "#314 375 article, scrolled to the end: the footer's copyright row ends above the dock" "got $got" test "${got##*|}" = true
-ab screenshot "$SHOTS_DIR/footer-375-article-dock.png" >/dev/null 2>&1
+# --- #314 round 3 / #336: the article dock (fixed, 16px above the window bottom, hidden from 1280) must not cover the footer's last row --
+# Footer pb on dock pages below 1280 = dock height + its 16px offset + the reference 28px; from 1280 and on pages without a dock it is the reference's.
+for w in 375 768 1023 1279; do
+  fresh /writing/system-design-for-data-engineers "$w" 812 light
+  got="$(ev "for(let i=0;i<60;i++){scrollTo(0,document.documentElement.scrollHeight);await new Promise((r)=>setTimeout(r,100));if(Math.ceil(scrollY+innerHeight)>=document.documentElement.scrollHeight)break}const c=document.querySelector('footer [data-footer-copy-row]').getBoundingClientRect(),d=document.querySelector('[data-dock]').getBoundingClientRect(),pb=parseFloat(getComputedStyle(document.querySelector('footer')).paddingBottom);return Math.round(c.bottom)+'|'+Math.round(d.top)+'|'+(c.bottom<=d.top)+'|'+(Math.round(pb)===Math.round(d.height)+16+28)+'|'+pb")"
+  check "#336 $w article scrolled to the end: the copyright row ends above the dock and the footer pb is dock height + 16 + 28" "got $got" test "$(echo "$got" | cut -d'|' -f3,4)" = 'true|true'
+  [ "$w" = 375 ] && ab screenshot "$SHOTS_DIR/footer-375-article-dock.png" >/dev/null 2>&1
+done
+for pair in 1280:35 1440:35; do
+  w="${pair%%:*}"
+  fresh /writing/system-design-for-data-engineers "$w" 900 light
+  got="$(ev "const f=getComputedStyle(document.querySelector('footer')).paddingBottom,d=document.querySelector('[data-dock]');return f+'|'+(!d||d.offsetParent===null)")"
+  check "#336 $w article (dock hidden from 1280): footer pb stays the reference ${pair##*:}px" "got $got" eq "$got" "${pair##*:}px|true"
+done
+for pair in 375:28 1279:35; do
+  w="${pair%%:*}"
+  fresh /about "$w" 812 light
+  got="$(ev "return getComputedStyle(document.querySelector('footer')).paddingBottom+'|'+(document.querySelector('[data-dock]')===null)")"
+  check "#336 $w /about has no dock: footer pb stays the reference ${pair##*:}px" "got $got" eq "$got" "${pair##*:}px|true"
+done
 
 [ "$failed" = 0 ] && echo "ALL PASS" || { echo "SOME FAILED"; exit 1; }
