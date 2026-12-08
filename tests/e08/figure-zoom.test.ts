@@ -9,7 +9,7 @@ const img = (over: Record<string, unknown> = {}) =>
   createElement('img', { src: '/w/a/board.webp', alt: 'A board', width: 984, height: 756, loading: 'lazy', decoding: 'async', ...over });
 const figure = (child: unknown = img()) => renderToStaticMarkup(createElement(mdxComponents.Figure, { caption: 'cap' }, child as never));
 const tags = (markup: string, name: string) => markup.match(new RegExp(String.raw`<${name}\b[^>]*>`, 'g')) ?? [];
-const attr = (tag: string, name: string) => tag?.match(new RegExp(String.raw`\s${name}="([^"]*)"`))?.[1];
+const attr = (tag: string, name: string) => tag?.match(new RegExp(String.raw`\s${name}="([^"]*)"`, 'i'))?.[1];
 
 describe('figure larger view', () => {
   it('wraps the inline image in a button that targets the popover panel', () => {
