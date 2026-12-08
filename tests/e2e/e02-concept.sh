@@ -369,6 +369,39 @@ for w in 375 1280; do
   got="$(printf '%s' "$STACK" | ev)"
   check "#330 at $w: stacked on consecutive lines, a sample hitting the other trigger lies inside its own box, 1px for pixel snapping (ok|offending samples)" "got $got" eq "${got%%|*}" true
 done
+# --- #330 on the real article: real paragraph metrics (17px, 35px trigger boxes over a 28px line pitch) overlap by 6.8px ---
+# Needs the real content on REAL_BASE_URL (default http://localhost:3101: a production build or dev server without CONTENT_DIR).
+read -r -d '' REAL <<'JS'
+const bs = [...document.querySelectorAll('button[data-concept]')];
+const bad = [];
+let pairs = 0;
+for (const a of bs) {
+  a.scrollIntoView({ block: 'center' });
+  await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+  for (const b of bs) for (const u of a.getClientRects()) for (const l of b.getClientRects()) {
+    const lo = Math.max(u.left, l.left), hi = Math.min(u.right, l.right);
+    if (a === b || !(l.top > u.top && l.top < u.bottom && lo < hi)) continue;
+    pairs++;
+    const cx = (lo + hi) / 2, cy = (u.top + u.bottom) / 2;
+    for (let d = -22; d < 22; d++) if (document.elementFromPoint(cx, cy + d) === b && !(cy + d >= l.top - 1 && cy + d < l.bottom + 1)) bad.push(a.dataset.concept + '>' + b.dataset.concept + d);
+  }
+}
+return (bad.length === 0) + '|' + pairs + '|' + bad.join(',');
+JS
+REAL_BASE_URL="${REAL_BASE_URL:-http://localhost:3101}"
+if [ "$(curl -s -o /dev/null -w '%{http_code}' "$REAL_BASE_URL/writing/coinbase-streaming-platform")" = 200 ]; then
+  SAVED_BASE="$BASE_URL" SAVED_ARTICLE="$ARTICLE"
+  BASE_URL="$REAL_BASE_URL" ARTICLE=/writing/coinbase-streaming-platform
+  for w in 375 1280; do
+    fresh "$w" 812 light
+    got="$(printf '%s' "$REAL" | ev)"
+    check "#330 at $w on the real article: no pad-on-pad hit between triggers on consecutive lines (ok|pairs|offending)" "got $got" eq "${got%%|*}" true
+    [ "$w" = 1280 ] && check "#330 at 1280: the real article has >= 1 stacked trigger pair, so zero samples fail" "got $got" ge "$(echo "$got" | cut -d'|' -f2)" 1
+  done
+  BASE_URL="$SAVED_BASE" ARTICLE="$SAVED_ARTICLE"
+else
+  echo "FAIL #330 real article: $REAL_BASE_URL/writing/coinbase-streaming-platform is not served (run the site on real content, port 3101, or set REAL_BASE_URL)"; failed=1
+fi
 fresh 375 812 light
 check "no horizontal scroll at 375" "" eq "$(ev "return document.documentElement.scrollWidth<=innerWidth")" true
 check "no console errors (hydration included)" "" eq "$(ab console 2>/dev/null | grep -c '^\[error\]')" 0
