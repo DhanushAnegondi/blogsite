@@ -121,6 +121,8 @@ for w in 375 1440; do
   fresh /design "$w" 900 light
   got="$(ev "const a=[...document.querySelectorAll('$SRC_DES')].map((e)=>e.getBoundingClientRect().height);return a.length+'|'+a.every((h)=>h>=$lo&&h<=$hi)+'|'+a.join(',')")"
   check "#351 $w /design source link box is $lo to $hi px tall" "got $got" test "$(echo "$got" | cut -d'|' -f2)" = true -a "${got%%|*}" -ge 2
+  [ "$w" = 375 ] && { got="$(ev "const a=[...document.querySelectorAll('$SRC_DES')].map((e)=>e.getBoundingClientRect().width);return a.length+'|'+a.every((x)=>x>=43.5)+'|'+a.join(',')")"
+  check "#351 375 /design source links are at least 44px wide (a short title such as Inter keeps its own min width; article repo names never need it)" "got $got" test "$(echo "$got" | cut -d'|' -f2)" = true -a "${got%%|*}" -ge 2; }
   got="$(ev "${HIT/SEL/$SRC_DES}")"
   check "#351 $w every 3px of each /design source row, underline included, hits its own link" "got $got" test "${got##*|}" = 0 -a "$(echo "$got" | cut -d'|' -f2)" -ge 12 -a "${got%%|*}" -ge 2
 done
