@@ -1,9 +1,7 @@
 import type { ReactNode } from 'react';
 import type { Article, Series } from '../../content';
-import Cover from '../art/cover';
 import { PROSE } from '../prose';
 import { formatDate } from '../shell/index-row';
-import Breadcrumbs from './breadcrumbs';
 import Dock from './dock';
 import EndCard from './end-card';
 import ProgressBar from './progress-bar';
@@ -15,7 +13,7 @@ export interface ArticleLayoutProps {
   article: Article;
   /** Every published Article, newest first, for the end card's next read. */
   articles: readonly Article[];
-  /** Every Series; the Article's own one gives the breadcrumb and the meta line. */
+  /** Every Series; the Article's own one gives the meta line's series token. */
   series: readonly Series[];
   /** The compiled MDX body. */
   children: ReactNode;
@@ -34,6 +32,13 @@ function seriesPosition(article: Article, series: Series | undefined): string | 
 /** The meta line's tokens that must not split: the date, "x of n" and "N min read". The series title may wrap. */
 const KEEP = 'whitespace-nowrap';
 
+/** The reference's dot between meta tokens: gray-10 at 40%, decorative. */
+const Dot = () => (
+  <span aria-hidden="true" className="text-gray-10/40">
+    •
+  </span>
+);
+
 /**
  * The article template (E02-REQ-01..04, 17..19, 22, 32) on the sourcetms note page (docs/references/sourcetms.md 7,
  * issue 190). Server-rendered and static: nothing here ships client JS. Each reading aid sits in its final slot so the story
@@ -41,8 +46,8 @@ const KEEP = 'whitespace-nowrap';
  *
  * The text fills the shell's content column (the shell owns the gutters). From 1280 the shell's aside column is as wide
  * as the rail, and "In this post" sits there, 40px right of the text; below 1280 the dock holds it instead (D1).
- * One 96x120 cover box beside the title at every width, sized before the image loads (CLS 0), so the header keeps the
- * reference's height and the LCP stays text (D3).
+ * The header is the h1 and one meta line, as on the reference note (issue 251): no breadcrumbs, no cover, no dek.
+ * The meta line's gaps are px (the reference's 14px rem: 3.5px 8.75px, 10.5px from lg) because --spacing stays 4px.
  * The meta line is gray-11, not the reference's gray-10: our Radix gray-10 is 3.7:1 light / 4.46:1 dark on gray-1 (AA 4.5).
  */
 export default function ArticleLayout({ article, articles, series, children }: ArticleLayoutProps) {
@@ -52,11 +57,14 @@ export default function ArticleLayout({ article, articles, series, children }: A
     <main id="main" className="relative w-full">
       <ProgressBar target={ARTICLE_BODY} />
       <article className="min-w-0">
-        <Breadcrumbs series={{ slug: article.series, title: own?.title ?? article.series }} article={{ slug: article.slug, title: article.title }} />
-        <header className="mt-7 mb-9 grid grid-cols-[minmax(0,1fr)_96px] items-start gap-6">
-          <div className="min-w-0">
-            <Title title={article.title} summary={article.summary} />
-            <p className="mt-[7px] text-ui text-gray-11 tabular-nums">
+        <header className="mt-7 mb-[35px]">
+          <Title title={article.title} />
+          <p className="mt-[10.5px] flex flex-wrap items-center gap-x-[8.75px] gap-y-[3.5px] text-ui text-gray-11 lg:gap-x-[10.5px]">
+            <time className={KEEP} dateTime={article.date}>{`${formatDate(article.date)}, ${article.date.slice(0, 4)}`}</time>
+            <Dot />
+            <span className={KEEP}>{`${article.readMinutes} min read`}</span>
+            <Dot />
+            <span>
               {own?.title ?? article.series}
               {position && (
                 <>
@@ -64,13 +72,8 @@ export default function ArticleLayout({ article, articles, series, children }: A
                   <span className={KEEP}>{position}</span>
                 </>
               )}
-              {' · '}
-              <time className={KEEP} dateTime={article.date}>{`${formatDate(article.date)}, ${article.date.slice(0, 4)}`}</time>
-              {' · '}
-              <span className={KEEP}>{`${article.readMinutes} min read`}</span>
-            </p>
-          </div>
-          <Cover slug={article.slug} title={article.title} variant="phone" />
+            </span>
+          </p>
         </header>
         <div data-article-body className={`${PROSE} [overflow-wrap:anywhere] [&>p:first-of-type]:text-lead [&>p:first-of-type]:text-gray-12`}>
           {children}

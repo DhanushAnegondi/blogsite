@@ -34,4 +34,37 @@ describe('article meta line (#196)', () => {
   it('keeps "x of n" on one line for a series member', async () => {
     expect(await nowrapTokens('first-post')).toContain('1 of 3');
   }, 60_000);
+
+  // #251: the sourcetms note header is the h1 and one meta line, nothing else.
+  const page = async (slug: string): Promise<string> => {
+    const { default: ArticlePage } = await import('../../app/writing/[slug]/page');
+    return renderToStaticMarkup((await ArticlePage({ params: Promise.resolve({ slug }) })) as ReactElement);
+  };
+  const strip = (html: string) => html.replace(/<style[\s\S]*?<\/style>|<[^>]+>/g, '');
+
+  it.each(['uj1-fixture', 'first-post'])('header holds only the h1 and the meta line (#251) on %s', async (slug) => {
+    const html = await page(slug);
+    const header = html.match(/<article[\s\S]*?<header[^>]*>([\s\S]*?)<\/header>/)?.[1] ?? '';
+    expect(header.match(/<h1[ >]/g)).toHaveLength(1);
+    expect(header.match(/<p[ >]/g)).toHaveLength(1);
+    expect(html).not.toContain('aria-label="Breadcrumb"');
+    expect(header).not.toContain('Cover for');
+    expect(strip(header.match(/<p[\s\S]*?<\/p>/)![0])).toMatch(/^[A-Z][a-z]{2} [0-9]{1,2}, [0-9]{4}.*[0-9]+ min read/);
+  }, 60_000);
+
+  // #309: the reference's meta line has gap 3.5px 8.75px (10.5px from lg) and normal digits; our --spacing is 4px, so px values.
+  it.each(['uj1-fixture', 'first-post'])('the meta line gap and digits match the reference (#309) on %s', async (slug) => {
+    const cls = (await page(slug)).match(/<header[\s\S]*?<p class="([^"]*)"/)![1].split(' ');
+    expect(cls).toEqual(expect.arrayContaining(['gap-x-[8.75px]', 'gap-y-[3.5px]', 'lg:gap-x-[10.5px]']));
+    expect(cls).not.toContain('tabular-nums');
+  }, 60_000);
+
+  it('names the series with its place for a member, the series alone for a non-member (#251)', async () => {
+    const member = strip((await page('first-post')).match(/<header[\s\S]*?<\/header>/)![0]);
+    expect(member).toContain('Pipelines');
+    expect(member).toContain('1 of 3');
+    const loner = strip((await page('uj1-fixture')).match(/<header[\s\S]*?<\/header>/)![0]);
+    expect(loner).toContain('Pipelines');
+    expect(loner).not.toMatch(/[0-9]+ of [0-9]+/);
+  }, 60_000);
 });

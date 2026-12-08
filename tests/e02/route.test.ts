@@ -60,18 +60,14 @@ describe('article route', () => {
     expect(first).toEqual(['getting-trades-in', 'reading-the-topic', 'quality-gates', 'what-a-gate-checks', 'what-broke', 'what-i-would-change']);
   });
 
-  it('renders the title, the meta line, the body and a fixed-size cover', async () => {
+  it('renders the title, the meta line and the body', async () => {
     const html = await renderPage('uj1-fixture');
     expect(html.match(/<h1[ >]/g)).toHaveLength(1);
     expect(plain(html.match(/<h1[^>]*>.*?<\/h1>/)![0])).toBe('Streaming trades through one laptop'); // words are spans (#52)
-    expect(plain(html)).toContain('Live trades into Kafka and Spark on one machine'); // summary
     // Series title, date and read time from the word count (1,100-word fixture: 6 min, AD-5).
-    expect(html.replace(/<[^>]+>/g, '')).toContain('Pipelines · Nov 21, 2026 · 6 min read'); // #190 D3: Mon D, YYYY
+    expect(html.replace(/<[^>]+>/g, '')).toMatch(/Nov 21, 2026\W*6 min read\W*Pipelines/); // #251: date, read time, then the series
     expect(html).toMatch(/<time[^>]*datetime="2026-11-21"/i); // with its nowrap class (#196)
     expect(html).toMatch(/data-article-body/);
-    // #190 D3: one 96x120 cover box at every width, sized before the image loads (E02-REQ-18).
-    const covers = [...html.matchAll(/aria-label="Cover for Streaming trades through one laptop"[^>]*style="([^"]*)"/g)].map((m) => m[1]);
-    expect(covers).toEqual(['width:96px;height:120px']);
     // #190: the sourcetms type (docs/references/sourcetms.md 7): no Pirata drop cap, the h1 on the 18px desktop token.
     const body = html.match(/<div data-article-body[^>]*class="([^"]*)"/)?.[1] ?? '';
     expect(body).not.toMatch(/first-letter|font-display|drop-cap/);
@@ -110,9 +106,8 @@ describe('article route', () => {
 
     // Breadcrumbs left the stub list with #2: tests/e02/breadcrumbs.test.ts owns them.
 
-    const title = renderToStaticMarkup(createElement(Title, { title: article.title, summary: article.summary }));
+    const title = renderToStaticMarkup(createElement(Title, { title: article.title }));
     expect(plain(title.match(/<h1[^>]*>.*?<\/h1>/)![0])).toBe(article.title);
-    expect(plain(title)).toContain(article.summary);
     expect(title).not.toMatch(/<a\b|<button\b/); // words are spans (#52), never links or controls
   });
 
