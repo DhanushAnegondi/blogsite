@@ -1,5 +1,5 @@
-// #242 #245 #248 #262: a figure image opens a larger view (popover API, no script) where its smallest label prints at 9px or more.
-// Browser checks (open, Esc, focus back, frame) are in tests/e2e/article.sh.
+// #242 #245 #248 #262 #303 #304 #305 #307: a figure image opens a larger view, a modal dialog opened by invoker commands (no script),
+// where its smallest label prints at 9px or more. Browser checks (open, Esc, focus back, wheel, Tab, Close in view) are in tests/e2e/article.sh.
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
@@ -12,14 +12,17 @@ const tags = (markup: string, name: string) => markup.match(new RegExp(String.ra
 const attr = (tag: string, name: string) => tag?.match(new RegExp(String.raw`\s${name}="([^"]*)"`, 'i'))?.[1];
 
 describe('figure larger view', () => {
-  it('wraps the inline image in a button that targets the popover panel', () => {
+  it('wraps the inline image in a button that opens a modal dialog by invoker command, named "Larger view: <alt>" (#307)', () => {
     const m = figure();
     const [button] = tags(m, 'button');
-    const [panel] = tags(m, 'div').filter((t) => / popover/.test(t));
+    const [dialog] = tags(m, 'dialog');
     expect(attr(button, 'type')).toBe('button');
-    expect(attr(button, 'popovertarget')).toBeTruthy();
-    expect(attr(button, 'popovertarget')).toBe(attr(panel, 'id'));
-    expect(attr(panel, 'popover')).toBe('auto');
+    expect(attr(button, 'command')).toBe('show-modal');
+    expect(attr(button, 'commandfor')).toBeTruthy();
+    expect(attr(button, 'commandfor')).toBe(attr(dialog, 'id'));
+    expect(attr(button, 'aria-label')).toBe('Larger view: A board');
+    expect(attr(dialog, 'closedby')).toBe('any');
+    expect(m).not.toMatch(/popover/);
   });
 
   it('keeps the inline image lazy with its own width and height, and puts a second copy in the panel', () => {
@@ -40,15 +43,24 @@ describe('figure larger view', () => {
     expect(Number(attr(big, 'height')) / Number(attr(big, 'width'))).toBeCloseTo(557 / 717, 2);
   });
 
-  it('has a Close button and a full-size scrim button that hide the panel; Close takes focus when it opens', () => {
+  it('has a Close button that closes the dialog and takes focus when it opens; the scrim is the dialog backdrop, not a button (#305)', () => {
     const m = figure();
-    const [opener, scrim, close] = tags(m, 'button');
-    for (const hide of [scrim, close]) {
-      expect(attr(hide, 'popovertarget')).toBe(attr(opener, 'popovertarget'));
-      expect(attr(hide, 'popovertargetaction')).toBe('hide');
-    }
+    const [opener, close] = tags(m, 'button');
+    expect(tags(m, 'button')).toHaveLength(2);
+    expect(attr(close, 'command')).toBe('close');
+    expect(attr(close, 'commandfor')).toBe(attr(opener, 'commandfor'));
     expect(close).toMatch(/\sautofocus/);
-    expect(attr(scrim, 'tabindex')).toBe('-1'); // a click on the scrim is a click on a button, so focus stays in the panel and goes back
+  });
+
+  it('keeps Close outside the scrolling child, and the wheel on the dialog off Lenis (#303 #304)', () => {
+    const m = figure();
+    const [dialog] = tags(m, 'dialog');
+    const scroller = tags(m, 'div').find((t) => /overflow-auto/.test(t)) ?? '';
+    expect(dialog).toMatch(/\sdata-lenis-prevent/);
+    expect(dialog).not.toMatch(/overflow-auto/);
+    expect(scroller).toMatch(/overscroll-contain/);
+    expect(m.indexOf('>Close<')).toBeLessThan(m.indexOf(scroller));
+    expect(m.indexOf(scroller)).toBeLessThan(m.lastIndexOf('<img'));
   });
 
   it('leaves a figure with no image as a plain figure', () => {
