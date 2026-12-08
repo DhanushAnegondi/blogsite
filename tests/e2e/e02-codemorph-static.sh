@@ -167,8 +167,9 @@ for theme in "light none" "dark none" "dark light"; do
   got="$(printf '%s' "$RING" | ev)"
   check "#263 focus ring on the code box, OS $1, stored $2: 2px solid ($got)" "" eq "$(echo "$got" | grep -c '^region solid 2px')" 1
   check "#263 focus ring contrast >= 3 on the block, OS $1, stored $2" "$got" ge "${got##*ratio=}" 3
-  got="$(ev "const a = $BOX, r = a.getBoundingClientRect(), g = parseFloat(getComputedStyle(a).outlineOffset) + parseFloat(getComputedStyle(a).outlineWidth); return r.left - g >= 0 && r.right + g <= innerWidth")"
-  check "#263 the ring is not cut off by the viewport sides at 375" "got $got" eq "$got" true
+  # the ring is drawn outside the box (offset + width) and an ancestor that clips (overflow not visible) can cut it off
+  got="$(ev "const a = $BOX, cs = getComputedStyle(a), r = a.getBoundingClientRect(), g = parseFloat(cs.outlineOffset) + parseFloat(cs.outlineWidth); for (let p = a.parentElement; p; p = p.parentElement) { const o = getComputedStyle(p); if (o.overflowX === 'visible' && o.overflowY === 'visible') continue; const c = p.getBoundingClientRect(); if (r.left - g < c.left - 0.5 || r.right + g > c.right + 0.5 || r.top - g < c.top - 0.5 || r.bottom + g > c.bottom + 0.5) return 'clipped by ' + p.tagName + '.' + p.className.slice(0, 30); } return 'visible'")"
+  check "#263 the ring on the code box is not clipped by any ancestor, OS $1, stored $2" "got $got" eq "$got" visible
 done
 fresh "$ARTICLE" 375 812 light
 ab press Tab >/dev/null 2>&1
