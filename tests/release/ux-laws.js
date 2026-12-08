@@ -226,6 +226,142 @@
       }
       return out('FAIL', `typo=${t.typo} word=${t.word} heading=${t.title} not listed; Headings rows=${seen.length}`);
     },
+
+    // --- part b: Doherty (response and loader timing) and Jakob (the keys and Back a reader already knows) ---------------
+
+    // One recorder per page load (soft navigations keep `window`, so it survives a click on a rail link). t0 = the first
+    // click or non-modifier keydown after reset(); t1 = the first DOM change after it. clicks / ins / ready feed the loader laws:
+    // a click, the route loader node inserted, the pathname changing (the route committed).
+    arm() {
+      if (window.__uxr) return 'armed';
+      const r = (window.__uxr = { t0: null, t1: null, clicks: [], ins: [], ready: [], path: location.pathname });
+      const input = (e) => {
+        if (e.type === 'click') r.clicks.push(performance.now());
+        if (r.t0 === null && !['Control', 'Meta', 'Shift', 'Alt'].includes(e.key ?? '')) r.t0 = performance.now();
+      };
+      window.addEventListener('click', input, true);
+      window.addEventListener('keydown', input, true);
+      new MutationObserver((ms) => {
+        const t = performance.now();
+        if (r.t0 !== null && r.t1 === null) r.t1 = t;
+        for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1 && n.matches('[data-route-loader]')) r.ins.push(t);
+        if (location.pathname !== r.path) {
+          r.path = location.pathname;
+          r.ready.push(t);
+        }
+      }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+      return 'armed';
+    },
+    reset() {
+      Object.assign(window.__uxr, { t0: null, t1: null });
+      return 'reset';
+    },
+    // Doherty: from the input to the first DOM or attribute change, under 400ms. Waits (limit 3s) for the change.
+    async respond() {
+      const r = window.__uxr;
+      for (let i = 0; i < 60 && r.t1 === null; i++) await sleep(50);
+      if (r.t0 === null) return out('FAIL', 'the click or key never reached the page');
+      if (r.t1 === null) return out('FAIL', 'no DOM change within 3s of the input');
+      const ms = Math.round(r.t1 - r.t0);
+      return out(ms < 400 ? 'PASS' : 'FAIL', `first change ${ms}ms after the input, limit 400`);
+    },
+    // Doherty, slow side: one click on a throttled route inserts the loader once, at the 300ms gate (not before), and the
+    // route commits after it. Times are ms from the click.
+    loaderSlow() {
+      const r = window.__uxr;
+      const c = r.clicks.at(-1);
+      const ins = r.ins.map((t) => Math.round(t - c));
+      const ready = r.ready.map((t) => Math.round(t - c));
+      const ok = ins.length === 1 && ins[0] >= 299 && ins[0] <= 600 && ready.length >= 1 && ready[0] >= ins[0];
+      return out(ok ? 'PASS' : 'FAIL', `loader inserted ${ins.length}x at [${ins}]ms, route committed at [${ready}]ms, want one insert in 299..600ms before the commit`);
+    },
+    // Doherty, fast side: `want` clicks (and `want + 2` commits with Back and Forward) never insert the loader.
+    loaderFast(want) {
+      const r = window.__uxr;
+      const slowest = Math.max(...r.ready.slice(0, r.clicks.length).map((t, i) => t - r.clicks[i]));
+      const ok = r.ins.length === 0 && r.clicks.length === want && r.ready.length === want + 2;
+      return out(ok ? 'PASS' : 'FAIL', `clicks=${r.clicks.length} commits=${r.ready.length} loader inserts=${r.ins.length} slowest commit ${Math.round(slowest)}ms`);
+    },
+
+    // Condition waits for the shell (limit 3s each).
+    async until(fn, ms = 3000) {
+      for (let i = 0; i < ms / 50; i++) {
+        if (fn()) return true;
+        await sleep(50);
+      }
+      return false;
+    },
+    async attrIs(selector, name, value) {
+      const got = () => document.querySelector(selector)?.getAttribute(name) ?? '';
+      const ok = await api.until(() => got() === value);
+      return out(ok ? 'PASS' : 'FAIL', `${selector} ${name}=${got() || 'none'} want ${value}`);
+    },
+    // Mark the first usable match, so `ab click '[data-ux-target]'` has one target when the page holds many.
+    mark(selector) {
+      document.querySelectorAll('[data-ux-target]').forEach((e) => e.removeAttribute('data-ux-target'));
+      const e = [...document.querySelectorAll(selector)].find((x) => visible(x) && !x.disabled && !x.closest('[inert]'));
+      e?.setAttribute('data-ux-target', '');
+      return e ? 'ok' : 'none';
+    },
+    // The first nav link that leaves this route.
+    markNav() {
+      document.querySelectorAll('[data-ux-target]').forEach((e) => e.removeAttribute('data-ux-target'));
+      const e = [...document.querySelectorAll(NAV())].find((a) => (new URL(a.href).pathname.replace(/\/+$/, '') || '/') !== path() && visible(a));
+      e?.setAttribute('data-ux-target', '');
+      return e ? 'ok' : 'none';
+    },
+    theme: () => document.documentElement.getAttribute('data-theme') ?? '',
+
+    // Jakob: Ctrl+K opens the palette with the input focused; Esc closes it.
+    async paletteOpen() {
+      const open = () => document.querySelector('dialog[data-palette-dialog][open]');
+      const ok = await api.until(() => open() && document.activeElement?.matches('[data-palette-input]'));
+      return out(ok ? 'PASS' : 'FAIL', ok ? 'dialog open, input focused' : `dialog open=${!!open()} focus=${document.activeElement ? sel(document.activeElement) : 'none'}`);
+    },
+    async paletteClosed() {
+      const ok = await api.until(() => !document.querySelector('dialog[data-palette-dialog][open]'));
+      return out(ok ? 'PASS' : 'FAIL', ok ? 'dialog closed' : 'dialog still open 3s after Esc');
+    },
+    async menuClosed() {
+      const ok = await api.until(() => document.querySelector('[data-menu-sheet]')?.dataset.open !== 'true');
+      return out(ok ? 'PASS' : 'FAIL', ok ? 'menu sheet closed' : 'menu sheet still open 3s after Esc');
+    },
+    // The wordmark (rail at 1440, top bar at 375) links to /.
+    wordmark() {
+      const a = [...document.querySelectorAll('a[data-wordmark]')].find((x) => visible(x) && !x.closest('[inert]'));
+      const h = a ? new URL(a.href).pathname : 'none';
+      return out(h === '/' ? 'PASS' : 'FAIL', `wordmark href=${h}`);
+    },
+
+    // Back restores the place: leave() notes scrollY and clicks the next-read link; backCheck() runs after `ab back`, waits
+    // (limit 10s) for scrollY to land within 50px of the note and hold still for two reads 100ms apart.
+    scrollTo60() {
+      scrollTo({ top: (document.documentElement.scrollHeight - innerHeight) * 0.6, behavior: 'instant' });
+      return 'ok';
+    },
+    leave() {
+      const a = document.querySelector('section[aria-label="End of article"] a[href^="/writing/"]');
+      if (!a) return 'none';
+      sessionStorage.setItem('__uxSaved', String(Math.round(scrollY)));
+      a.click();
+      return a.getAttribute('href');
+    },
+    async backCheck() {
+      const saved = Number(sessionStorage.getItem('__uxSaved'));
+      let prev = -1;
+      let same = 0;
+      for (let i = 0; i < 100 && !(same >= 2 && Math.abs(prev - saved) <= 50); i++) {
+        await sleep(100);
+        const y = Math.round(scrollY);
+        same = y === prev ? same + 1 : 0;
+        prev = y;
+      }
+      return out(saved > 0 && Math.abs(prev - saved) <= 50 ? 'PASS' : 'FAIL', `saved=${saved} after Back=${prev} diff=${Math.abs(prev - saved)} limit 50`);
+    },
+    inspectOpen() {
+      const d = document.querySelector('details[data-inspect]');
+      return d ? out(d.open ? 'PASS' : 'FAIL', `first inspect block open=${d.open}`) : out('SKIP', 'no inspect block on this article');
+    },
   };
   window.__ux = api;
 })();
