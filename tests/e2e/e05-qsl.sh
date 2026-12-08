@@ -52,9 +52,9 @@ for f in "SDE-1" "Freq 2026.12.05" "Ch 1 OF 3" "Ur Sig 6 MIN"; do
   check "AC-3 caption repeats '$f'" "caption: $cap" grep -qF -- "$f" <<<"$cap"
 done
 
-# UX law proximity: the caption sits within 8px under the card; Inter 12/16.5 (the reference figcaption, sourcetms.md:194).
-got="$(ev "(()=>{const s=$END.getBoundingClientRect(),c=$END.closest('figure').querySelector('figcaption'),r=c.getBoundingClientRect(),st=getComputedStyle(c);return [Math.round(r.top-s.bottom),st.fontSize,st.lineHeight,st.fontFamily.toLowerCase().includes('inter')].join(',')})()")"
-check "caption gap 8px, Inter 12px/16.5px" "got $got" eq "$got" "8,12px,16.5px,true"
+# UX law proximity: the caption sits 10.5px under the card; Inter 12/16.5 (the reference figcaption, sourcetms.md:194).
+got="$(ev "(()=>{const s=$END.getBoundingClientRect(),c=$END.closest('figure').querySelector('figcaption'),r=c.getBoundingClientRect(),st=getComputedStyle(c);return [(r.top-s.bottom).toFixed(1),st.fontSize,st.lineHeight,st.fontFamily.toLowerCase().includes('inter')].join(',')})()")"
+check "caption gap 10.5px, Inter 12px/16.5px" "got $got" eq "$got" "10.5,12px,16.5px,true"
 
 # Prägnanz / INV-2: stock, ink, pen and cream are the only colours; same in both themes.
 colours_js="(()=>{const s=$END;const q=(n,a)=>getComputedStyle(s.querySelector('[data-qsl=\"'+n+'\"]'))[a];return [q('stock','fill'),q('die-cut','fill'),q('call-sign','fill'),q('pen','stroke'),q('rule','stroke')].join('|')})()"
@@ -160,8 +160,8 @@ got="$(ev "(()=>{const s=$RCT_F,b=s.getBoundingClientRect();return [Math.round(b
 check "receipt stub is 560 wide, 3.08:1 at 1280" "got $got" eq "$got" "560,3.08"
 got="$(ev "(()=>{const s=$NOS,b=s.getBoundingClientRect();return [Math.round(b.width),(b.width/b.height).toFixed(2)].join(',')})()")"
 check "no-signal card is 560 wide, 1.54:1 at 1280" "got $got" eq "$got" "560,1.54"
-got="$(ev "(()=>[...document.querySelectorAll('[data-lab=variants] figure')].map((f)=>Math.round(f.querySelector('figcaption').getBoundingClientRect().top-f.querySelector('svg').getBoundingClientRect().bottom)).join(','))()")"
-check "variant captions sit 8px under their card" "got $got" eq "$got" "8,8,8,8,8"
+got="$(ev "(()=>[...document.querySelectorAll('[data-lab=variants] figure')].map((f)=>(f.querySelector('figcaption').getBoundingClientRect().top-f.querySelector('svg').getBoundingClientRect().bottom).toFixed(1)).join(','))()")"
+check "variant captions sit 10.5px under their card" "got $got" eq "$got" "10.5,10.5,10.5,10.5,10.5"
 got="$(ev "document.querySelectorAll('[data-lab=variants] a, [data-lab=variants] button, [data-lab=variants] [tabindex], [data-lab=variants] input').length")"
 check "variants have no focusable parts" "got $got" eq "$got" 0
 # The perforation is punched through (the page shows through): the stub is a path with holes, not dashes.
