@@ -4,7 +4,7 @@
 // the current one, which is darker and nothing else (weight stays 400). Hover and keyboard focus fade in the dot plate,
 // a ::before that is always there, on --dur-colour and --ease (0ms under reduced motion), so nothing comes and goes.
 // From 768px the link is the reference's 28px pitch and the whole pitch is its hit area (WCAG 2.5.8 asks 24px); under 768px
-// the menu sheet reuses it at 44px (Fitts), with the 28px plate inside. From 768px the plate runs to 9px short of the sidebar's
+// the menu sheet reuses it at 44px (Fitts), with the 28px plate inside. From 768px the plate runs to 10px short of the sidebar's
 // edge like the reference's (issue 202: 182 / 188 / 214px at 768 / 900 / 1280); the rail's 32px right padding absorbs the 22px.
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
