@@ -2,7 +2,8 @@
 # E08 release gate (#93) AC-1: every public route loads without a console error. Per route, a fresh load, then three buffers
 # are read: uncaught page errors (`ab errors`), console.error calls (`ab console`), and failed sub-resource requests
 # (`ab network requests`, 4xx/5xx; Chrome prints each as "Failed to load resource" in a real console, agent-browser's console
-# buffer does not). The route's own document is excluded: the 404 probe's expected 404 is not a console error.
+# buffer does not). The route's own document is left out of that third buffer, so a curl status check (status.sh) fails a route
+# whose document is not 200 (404 for /no-signal-probe), which the browser buffers cannot see.
 # Needs a production server for the full list: npm run build && npx next start -p 3102
 # Env: BASE_URL (default http://localhost:3101), ROUTES (space-separated override of the list from routes.ts, e.g.
 # ROUTES=/suggestions against a dev server with ENABLE_SUGGESTIONS=1).
@@ -11,6 +12,7 @@ set -uo pipefail
 
 BASE_URL="${BASE_URL:-http://localhost:3101}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
+. "$HERE/status.sh"
 SESSION="$(agent-browser session id --scope worktree --prefix rel-console-$$)"
 failed=0
 
@@ -27,6 +29,8 @@ fi
 
 ab open about:blank >/dev/null 2>&1
 for route in $routes; do
+  got="$(doc_status "$BASE_URL$route")"; want="$(want_status "$route")"
+  if [ "$got" != "$want" ]; then echo "FAIL console $route document answered $got, want $want"; failed=1; continue; fi
   ab console --clear >/dev/null 2>&1; ab errors --clear >/dev/null 2>&1; ab network requests --clear >/dev/null 2>&1
   ab open "$BASE_URL$route" >/dev/null 2>&1 || ab open "$BASE_URL$route" >/dev/null 2>&1
   ab wait --fn "document.readyState==='complete'" >/dev/null 2>&1

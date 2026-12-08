@@ -3,6 +3,7 @@
 # the document's scrollWidth does not exceed its clientWidth. (Not equality: html has scrollbar-gutter: stable, so
 # the root lays out 10px under the viewport and scrollWidth reads 10 below clientWidth on every page; overflow reads above.)
 # The pointer never moves, so no /design sticker exists during a measurement.
+# A route whose own document is not 200 (404 for /no-signal-probe) fails first (status.sh): the 404 page does not overflow.
 # A FAIL also prints the element reaching furthest right, so the bug issue has a culprit.
 # Needs a production server for the full list: npm run build && npx next start -p 3102
 # Env: BASE_URL (default http://localhost:3101), ROUTES (space-separated override of the list from routes.ts).
@@ -11,6 +12,7 @@ set -uo pipefail
 
 BASE_URL="${BASE_URL:-http://localhost:3101}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
+. "$HERE/status.sh"
 SESSION="$(agent-browser session id --scope worktree --prefix rel-widths-$$)"
 failed=0
 
@@ -28,6 +30,8 @@ fi
 
 ab open about:blank >/dev/null 2>&1
 for route in $routes; do
+  got="$(doc_status "$BASE_URL$route")"; want="$(want_status "$route")"
+  if [ "$got" != "$want" ]; then echo "FAIL width $route document answered $got, want $want"; failed=1; continue; fi
   for w in 320 375 768 1024 1440; do
     ab set viewport "$w" 900 >/dev/null 2>&1
     ab open "$BASE_URL$route" >/dev/null 2>&1 || ab open "$BASE_URL$route" >/dev/null 2>&1
