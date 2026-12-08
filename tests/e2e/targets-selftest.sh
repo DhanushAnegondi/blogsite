@@ -22,7 +22,7 @@ trap 'ab close >/dev/null 2>&1 || true' EXIT
 
 # shellcheck source=lib/targets.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib/targets.sh"
-assert_targets '[data-menu-button], [data-theme-toggle]' '[data-search]'
+assert_targets '[data-menu-button], [data-theme-toggle]' '[data-search].hover\:text-gray-12' # escaped class: the helper must keep the backslash (#233)
 
 [ "$failed" = 0 ] || { echo "targets-selftest: FAILED"; exit 1; }
 echo "targets-selftest: all passed"

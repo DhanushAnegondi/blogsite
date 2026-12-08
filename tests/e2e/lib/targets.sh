@@ -12,7 +12,7 @@
 assert_targets() { # assert_targets <selector>...
   local vp w h i n total seen presses sel q list res idx msg
   local sels=("$@") js="[" fails small
-  for sel in "${sels[@]}"; do q=${sel//\/\\}; q=${q//\"/\\\"}; js+="\"$q\","; done
+  for sel in "${sels[@]}"; do q=${sel//\\/\\\\}; q=${q//\"/\\\"}; js+="\"$q\","; done
   js+="]"
   for vp in "375 812" "1440 900"; do
     set -- $vp; w=$1; h=$2
