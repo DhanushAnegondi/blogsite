@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# E02 article h1 and summary stagger (#52): AC-1 keyframes (translateY 8px to 0, 400ms, 20ms offsets, at most 10), AC-2 opacity
+# E02 article h1 stagger (#52; the summary half left with issue 251): AC-1 keyframes (translateY 8px to 0, 400ms, 20ms offsets, at most 10), AC-2 opacity
 # never animated and the text painted at first paint, AC-3 accessible name, AC-4 no stagger on h2/h3, AC-5 reduced motion.
 # Run against the fixtures. A production server gives the real vitals (the LCP time bar applies only there):
 #   CONTENT_DIR=tests/fixtures/content npm run build && CONTENT_DIR=tests/fixtures/content npx next start -p 3104
@@ -46,9 +46,8 @@ echo "info  server: $([ "$PROD" = 1 ] && echo production || echo dev)"
 # getAnimations() lists them (a finished backwards-fill animation is no longer listed, so the load itself cannot be read).
 read -r -d '' PROBE <<'JS'
 const h1 = document.querySelector('h1');
-const summary = document.querySelector('h1 ~ p');
 const words = (el) => [...el.querySelectorAll('[data-stagger] > span')];
-const all = [...words(h1), ...words(summary)];
+const all = words(h1);
 const css = (el) => getComputedStyle(el);
 const before = {
   names: [...new Set(all.map((w) => css(w).animationName))].join('|'),
@@ -77,7 +76,7 @@ const info = (el) => {
     midTransform: ws[0] ? css(ws[0]).transform : 'none',
   };
 };
-const a = info(h1), b = info(summary);
+const a = info(h1);
 const entries = (type) => new Promise((res) => { const out = []; try { const o = new PerformanceObserver((l) => out.push(...l.getEntries())); o.observe({ type, buffered: true }); setTimeout(() => { out.push(...o.takeRecords()); o.disconnect(); res(out); }, 150); } catch (e) { res([]); } });
 const lcps = await entries('largest-contentful-paint');
 const lcp = lcps[lcps.length - 1];
@@ -86,15 +85,14 @@ const shifts = (await entries('layout-shift')).filter((s) => !s.hadRecentInput);
 const body = document.querySelector('[data-article-body]');
 return [
   'containers=' + document.querySelectorAll('[data-stagger]').length,
-  'h1Text=' + h1.textContent, 'sumText=' + summary.textContent,
+  'h1Text=' + h1.textContent,
   'bodyStagger=' + body.querySelectorAll('[data-stagger]').length,
   'headStagger=' + document.querySelectorAll('h2 [data-stagger], h3 [data-stagger], h2[data-stagger], h3[data-stagger]').length,
   'headAnims=' + document.getAnimations().filter((x) => x.effect && x.effect.target && x.effect.target.closest && x.effect.target.closest('h2, h3')).length,
   'names=' + before.names, 'opacities=' + before.opacities, 'displays=' + before.displays,
   'h1Words=' + a.words, 'h1Anims=' + a.anims, 'h1Props=' + a.props, 'h1From=' + a.from, 'h1To=' + a.to, 'h1Dur=' + a.dur, 'h1Ease=' + a.ease, 'h1Fill=' + a.fill,
   'h1Delays=' + a.delays, 'h1Step=' + a.step, 'h1Mid=' + a.midTransform,
-  'sumWords=' + b.words, 'sumAnims=' + b.anims, 'sumProps=' + b.props, 'sumDistinct=' + b.distinct, 'sumMax=' + b.max, 'sumStep=' + b.step,
-  'h1Opacity=' + css(h1).opacity + '/' + css(summary).opacity,
+  'h1Opacity=' + css(h1).opacity,
   'lcp=' + (!el ? 'none' : el === h1 || h1.contains(el) ? 'h1' : el.tagName.toLowerCase()), 'lcpMs=' + (lcp ? Math.round(lcp.startTime) : -1),
   'cls=' + shifts.reduce((t, s) => t + s.value, 0).toFixed(4),
   'wide=' + (document.documentElement.scrollWidth > innerWidth),
@@ -118,16 +116,14 @@ for tier in "1280 800" "375 812"; do
   fresh "$ARTICLE" "$1" "$2"
   got="$(printf '%s' "$PROBE" | ev)"
   echo "info  $tag: $got"
-  check "AC-1 $tag two staggered blocks only: the h1 and its summary" "got $(kv containers)" eq "$(kv containers)" 2
+  check "AC-1 $tag one staggered block only: the h1 (the meta line is plain text)" "got $(kv containers)" eq "$(kv containers)" 1
   check "AC-1 $tag h1: one animation per word ($(printf '%s' "$TITLE" | wc -w))" "words $(kv h1Words), animations $(kv h1Anims)" eq "$(kv h1Words)|$(kv h1Anims)" "5|5"
   check "AC-1 $tag h1 keyframes touch transform only" "got $(kv h1Props)" eq "$(kv h1Props)" transform
   check "AC-1 $tag h1 rises translateY(8px) to 0" "from $(kv h1From) to $(kv h1To)" eq "$(kv h1From)|$(kv h1To)" "translateY(8px)|translateY(0px)"
   check "AC-1 $tag h1 duration is 400ms on the site curve" "got $(kv h1Dur) $(kv h1Ease)" eq "$(kv h1Dur)|$(kv h1Ease)" "400|cubic-bezier(0.23, 1, 0.32, 1)"
   check "AC-1 $tag h1 word offsets are 0,20,40,60,80ms" "got $(kv h1Delays)" eq "$(kv h1Delays)" "0,20,40,60,80"
-  check "AC-1 $tag summary: one animation per word, transform only" "words $(kv sumWords), animations $(kv sumAnims), props $(kv sumProps)" eq "$(kv sumWords)|$(kv sumAnims)|$(kv sumProps)" "$(kv sumWords)|$(kv sumWords)|transform"
-  check "AC-1 $tag summary has at most 10 offsets, 20ms apart, the last 180ms" "distinct $(kv sumDistinct), max $(kv sumMax), step $(kv sumStep)" eq "$(kv sumDistinct)|$(kv sumMax)|$(kv sumStep)" "10|180|20"
   check "AC-1 $tag the first word starts 8px low (transform in effect on replay)" "got $(kv h1Mid)" eq "$(kv h1Mid)" "matrix(1, 0, 0, 1, 0, 8)"
-  check "AC-2 $tag no word has opacity below 1 and the blocks are opacity 1" "got $(kv opacities) / $(kv h1Opacity)" eq "$(kv opacities)|$(kv h1Opacity)" "1|1/1"
+  check "AC-2 $tag no word has opacity below 1 and the h1 is opacity 1" "got $(kv opacities) / $(kv h1Opacity)" eq "$(kv opacities)|$(kv h1Opacity)" "1|1"
   check "AC-2 $tag the first-paint LCP is the h1 or a paragraph (text, and the probe returned data)" "got $(kv lcp)" eq "$([[ "$(kv lcp)" =~ ^(h1|p)$ ]] && echo ok)" ok
   [ "$PROD" = 1 ] && check "AC-2 $tag LCP under 2000ms" "got $(kv lcpMs)ms" eq "$(awk -v a="$(kv lcpMs)" 'BEGIN{print (a>=0 && a<2000) ? "ok" : "slow"}')" ok
   check "AC-2 $tag CLS is 0 (transform only)" "got $(kv cls)" eq "$(kv cls)" 0.0000
@@ -140,7 +136,7 @@ done
 fresh "$ARTICLE" 1280 800
 snap="$(ab snapshot 2>/dev/null)"
 check "AC-3 snapshot: heading level 1 named with the full title" "" eq "$(printf '%s' "$snap" | grep -c "heading \"$TITLE\" \[.*level=1")" 1
-# Scoped to the h1's subtree: the breadcrumb's last crumb names the page with the whole title (#2), which is not the h1.
+# Scoped to the h1's subtree.
 h1tree="$(printf '%s' "$snap" | awk -v t="heading \"$TITLE\" [" 'i && match($0,/^ */) && RLENGTH<=d {exit} i {print} index($0,t) && /level=1/ {i=1; match($0,/^ */); d=RLENGTH}')"
 check "AC-3 snapshot: the line is read once (one node per word, no hidden second copy)" "" eq "$(printf '%s' "$h1tree" | grep -c 'StaticText "Streaming"$')|$(printf '%s' "$h1tree" | grep -c "StaticText \"$TITLE\"")|$(printf '%s' "$snap" | grep -c 'StaticText "Streaming"$')" "1|0|1"
 ab screenshot "$SHOTS_DIR/stagger-1280.png" >/dev/null 2>&1
@@ -151,7 +147,7 @@ echo "info  shots: $SHOTS_DIR/stagger-1280.png $SHOTS_DIR/stagger-375.png"
 # --- AC-5: reduced motion renders the final state at once ---------------------------------------------------------------
 fresh "$ARTICLE" 1280 800 reduced
 read -r -d '' REDUCED <<'JS'
-const all = [...document.querySelectorAll('h1 [data-stagger] > span, h1 ~ p [data-stagger] > span')];
+const all = [...document.querySelectorAll('h1 [data-stagger] > span')];
 const css = (el) => getComputedStyle(el);
 for (const w of all) w.style.animation = 'none';
 void document.body.offsetWidth;
@@ -170,7 +166,7 @@ echo "info  reduced: $got"
 check "AC-5 reduced motion is on" "" eq "$(kv media)" true
 check "AC-5 every word has no animation and no transform, even on a replay" "names $(kv names), transforms $(kv transforms), anims $(kv anims)" eq "$(kv names)|$(kv transforms)|$(kv anims)" "none|none|0"
 check "AC-5 the text is whole and opaque" "text '$(kv text)', opacity $(kv opacities)" eq "$(kv text)|$(kv opacities)" "$TITLE|1"
-check "AC-5 words exist (the check is not vacuous)" "got $(kv words)" eq "$([ "$(kv words)" -ge 20 ] && echo ok)" ok
+check "AC-5 words exist (the check is not vacuous)" "got $(kv words)" eq "$([ "$(kv words)" -ge 5 ] && echo ok)" ok
 
 echo "---"
 if [ "$failed" = 0 ]; then echo "E02 stagger: all checks PASS"; else echo "E02 stagger: FAIL"; fi

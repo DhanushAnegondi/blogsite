@@ -2,10 +2,10 @@
 # E02 UJ-1 "Evaluate from a link", steps 1-6 (#57 AC-7, OKR-3; EXPERIENCE#uj-1 as restyled, no drop cap), run once in each
 # of four modes: mouse (1440), keyboard only (1440: Tab, Shift+Tab, Enter, Esc, PageDown), touch (iPhone 14: 390 wide,
 # hover:none, the CLI's narrowest touch device) and reduced motion (1440, mouse).
-#   1 LCP is text, never the cover. 2 breadcrumbs (last crumb aria-current=page); "In this post" beside the column at 1440,
-#   the dock under 1280. 3 scrolling fills the progress bar and moves the "In this post" mark (1440). 4 a concept card opens
+#   1 LCP is text, never the cover. 2 "In this post" beside the column at 1440, the dock under 1280 (the header holds no
+#   breadcrumbs since issue 251). 3 scrolling fills the progress bar and moves the "In this post" mark (1440). 4 a concept card opens
 #   and closes. 5 an inspect block opens and closes. 6 the source list, then the QSL end card with "Ur Sig N MIN" (N = the
-#   header's min read). Checks are lifted from e02-article.sh (LCP), e02-breadcrumbs.sh, e02-toc.sh (mark oracle),
+#   header's min read). Checks are lifted from e02-article.sh (LCP), e02-toc.sh (mark oracle),
 #   e02-progress.sh (fill vs scroll fraction), e02-concept.sh, e02-inspect.sh and e02-endcard.sh.
 # Needs a PRODUCTION server on the fixtures:
 #   CONTENT_DIR=tests/fixtures/content npm run build && CONTENT_DIR=tests/fixtures/content npx next start -p 3102
@@ -117,10 +117,10 @@ for mode in mouse keyboard touch reduced; do
   lcp="$(ev "const out=[];const o=new PerformanceObserver((l)=>out.push(...l.getEntries()));o.observe({type:'largest-contentful-paint',buffered:true});await new Promise((r)=>setTimeout(r,150));out.push(...o.takeRecords());o.disconnect();const el=out.length?out[out.length-1].element:null;if(!el)return 'none';return el.closest('[aria-label^=\"Cover for\"]')||/^(img|svg|image|video)$/i.test(el.tagName)?'cover':'text:'+el.tagName.toLowerCase()")"
   check "$m 1 LCP is text, never the cover" "got $lcp" eq "${lcp%%:*}" text
 
-  # --- 2: breadcrumbs; "In this post" beside the column at 1440, the dock on the phone -----------------------------------
-  got="$(ev "const n=document.querySelector('nav[aria-label=Breadcrumb]');const d=document.querySelector('[data-dock]');return [vis(n)?[...n.querySelectorAll('a')].map((a)=>a.getAttribute('aria-current')).join(','):'hidden',vis(toc)&&links.length>0&&(toc.getBoundingClientRect().left>=body.getBoundingClientRect().right||toc.getBoundingClientRect().right<=body.getBoundingClientRect().left),vis(d)].join('|')")"
-  if [ "$wide" = true ]; then want2=",,page|true|false"; else want2=",,page|false|true"; fi
-  check "$m 2 breadcrumbs (last crumb current) | In this post beside the column | dock" "got $got" eq "$got" "$want2"
+  # --- 2: "In this post" beside the column at 1440, the dock on the phone -----------------------------------
+  got="$(ev "const d=document.querySelector('[data-dock]');return [vis(toc)&&links.length>0&&(toc.getBoundingClientRect().left>=body.getBoundingClientRect().right||toc.getBoundingClientRect().right<=body.getBoundingClientRect().left),vis(d)].join('|')")"
+  if [ "$wide" = true ]; then want2="true|false"; else want2="false|true"; fi
+  check "$m 2 In this post beside the column | dock" "got $got" eq "$got" "$want2"
 
   # --- 3: scroll; the bar fills with the scroll and the mark moves to the section in view --------------------------------
   check "$m 3 at the top the bar is empty" "got $(ev "return scale().toFixed(3)")" eq "$(ev "return scale()<=0.02&&tracks()")" true
