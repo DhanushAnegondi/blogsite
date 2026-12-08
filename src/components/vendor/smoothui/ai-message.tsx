@@ -1,4 +1,4 @@
-// Source: https://smoothui.dev/r/ai-message.json | Licence: MIT (educlopez/smoothui) | Installed: 2026-12-07 | Local change: imports cn from the project helper ../../../lib/cn (was @/lib/utils; no @ alias in vitest); SmoothButton (smooth-button, needs @base-ui/react) replaced by a native <button type="button">; issue 77: the user bubble takes the gray-3 fill, gray-12 text and text-ui; Copy is the only action (no model, so no Retry or votes; avatar and bubble-less turns dropped) with a 44px hit area, shown on hover, focus-within and always on touch; the stamp is a <time> from an ISO `at`; a new message rises 24px in 400ms on the one curve (transform only, none under reduced motion)
+// Source: https://smoothui.dev/r/ai-message.json | Licence: MIT (educlopez/smoothui) | Installed: 2026-12-07 | Local change: imports cn from the project helper ../../../lib/cn (was @/lib/utils; no @ alias in vitest); SmoothButton (smooth-button, needs @base-ui/react) replaced by a native <button type="button">; issue 230: the user bubble is the only variant (the `from` prop and the assistant classes are gone); issue 77: the user bubble takes the gray-3 fill, gray-12 text and text-ui; Copy is the only action (no model, so no Retry or votes; avatar and bubble-less turns dropped) with a 44px hit area, shown on hover, focus-within and always on touch; the stamp is a <time> from an ISO `at`; a new message rises 24px in 400ms on the one curve (transform only, none under reduced motion)
 "use client";
 
 import { cn } from "../../../lib/cn";
@@ -42,8 +42,6 @@ const ACTION_STYLES = `
 }
 `;
 
-export type AIMessageAuthor = "user" | "assistant";
-
 export interface AIMessageProps {
   /** ISO time of the message, shown as HH:mm in a <time>. */
   at?: string;
@@ -51,29 +49,15 @@ export interface AIMessageProps {
   className?: string;
   /** Plain text handed to the clipboard. Omit to hide the copy action. */
   copyText?: string;
-  /**
-   * Who wrote it. Named `from` rather than `role` on purpose: `role` is an ARIA
-   * attribute, and a component prop of that name misleads both readers and
-   * accessibility linters.
-   */
-  from?: AIMessageAuthor;
 }
 
 /**
- * A chat message with a Copy action that stays out of the way: revealed on hover
+ * A chat message (the reader's own, right-aligned: no model replies exist) with a Copy action that stays out of the way: revealed on hover
  * and on focus-within (a hover-only control is unreachable by keyboard), and
  * always shown on touch, where there is no hover to reveal it.
  */
-const AIMessage = ({
-  at,
-  children,
-  className,
-  copyText,
-  from = "assistant",
-}: AIMessageProps) => {
+const AIMessage = ({ at, children, className, copyText }: AIMessageProps) => {
   const [hasCopied, setHasCopied] = useState(false);
-
-  const isUser = from === "user";
 
   useEffect(() => {
     if (!hasCopied) {
@@ -102,30 +86,19 @@ const AIMessage = ({
       className={cn(
         // The reveal is scoped to this class rather than Tailwind's `group`, so a
         // `group` ancestor elsewhere on the page cannot reveal every row at once.
-        "ai-message-root ai-message-rise flex w-full",
-        isUser ? "flex-row-reverse" : "flex-row",
+        "ai-message-root ai-message-rise flex w-full flex-row-reverse",
         className
       )}
     >
       {/* biome-ignore lint/security/noDangerouslySetInnerHtml: a static, local stylesheet with no interpolation */}
       <style dangerouslySetInnerHTML={{ __html: ACTION_STYLES }} />
 
-      <div className={cn("flex min-w-0 flex-col gap-1", isUser && "items-end")}>
-        <div
-          className={cn(
-            "w-fit max-w-prose space-y-2 rounded-2xl px-3.5 py-2.5 text-ui text-gray-12",
-            isUser ? "rounded-br-md bg-gray-3" : "rounded-bl-md bg-gray-4"
-          )}
-        >
+      <div className="flex min-w-0 flex-col items-end gap-1">
+        <div className="w-fit max-w-prose space-y-2 rounded-2xl rounded-br-md bg-gray-3 px-3.5 py-2.5 text-ui text-gray-12">
           {children}
         </div>
 
-        <div
-          className={cn(
-            "flex items-center gap-1 px-1",
-            isUser ? "flex-row-reverse" : "flex-row"
-          )}
-        >
+        <div className="flex flex-row-reverse items-center gap-1 px-1">
           {/* The time comes first so it stays pinned to the edge the bubble is
               anchored to. The action is always mounted, only faded, so the row's
               height never changes as the pointer moves down a thread. */}
