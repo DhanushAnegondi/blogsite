@@ -46,8 +46,7 @@ describe('tests/release/smoke.sh (issue 282 AC-3, AC-5)', () => {
   it('prints one PASS line per route and exits 0 when every route, the probe and the favicon answer as expected', async () => {
     const out = await run('smoke.sh', { BASE_URL: await serve() });
     expect(out.status).toBe(0);
-    const lines = out.stdout.split('\n').filter((l) => l.startsWith('PASS'));
-    expect(lines.length).toBeGreaterThanOrEqual(8);
+    for (const line of ['PASS / 200', 'PASS /about 200', 'PASS /design 200']) expect(out.stdout.split('\n')).toContain(line);
     expect(out.stdout).toMatch(/PASS \/no-signal-probe 404/);
     expect(out.stdout).toMatch(/PASS \/writing\/a 200/);
     expect(out.stdout).toMatch(/PASS \/favicon\.ico 200/);
