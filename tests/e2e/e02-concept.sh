@@ -342,6 +342,33 @@ for w in 375 1280; do
   got="$(printf '%s' "$BAND" | ev)"
   check "#246 at $w: elementFromPoint across the 44px band around every concept trigger returns it (>= 2 triggers; ok|hits per trigger)" "got $got" eq "${got%%|*}" true
 done
+# --- #330: two triggers on consecutive lines: a centre-line sample that hits the other trigger lies inside that trigger's own box ---
+# The two real triggers are moved into one test paragraph (A, a line break, B) so they stack; the resize event makes them re-measure.
+read -r -d '' STACK <<'JS'
+const a = T('button[data-concept="watermark"]'), b = T('button[data-concept="backpressure"]');
+const p = document.createElement('p');
+p.className = a.closest('p').className;
+p.style.margin = '60px 0';
+p.append(a.parentElement, document.createElement('br'), b.parentElement);
+document.querySelector('article p').before(p);
+window.dispatchEvent(new Event('resize'));
+await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+p.scrollIntoView({ block: 'center' });
+await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+const bad = [];
+for (const [x, o] of [[a, b], [b, a]]) {
+  const r = x.getBoundingClientRect(), q = o.getBoundingClientRect();
+  const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  for (let d = -22; d < 22; d++) if (document.elementFromPoint(cx, cy + d) === o && !(cy + d >= q.top && cy + d < q.bottom)) bad.push(x.dataset.concept + d);
+}
+const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+return (bad.length === 0 && rb.top > ra.bottom - 10 && rb.left < ra.right && ra.left < rb.right) + '|' + bad.join(',');
+JS
+for w in 375 1280; do
+  fresh "$w" 812 light
+  got="$(printf '%s' "$STACK" | ev)"
+  check "#330 at $w: stacked on consecutive lines, a sample hitting the other trigger lies inside its own box (ok|offending samples)" "got $got" eq "${got%%|*}" true
+done
 fresh 375 812 light
 check "no horizontal scroll at 375" "" eq "$(ev "return document.documentElement.scrollWidth<=innerWidth")" true
 check "no console errors (hydration included)" "" eq "$(ab console 2>/dev/null | grep -c '^\[error\]')" 0
