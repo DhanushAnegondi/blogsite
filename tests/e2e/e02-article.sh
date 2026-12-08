@@ -186,6 +186,7 @@ return [
   'h1toP1=' + (p1.getBoundingClientRect().top - h1.getBoundingClientRect().top).toFixed(1),
   'p1FromArt=' + (p1.getBoundingClientRect().top - art.getBoundingClientRect().top).toFixed(1),
   'meta=' + ms.fontSize + '/' + ms.lineHeight, 'repeats=' + repeats,
+  'dotw=' + meta.children[1].getBoundingClientRect().width.toFixed(1), 'gapA=' + (meta.children[1].getBoundingClientRect().left - meta.children[0].getBoundingClientRect().right).toFixed(1), 'gapB=' + (meta.children[2].getBoundingClientRect().left - meta.children[1].getBoundingClientRect().right).toFixed(1),
   'gap=' + ms.rowGap + ' ' + ms.columnGap, 'digits=' + ms.fontVariantNumeric,
   'headerKids=' + [...document.querySelector('main header').children].map((c) => c.tagName).join(','),
 ].join(';');
@@ -203,6 +204,8 @@ for w in 375 1280 1440; do
   check "#251 ${w}px the meta line gap is the reference's $wantgap" "got $(kv gap)" eq "$(kv gap)" "$wantgap"
   check "#251 ${w}px the meta line digits are normal, not tabular" "got $(kv digits)" eq "$(kv digits)" normal
   if [ "$w" = 375 ]; then
+    # the reference's dot is a 7.8px "•" glyph with 8.7px either side (date 100.2 -> dot 108.9, dot end 116.7 -> read 125.5) (#309)
+    check "#251 375px the meta dot is 7.8px wide with 8.75px either side, +-0.5" "dot $(kv dotw), gaps $(kv gapA) $(kv gapB)" eq "$(near "$(kv dotw)" 7.8 0.5 && near "$(kv gapA)" 8.75 0.5 && near "$(kv gapB)" 8.75 0.5 && echo ok)" ok
     check "#251 375px the h1 is as wide as the text column" "h1 $(kv h1w) column $(kv colw)" near "$(kv h1w)" "$(kv colw)" 1
     check "#251 375px the first paragraph starts within 320px of the article top" "got $(kv p1FromArt)" ge 320 "$(kv p1FromArt)"
   else

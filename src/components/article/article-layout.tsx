@@ -47,6 +47,7 @@ const Dot = () => (
  * The text fills the shell's content column (the shell owns the gutters). From 1280 the shell's aside column is as wide
  * as the rail, and "In this post" sits there, 40px right of the text; below 1280 the dock holds it instead (D1).
  * The header is the h1 and one meta line, as on the reference note (issue 251): no breadcrumbs, no cover, no dek.
+ * The meta line's gaps are px (the reference's 14px rem: 3.5px 8.75px, 10.5px from lg) because --spacing stays 4px.
  * The meta line is gray-11, not the reference's gray-10: our Radix gray-10 is 3.7:1 light / 4.46:1 dark on gray-1 (AA 4.5).
  */
 export default function ArticleLayout({ article, articles, series, children }: ArticleLayoutProps) {
@@ -58,7 +59,7 @@ export default function ArticleLayout({ article, articles, series, children }: A
       <article className="min-w-0">
         <header className="mt-7 mb-[35px]">
           <Title title={article.title} />
-          <p className="mt-[10.5px] flex flex-wrap items-center gap-x-2.5 gap-y-1 text-ui text-gray-11 tabular-nums lg:gap-x-3">
+          <p className="mt-[10.5px] flex flex-wrap items-center gap-x-[8.75px] gap-y-[3.5px] text-ui text-gray-11 lg:gap-x-[10.5px]">
             <time className={KEEP} dateTime={article.date}>{`${formatDate(article.date)}, ${article.date.slice(0, 4)}`}</time>
             <Dot />
             <span className={KEEP}>{`${article.readMinutes} min read`}</span>
