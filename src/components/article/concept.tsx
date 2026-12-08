@@ -151,6 +151,7 @@ export function Concept({ id, term, summary, source, more, children }: ConceptPr
 
   return (
     <span ref={wrapRef} className="relative" onBlur={onBlur}>
+      {/* The pseudo-element pads the hit area to 44px (+-5px around the 35px line box) without moving the text (issue 246). */}
       <button
         ref={termRef}
         type="button"
@@ -163,7 +164,7 @@ export function Concept({ id, term, summary, source, more, children }: ConceptPr
         onPointerLeave={onPointerLeave}
         onFocus={onFocus}
         onClick={() => (mode === 'pinned' ? setMode('closed') : pin())}
-        className="-mx-[0.35em] -my-[0.2em] cursor-pointer rounded-[4px] bg-transparent px-[0.35em] py-[0.2em] text-left text-gray-12 underline decoration-gray-8 decoration-dotted decoration-[1.5px] underline-offset-[3px] transition-colors duration-(--dur-colour) hover:bg-gray-3 focus-visible:bg-gray-3"
+        className="relative -mx-[0.35em] -my-[0.2em] cursor-pointer rounded-[4px] bg-transparent px-[0.35em] py-[0.2em] text-left text-gray-12 underline decoration-gray-8 decoration-dotted decoration-[1.5px] underline-offset-[3px] transition-colors duration-(--dur-colour) hover:bg-gray-3 focus-visible:bg-gray-3 after:absolute after:inset-x-0 after:-inset-y-[5px]"
       >
         {children}
       </button>
