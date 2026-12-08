@@ -1,5 +1,5 @@
 ---
-title: I built 112 system design topics in seven days. The design review failed all 28 batches.
+title: I built 112 system design topics in seven days. The design review failed every batch from 10 to 37.
 date: 2026-12-07
 summary: A site of 112 data engineering topics that teaches system design by stepping through the mechanism, and the tests, gates and failed reviews behind it.
 series: system-design-de
@@ -27,8 +27,8 @@ facts:
     path: docs/case-study/01-overview.md
     lines: "4"
   - id: design-failed
-    text: The design review failed its one round in all 28 batches, 10 to 37
-    quote: The design review failed its one round in all 28 batches from 10 to 37
+    text: The design review failed every batch from 10 to 37, judged by the first verdict line of each batch's design review file
+    quote: "The design review failed its one round in all 28 batches from 10 to 37 (measured: first VERDICT line of each `results/batch<N>/review-design.md`)"
     source: sdde
     path: docs/case-study/01-overview.md
     lines: "60"
@@ -170,14 +170,26 @@ facts:
     source: sdde
     path: content/claims/g4.md
     lines: "11"
+  - id: backfill-nothing-run
+    text: the sheet ran nothing, and every number in it follows from stated assumptions
+    quote: "Evidence: docs, nothing run; every number is arithmetic from stated assumptions"
+    source: sdde
+    path: content/claims/g4.md
+    lines: "4-5"
+  - id: backfill-assumed
+    text: 500,000 orders a day for 730 days and 120 bytes a row are assumptions
+    quote: "Assumed (ask first): 500,000 orders a day for 730 days; 120 bytes a row stored"
+    source: sdde
+    path: content/claims/g4.md
+    lines: "13"
   - id: backfill-rows
-    text: 500,000 orders a day for 730 days is 365,000,000 rows
+    text: at an assumed 500,000 orders a day for 730 days that is 365,000,000 rows
     quote: 500,000 x 730 = 365,000,000
     source: sdde
     path: content/claims/g4.md
     lines: "64"
   - id: backfill-size
-    text: one full copy at 120 bytes a row is 43.8 GB
+    text: one full copy at an assumed 120 bytes a row is 43.8 GB
     quote: 365,000,000 x 120 bytes = 43.8 GB
     source: sdde
     path: content/claims/g4.md
@@ -266,9 +278,9 @@ facts:
     source: sdde
     path: docs/case-study/10-testing.md
     lines: "89"
-  - id: seat-failures
-    text: The design seat failed every batch from 10 to 37 that has the file, and the claim sheet checks failed every batch from 10 to 37 too, with 7 to 15 must-fix items per sheet in batches 31 to 37
-    quote: The design seat failed every batch from 10 to 37 that has the file. Claim sheet checks failed every batch from 10 to 37, with 7 to 15 must-fix items per sheet in batches 31 to 37
+  - id: sheet-failures
+    text: The claim sheet checks failed every batch from 10 to 37, with 7 to 15 must-fix items per sheet in batches 31 to 37
+    quote: Claim sheet checks failed every batch from 10 to 37, with 7 to 15 must-fix items per sheet in batches 31 to 37
     source: sdde
     path: docs/case-study/10-testing.md
     lines: "95-96"
@@ -350,7 +362,7 @@ headline_fact:
   unit: topics
 ---
 
-I built a static site that teaches data engineering system design: 112 topics in 9 tracks, in seven days, by directing AI agents. The design review failed its one round in all 28 batches, 10 to 37.
+I built a static site that teaches data engineering system design: 112 topics in 9 tracks, in seven days, by directing AI agents. The design review failed every batch from 10 to 37.
 
 I directed the agents with 141 text messages and 323 screenshot-only messages before the last day. Every number below is read from the [public repo](https://github.com/DhanushAnegondi/System-Design-DE/tree/f5e614a255f943ac185eeae9336c8e64aedba938) at commit `f5e614a`.
 
@@ -426,13 +438,13 @@ The hourly orders load is the candidate's page. It works the sizing at 1,500,000
 
 Each page ends with 3 to 5 questions, and the answers stay hidden until you open them.
 
-## Every number traces to a card or a script
+## Every number traces to a card, a script or stated arithmetic
 
 Two rules shape the site. Claims about a tool come from its official documentation, and every number and row on screen comes from a committed script.
 
 Each source is a card with the URL, the doc version and a verbatim quote, and `scripts/check_cards.py` fails a card whose quote is no longer on the page. Claim sheets come before the page and name the source, run or arithmetic behind each claim.
 
-The two-year backfill sheet shows the arithmetic. A <Concept id="backfill">backfill</Concept> there means loading a past period again, and 500,000 orders a day for 730 days is 365,000,000 rows. One full copy at 120 bytes a row is 43.8 GB.
+The two-year backfill sheet shows the arithmetic, and it ran nothing: every number in it follows from stated assumptions. A <Concept id="backfill">backfill</Concept> there means loading a past period again, and at an assumed 500,000 orders a day for 730 days that is 365,000,000 rows. One full copy at an assumed 120 bytes a row is 43.8 GB.
 
 At an assumed 5,000 rows a second per reader, one reader needs about 20.3 hours to read it and 4 readers about 5.1 hours. The sheet calls that rate a guess to replace with one timed pilot day.
 
@@ -456,7 +468,7 @@ First verdicts were almost always FAIL.
 
 When the pages of a batch were built, three review seats started together: one for facts, one for code and tests, and one for design and the reader. Each ran on Claude Fable with one Claude Opus skeptic that confirmed or dropped each finding.
 
-The design seat failed every batch from 10 to 37 that has the file. The claim sheet checks failed every batch from 10 to 37 too, with 7 to 15 must-fix items per sheet in batches 31 to 37.
+The design review failed every batch from 10 to 37, judged by the first verdict line of each batch's design review file. The claim sheet checks failed every batch from 10 to 37 too, with 7 to 15 must-fix items per sheet in batches 31 to 37.
 
 Then came one fix pass. A fresh agent per page fixed every must-fix item and each open item a reader would hit, and reran only the checks its edits touched. There was no second review: the gate ran again and the batch closed.
 

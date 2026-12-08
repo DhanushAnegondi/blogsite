@@ -35,7 +35,7 @@ export default function Thread({ entries, onRetry }: { entries: Entry[]; onRetry
             entries.map((entry) => (
               // tabIndex -1: "Jump to latest" moves focus here once the pill it was on unmounts.
               <div data-entry data-status={entry.status} key={entry.id} tabIndex={-1}>
-                <AIMessage at={entry.at} copyText={entry.text || undefined} from="user">
+                <AIMessage at={entry.at} copyText={entry.text || undefined}>
                   {entry.text && <p className="whitespace-pre-wrap wrap-anywhere">{entry.text}</p>}
                   {entry.thumbs.length > 0 && (
                     <div className="flex flex-wrap gap-2">

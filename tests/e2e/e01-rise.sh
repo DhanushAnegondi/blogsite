@@ -74,7 +74,11 @@ const el = lcp && lcp.element;
 return el ? getComputedStyle(el).opacity + '|' + (el.closest('[style*=\"opacity\"]') ? 'under-styled' : 'clean') : 'none'")"
 check "AC-2 LCP element is at opacity 1 and not under a hidden row" "got $got" eq "$got" "1|clean"
 
-# Sample the first rows that rise: scroll so several enter in one go, sample every frame for 1.2s.
+# Sample the first rows that rise: scroll so several enter in one go, sample every frame for 1.2s. Under load a dev-mode
+# stall can leave fewer than 2 rows with an in-flight frame; the page is reopened and sampled again, up to 3 times (#222).
+for attempt in 1 2 3; do
+[ "$attempt" -gt 1 ] && { open_lab 1280 800; ev "$HELPERS
+return await ready()" >/dev/null; }
 got="$(ev "$HELPERS
 const hidden = rows().filter((a) => (a).style.opacity === '0').slice(0, 4);
 const log = hidden.map(() => []);
@@ -85,20 +89,22 @@ scrollTo(0, 400);
 await sleep(1400); stop = true;
 // Dev-mode frames hitch when rows first paint, so a row's start is recovered from its samples: t - 200 * (time fraction
 // the site curve needs to reach the sampled opacity), averaged over the in-flight samples.
-const res = log.map((l) => { const mid = l.filter((s) => s[1] > 0.05 && s[1] < 0.95);
+const res = log.map((l, i) => { const mid = l.filter((s) => s[1] > 0.05 && s[1] < 0.95);
   const start = mid.reduce((n, s) => n + s[0] - 200 * unbezier(s[1]), 0) / mid.length;
   const end = (l.find((s) => s[1] >= 0.999 && s[2] === 0) || [NaN])[0];
-  return { start, end, spread: Math.max(...mid.map((s) => s[0] - 200 * unbezier(s[1]))) - Math.min(...mid.map((s) => s[0] - 200 * unbezier(s[1]))), samples: mid.length, dev: Math.max(...mid.map((s) => Math.abs(s[2] - 10 * (1 - s[1])))), top: l[0][0] }; });
-window.__res = res;
+  return { i, start, end, spread: Math.max(...mid.map((s) => s[0] - 200 * unbezier(s[1]))) - Math.min(...mid.map((s) => s[0] - 200 * unbezier(s[1]))), samples: mid.length, dev: Math.max(...mid.map((s) => Math.abs(s[2] - 10 * (1 - s[1])))), top: l[0][0] }; });
+window.__res = res.filter((r) => r.samples >= 2); // a row with no in-flight frame (a dev-mode hitch) cannot be timed
 return JSON.stringify(res.map((r) => ({ start: Math.round(r.start), end: Math.round(r.end), samples: r.samples, spread: Math.round(r.spread), dev: +r.dev.toFixed(1) })))")"
 echo "sampled rows: $got"
-ev_dur() { local o; o="$(ev "return window.__res.every((r) => r.end - r.start >= 140 && r.end - r.start <= 280)")"; grep -q true <<<"$o"; }
+[ "$(ev "return window.__res.filter((r) => r.samples >= 3).length")" -ge 2 ] 2>/dev/null && break
+done
+ev_dur() { local o; o="$(ev "return window.__res.length >= 2 && window.__res.every((r) => r.end - r.start >= 140 && r.end - r.start <= 280)")"; grep -q true <<<"$o"; }
 check "AC-1 every row finishes 200ms after its start (+-80ms)" "$got" ev_dur
-ev_path() { local o; o="$(ev "return window.__res.every((r) => r.samples >= 2 && r.dev < 2)")"; grep -q true <<<"$o"; }
+ev_path() { local o; o="$(ev "return window.__res.length >= 2 && window.__res.every((r) => r.dev < 2)")"; grep -q true <<<"$o"; }
 check "AC-1 translateY travels 10px to 0 with opacity (<= 2px off the curve in every sample)" "$got" ev_path
-ev_stagger() { local o; o="$(ev "const s = window.__res.map((r) => r.start); return s.slice(1).every((v, i) => v - s[i] >= 25 && v - s[i] <= 60)")"; grep -q true <<<"$o"; }
+ev_stagger() { local o; o="$(ev "const s = window.__res; return s.length >= 2 && s.slice(1).every((r, k) => { const d = (r.start - s[k].start) / (r.i - s[k].i); return d >= 25 && d <= 60; })")"; grep -q true <<<"$o"; }
 check "AC-1 rows start 40ms apart in DOM order (25..60ms)" "$got" ev_stagger
-ev_ease() { local o; o="$(ev "return window.__res.every((r) => r.samples >= 3 && r.spread < 40)")"; grep -q true <<<"$o"; }
+ev_ease() { local o; o="$(ev "const m = window.__res.filter((r) => r.samples >= 3); return m.length >= 2 && m.every((r) => r.spread < 40)")"; grep -q true <<<"$o"; }
 check "AC-1 opacity follows the site curve: one start time fits every in-flight sample (spread < 40ms)" "$got" ev_ease
 got="$(ev "$HELPERS
 return rows().filter((a) => a.getBoundingClientRect().top < innerHeight - 100).every((a) => getComputedStyle(a).opacity === '1')")"

@@ -7,6 +7,7 @@ import remarkGfm from 'remark-gfm';
 import { mdxComponents } from '../../components/mdx/map';
 import { deriveFromBody, type Heading } from '../headings';
 import rehypeHeadingIds from './rehype-heading-ids';
+import rehypeTableAlign from './rehype-table-align';
 import remarkCodeMorph from './remark-code-morph';
 import remarkConcepts from './remark-concepts';
 
@@ -25,7 +26,7 @@ export async function compileMdx(
     {
       ...(runtime as object as Pick<typeof runtime, 'Fragment' | 'jsx' | 'jsxs'>),
       remarkPlugins: [remarkGfm, remarkCodeMorph, remarkConcepts],
-      rehypePlugins: [[rehypeHeadingIds, { headings }]],
+      rehypePlugins: [rehypeTableAlign, [rehypeHeadingIds, { headings }]],
       useMDXComponents: () => mdxComponents,
     },
   );

@@ -293,7 +293,7 @@ fi
 
 # --- AC-90: smooth scroll on real pages, Lenis on ----------------------------------------------------------------------------
 # /about is 800px tall (no scroll at 1280x800) and has no in-page link, so the click check adds a link and a 3000px spacer
-# by eval; the hash load check uses a 300px-tall window so the shipped page scrolls; the Back check uses /lab/rise (1856px).
+# by eval; the hash load check uses a 300px-tall window so the shipped page scrolls; the Back check uses /lab/rise (1576px at 37px rows).
 if want anchors; then
   top_of() { ev "return Math.round(document.getElementById('$1').getBoundingClientRect().top)"; }
   y() { ev "return Math.round(scrollY)"; }
@@ -320,21 +320,21 @@ if want anchors; then
   settle 0
   got="$(top_of where-the-projects-live)"
   check "AC-90 loading /about#where-the-projects-live lands at --anchor-offset (${off}px) +-2" "heading top $got, scrollY $(y), page $(ev "return document.documentElement.scrollHeight")px" near "$got" "$off" 2
-  # Back: scroll 800 on a tall real route, leave by a full navigation, come back
+  # Back: scroll 600 on a tall real route (800 viewport + 600 + 100 needs 1500), leave by a full navigation, come back
   ab open about:blank >/dev/null 2>&1; ab set viewport 1280 800 >/dev/null 2>&1
   ab open "$BASE_URL/lab/rise" >/dev/null 2>&1
   ab wait --load load >/dev/null 2>&1
   lenis_on
   tall="$(ev "return document.documentElement.scrollHeight")"
-  if [ "$tall" -gt 1700 ] 2>/dev/null; then
-    ev "window.scrollTo(0,800);return 'ok'" >/dev/null
-    settle 700
+  if [ "$tall" -ge 1500 ] 2>/dev/null; then
+    ev "window.scrollTo(0,600);return 'ok'" >/dev/null
+    settle 500
     before="$(y)"
     ab open "$BASE_URL/about" >/dev/null 2>&1; ab wait --load load >/dev/null 2>&1
     ab back >/dev/null 2>&1; ab wait --load load >/dev/null 2>&1
     settle 0
     got="$(y)"
-    check "AC-90 scroll 800, open /about, Back: scrollY 800 +-2" "before $before, after $got" near "$got" 800 2
+    check "AC-90 scroll 600, open /about, Back: scrollY 600 +-2" "before $before, after $got" near "$got" 600 2
   else
     check "AC-90 Back check page /lab/rise is tall (needs ENABLE_E2E_ROUTES=1 at build time)" "scrollHeight $tall" eq 1 0
   fi

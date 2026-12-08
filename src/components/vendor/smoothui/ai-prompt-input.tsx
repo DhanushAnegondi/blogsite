@@ -1,10 +1,10 @@
-// Source: https://smoothui.dev/r/ai-prompt-input.json | Licence: MIT (educlopez/smoothui) | Installed: 2026-12-07 | Local change: restyled in issue 76 per docs/components/ai-prompt-input.md "Changes our design needs": no model (AIState, stop, the send/stop control, the character counter and motion/react are gone); the draft is always controlled; the textarea grows to 6 text rows (cap = 6 line heights plus its padding) then scrolls, the growth is one 180ms tween on EASE through the lazy animate loader and a jump under reduced motion; Enter calls onSubmit (not while composing), Shift+Enter adds a line; the toolbar's right slot renders the `submit` node (the Liquid button) and the left slot the children; chrome is the --g* tokens, hairline border, 12px radius, the focus ring on the box when the textarea has keyboard focus, text-field-phone under 768px; attachments are thumbnails (56px, rounded-row, 8px gap) above the textarea with a 44px remove button that hands focus back to the textarea, and the attach button (44px) sits in the toolbar's left slot, so Tab runs remove buttons, textarea, attach, submit (issue 76 part B)
+// Source: https://smoothui.dev/r/ai-prompt-input.json | Licence: MIT (educlopez/smoothui) | Installed: 2026-12-07 | Local change: restyled in issue 76 per docs/components/ai-prompt-input.md "Changes our design needs": no model (AIState, stop, the send/stop control, the character counter and motion/react are gone); the draft is always controlled; the textarea grows to 6 text rows (cap = 6 line heights plus its padding) then scrolls, the growth is one 180ms tween on EASE through the lazy animate loader and a jump under reduced motion, re-measured on a width change too (issue 228); Enter calls onSubmit (not while composing), Shift+Enter adds a line; the toolbar's right slot renders the `submit` node (the Liquid button) and the left slot the children; chrome is the --g* tokens, hairline border, 12px radius, the focus ring on the box when the textarea has keyboard focus, text-field-phone under 768px; attachments are thumbnails (56px, rounded-row, 8px gap) above the textarea with a 44px remove button that hands focus back to the textarea, and the attach button (44px) sits in the toolbar's left slot, so Tab runs remove buttons, textarea, attach, submit (issue 76 part B)
 'use client';
 
 import { clsx } from 'clsx';
 import { Paperclip, X } from 'lucide-react';
 import type { AnimationPlaybackControls } from 'motion';
-import { type KeyboardEvent, type ReactNode, useLayoutEffect, useRef } from 'react';
+import { type KeyboardEvent, type ReactNode, useCallback, useLayoutEffect, useRef } from 'react';
 import { loadedAnimate, preloadMotion } from '../../../motion/load-animate';
 import { prefersReducedMotion } from '../../../motion/reduced';
 import { DUR, EASE } from '../../../motion/tokens';
@@ -51,9 +51,8 @@ const AIPromptInput = ({
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const growth = useRef<AnimationPlaybackControls | null>(null);
 
-  // After every value change, including the clear on submit: the box returns to one row instead of holding the
-  // height of the message just sent.
-  useLayoutEffect(() => {
+  // Fits the box to the draft at its current width.
+  const measure = useCallback(() => {
     const textarea = textareaRef.current;
     if (!textarea) return;
     const before = textarea.offsetHeight;
@@ -70,12 +69,30 @@ const AIPromptInput = ({
     if (animate && before && before !== next && !prefersReducedMotion()) {
       growth.current = animate(textarea, { height: [`${before}px`, `${next}px`] }, { duration: DUR.plate / 1000, ease: EASE });
     }
-  }, [value]);
+  }, []);
 
+  // After every value change, including the clear on submit: the box returns to one row instead of holding the
+  // height of the message just sent.
+  useLayoutEffect(measure, [value, measure]);
+
+  // A new width rewraps the draft (rotate, resize), so the line count changes with no keystroke. Width only: measure
+  // itself changes the height, which must not call it again.
   useLayoutEffect(() => {
     preloadMotion();
-    return () => growth.current?.stop();
-  }, []);
+    const textarea = textareaRef.current;
+    let width = textarea?.offsetWidth;
+    const observer = new ResizeObserver(() => {
+      if (textarea && textarea.offsetWidth !== width) {
+        width = textarea.offsetWidth;
+        measure();
+      }
+    });
+    if (textarea) observer.observe(textarea);
+    return () => {
+      growth.current?.stop();
+      observer.disconnect();
+    };
+  }, [measure]);
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     // Enter sends, Shift+Enter breaks the line; Enter that confirms an IME candidate is not a send.

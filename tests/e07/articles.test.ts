@@ -299,3 +299,35 @@ describe.skipIf(!slugs.includes('attention-rebuilt.mdx'))('attention-rebuilt par
     expect(text).not.toMatch(/\bthe partial one\b/i);
   });
 });
+
+// Polish3 W4 (#260 #266 #265): three readings in attention-rebuilt and its concept card that mislead.
+describe.skipIf(!slugs.includes('attention-rebuilt.mdx'))('attention-rebuilt wording', () => {
+  const body = () => readFileSync(path.join(root, 'writing', 'attention-rebuilt.mdx'), 'utf8').split(/^---$/m).slice(2).join('---');
+  const paragraphWith = (needle: string): string => {
+    const found = body().split(/\n\s*\n/).find((p) => p.includes(needle));
+    if (!found) throw new Error(`no paragraph contains "${needle}"`);
+    return found;
+  };
+
+  it('names the config behind the parameter counts, so 63.08M does not contradict the trained 10M', () => {
+    expect(paragraphWith('63.08M')).toMatch(/built at the paper's base and big sizes/);
+  });
+
+  it('names Multi30k beside the dropout and label-smoothing BLEU numbers', () => {
+    expect(paragraphWith('32.63')).toContain('Multi30k');
+    expect(paragraphWith('33.85')).toContain('Multi30k');
+  });
+
+  it('says the 35.34 baseline is the seed 0 run, in the lead and beside the 35.52 mean for 8 heads', () => {
+    expect(paragraphWith('fell from 35.34')).toMatch(/seed 0/);
+    const heads = paragraphWith('35.52');
+    expect(heads).toMatch(/seed 0/);
+    expect(heads).toMatch(/mean/);
+  });
+
+  it('the scaled-dot-product card says a saturated softmax passes almost no gradient, not that the unscaled one passes none', () => {
+    const card = readFileSync(path.join(root, 'concepts', 'scaled-dot-product.md'), 'utf8');
+    expect(card).toMatch(/saturated softmax passes almost no gradient/);
+    expect(card).not.toMatch(/and the softmax passes no gradient/);
+  });
+});

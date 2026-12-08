@@ -7,7 +7,9 @@
 #   bash tests/e2e/e04-folder.sh prepare
 #   CONTENT_DIR=scratch/e04-series-content npm run dev -- -p 3101
 #   BASE_URL=http://localhost:3101 bash tests/e2e/e04-folder.sh
-# Env: BASE_URL (default http://localhost:3101), SHOTS_DIR (default results/e04/shots).
+# Env: BASE_URL (default http://localhost:3101), SERIES (default /series/pipelines; the checks adapt to its member count),
+# SHOTS_DIR (default results/e04/shots), STOCK_RGB (the series' stock colour, default orange). Any other SERIES (a real one,
+# e.g. /series/system-design-de) fans min(members, 3) covers; the fixture's one-member /series/solo is then skipped.
 # No -e: every check prints PASS/FAIL; exit 1 when one fails. Every wait is on a condition, never a fixed delay.
 set -uo pipefail
 
@@ -23,8 +25,14 @@ BASE_URL="${BASE_URL:-http://localhost:3101}"
 SHOTS_DIR="${SHOTS_DIR:-results/e04/shots}"
 SESSION="$(agent-browser session id --scope worktree --prefix e04-folder-$$)"
 TOUCH_SESSION="$SESSION-touch"
-SERIES=/series/pipelines
+SERIES="${SERIES:-/series/pipelines}"
 FLAP="[data-folder] button"
+STOCK_RGB="${STOCK_RGB:-rgb(255, 122, 26)}"
+FIXTURE=0; [ "$SERIES" = /series/pipelines ] && FIXTURE=1
+# The member rows the server renders; the folder fans the first three of them.
+N="$(curl -s "$BASE_URL$SERIES" 2>/dev/null | grep -o '<[a-z]* data-series-member="true"' | wc -l)"
+if [ "$N" -lt 1 ]; then echo "FAIL preflight: $BASE_URL$SERIES shows no member rows (is the server up on the right content?)"; exit 1; fi
+C=$((N < 3 ? N : 3))
 export AGENT_BROWSER_DEFAULT_TIMEOUT="${AGENT_BROWSER_DEFAULT_TIMEOUT:-6000}" # a missing flap must fail fast, not wait 25s per check
 failed=0
 mkdir -p "$SHOTS_DIR"
@@ -124,9 +132,9 @@ JS
 fresh "$SERIES" 1440 900
 got="$(printf '%s%s' "$HELPERS" "$CLOSED" | ev)"
 echo "info  closed: $got"
-check "AC-2 closed: three members in the DOM and the flap is a collapsed button" "got $got" eq "$(kv members)|$(kv exp)|$(kv tag)" "3|false|BUTTON/button"
+check "AC-2 closed: every member is in the DOM and the flap is a collapsed button" "got $got" eq "$(kv members)|$(kv exp)|$(kv tag)" "$N|false|BUTTON/button"
 check "AC-2 closed: the fan region is aria-hidden" "got $(kv hidden)" eq "$(kv hidden)" true
-check "AC-2 closed: three cards, only the top cover peeks, at most 16px above the flap" "got $(kv visible) peek $(kv peek)" eq "$(kv cards)|$(kv visible)|$([ "$(kv peek)" != none ] && [ "$(kv peek)" -le 16 ] && echo ok)" "3|1|ok"
+check "AC-2 closed: one card per member (at most three), only the top cover peeks, at most 16px above the flap" "got $(kv visible) peek $(kv peek)" eq "$(kv cards)|$(kv visible)|$([ "$(kv peek)" != none ] && [ "$(kv peek)" -le 16 ] && echo ok)" "$C|1|ok"
 
 # --- AC-1: click, Tab+Enter, Tab+Space, tap each flip aria-expanded and fan on the site curve in 400ms ---------------------
 for mode in click enter space tap; do
@@ -151,15 +159,19 @@ for mode in click enter space tap; do
   check "AC-1 $mode: aria-expanded goes true" "got $(expanded)" eq "$(expanded)" true
   got="$(printf '%s\nawait sampled();\n%s' "$HELPERS" "$ANALYSE" | ev)"
   echo "info  $mode: $got"
-  check "AC-1 $mode: the cards moved to a fanned pose" "got $got" eq "$(kv n)|$(kv moved)" "3|true"
+  check "AC-1 $mode: the cards moved to a fanned pose" "got $got" eq "$(kv n)|$(kv moved)" "$C|true"
   check "AC-1 $mode: the first card moves within 60ms (frame 2 or 3)" "got $(kv diff1)" le "$(kv diff1)" 60
-  check "AC-1 $mode: the third card (starts ~70ms in) moves within 130ms" "got $(kv diff3)" le "$(kv diff3)" 130
+  check "AC-1 $mode: the last card (starts 35ms after the one before) moves within $((60 + 35 * (C - 1)))ms" "got $(kv diff$C)" le "$(kv diff$C)" "$((60 + 35 * (C - 1)))"
   frame="$(kv frame)"
-  check "AC-1 $mode: every card is settled (0.5px, 0.1deg) by 400ms + 1 frame" "settle $(kv settle1) $(kv settle2) $(kv settle3), frame $frame" \
-    eq "$(awk -v a="$(kv settle1)" -v b="$(kv settle2)" -v c="$(kv settle3)" -v f="$frame" 'BEGIN{m=a; if(b>m)m=b; if(c>m)m=c; print (m<=400+f && m>0) ? "ok" : "late"}')" ok
-  check "AC-1 $mode: the last card is not settled before 250ms (a 400ms tween, not a jump)" "got $(kv settle3)" ge "$(kv settle3)" 250
-  check "AC-1 $mode: mid samples fit the site curve (one start per card; at most 1 sample of a card 25ms off it; cards start in order)" "got $got" \
-    eq "$(awk -v a="$(kv off1)" -v b="$(kv off2)" -v c="$(kv off3)" -v o="$(kv ordered)" 'BEGIN{print (a!="none" && b!="none" && c!="none" && a<=1 && b<=1 && c<=1 && o=="true") ? "ok" : "off"}')" ok
+  last_settle="$(kv settle$C)" # the cards start in order, so the last one settles last
+  latest="$(for c in $(seq 1 "$C"); do kv settle$c; done | sort -n | tail -1)"
+  check "AC-1 $mode: every card is settled (0.5px, 0.1deg) by 400ms + 1 frame" "latest settle $latest, frame $frame" \
+    eq "$(awk -v m="$latest" -v f="$frame" 'BEGIN{print (m<=400+f && m>0) ? "ok" : "late"}')" ok
+  check "AC-1 $mode: the last card is not settled before 250ms (a 400ms tween, not a jump)" "got $last_settle" ge "$last_settle" 250
+  fits=ok
+  for c in $(seq 1 "$C"); do v="$(kv off$c)"; { [ -n "$v" ] && [ "$v" != none ] && [ "$v" -le 1 ]; } || fits=off; done
+  [ "$(kv ordered)" = true ] || fits=off
+  check "AC-1 $mode: mid samples fit the site curve (one start per card; at most 1 sample of a card 25ms off it; cards start in order)" "got $got" eq "$fits" ok
   case "$mode" in
     click) ab click "$FLAP" >/dev/null 2>&1 ;;
     tap) ab tap "$FLAP" >/dev/null 2>&1 ;;
@@ -238,7 +250,7 @@ for theme in light dark; do
   fresh "$SERIES" 1440 900 "$([ "$theme" = dark ] && echo dark)"
   got="$(printf '%s%s' "$HELPERS" "$STOCK" | ev)"
   echo "info  stock $theme: $got"
-  check "AC-4 $theme: the folder back and flap are the orange stock token" "got $got" eq "$(kv back)|$(kv flap)" "rgb(255, 122, 26)|rgb(255, 122, 26)"
+  check "AC-4 $theme: the folder back and flap are the series' stock token" "got $got" eq "$(kv back)|$(kv flap)" "$STOCK_RGB|$STOCK_RGB"
   check "AC-4 $theme: every element outside the folder and the status marks is gray" "got $got" eq "$(kv bad)" ""
 done
 
@@ -275,13 +287,15 @@ done
 fresh "$SERIES" 1440 900
 ab screenshot "$SHOTS_DIR/folder-ours-closed-1440.png" >/dev/null 2>&1
 
-# --- Fewer members: the fan holds what exists --------------------------------------------------------------------------------
+# --- Fewer members: the fan holds what exists (the fixture's one-member series; a real series is checked above) ---------------
+if [ "$FIXTURE" = 1 ]; then
 fresh /series/solo 1440 900
 got="$(ev "return 'cards=' + document.querySelectorAll('[data-folder] [data-fan-card]').length + ';members=' + document.querySelectorAll('[data-series-member]').length")"
 check "edge: a one-member series has one fan card and one list row" "got $got" eq "$(kv cards)|$(kv members)" "1|1"
 ab click "$FLAP" >/dev/null 2>&1
 wait_expanded true
 check "edge: ...and it opens" "got $(expanded)" eq "$(expanded)" true
+else echo "SKIP edge: /series/solo is the fixture's one-member series; $SERIES has $N member(s) and $C fan card(s), checked above"; fi
 
 errors="$(ab console 2>/dev/null | grep -c '^\[error\]')"
 check "no console errors on the series page" "$errors" eq "$errors" 0

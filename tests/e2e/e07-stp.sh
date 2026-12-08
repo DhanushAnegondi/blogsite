@@ -71,6 +71,23 @@ imgs="$(ev "return document.querySelectorAll('main figure img').length")"
 check "at least one figure image (got $imgs)" "" ge "${imgs:-0}" 1
 check "every figure image loads with a width" "" eq "$(until_true "[...document.querySelectorAll('main figure img')].every((i) => { i.scrollIntoView({ block: 'center' }); return i.complete && i.naturalWidth > 0; })")" true
 
+# --- every code step reads without sideways scrolling at 1440 and 1280 (#244, #284, #294): its widest line fits the box's text width and the open step's box has scrollWidth <= clientWidth --
+step_overflow() { # prints widest-line-px / text-width-px of the producer step, or 0/0 when there is no such step
+  ev "const p = [...document.querySelectorAll('code[data-step]')].find((c) => /def (emit|on_ack)\(/.test(c.textContent)); if (!p) return '0/0'; const b = p.closest('[data-code-box]'); const cs = getComputedStyle(b); const w = Math.max(...[...p.querySelectorAll('[data-line]')].map((l) => { const r = document.createRange(); r.selectNodeContents(l); return r.getBoundingClientRect().width; })); return Math.round(w) + '/' + Math.round(b.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight))"
+}
+boxes_fit() { # opens every tab of every code morph in turn; prints "<steps whose box fits>/<steps>" once the open step has settled
+  ev "let n = 0, fit = 0; for (const m of document.querySelectorAll('[data-code-morph]')) { const box = m.querySelector('[data-code-box]'); for (const t of m.querySelectorAll('[role=tab]')) { t.click(); for (let i = 0; i < 100 && !(t.getAttribute('aria-selected') === 'true' && box.scrollWidth <= box.clientWidth); i++) await new Promise((r) => setTimeout(r, 50)); n++; if (box.scrollWidth <= box.clientWidth) fit++; } } return fit + '/' + n"
+}
+for w in 1440 1280; do
+  ab set viewport "$w" 900 >/dev/null 2>&1
+  until_true "innerWidth === $w" >/dev/null
+  r="$(step_overflow)"
+  check "producer step fits the code box at $w ($r px: widest line / text width)" "" test "${r%/*}" -gt 0 -a "${r%/*}" -le "${r#*/}"
+  r="$(boxes_fit)"
+  check "every code step leaves its box scrollWidth <= clientWidth at $w ($r steps fit / steps)" "" test "${r#*/}" -ge 3 -a "${r%/*}" -eq "${r#*/}"
+done
+ab set viewport 1440 900 >/dev/null 2>&1
+
 # --- shot: the first code morph, then the error count --------------------------------------------------------------------------
 ev "$MORPH[0].scrollIntoView({ block: 'center' }); return 1" >/dev/null
 until_true "Math.abs($MORPH[0].getBoundingClientRect().top + $MORPH[0].getBoundingClientRect().height / 2 - innerHeight / 2) < 4" >/dev/null

@@ -1,11 +1,11 @@
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import * as childProcess from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { articleSchema } from '../../src/content/schema/article';
 import { readCollection } from '../../src/content/index';
-import { cachePath, check, checkNumerals, checkQuotes, factFiles, normalise, numeralsIn, quoteFound, type Article } from './fetch.ts';
+import { cachePath, check, checkNumerals, checkQuotes, normalise, numeralsIn, quoteCheckSkip, quoteFound, type Article } from './fetch.ts';
 
 // The subprocess functions throw: the suite must prove it never reaches git or gh (AC-5).
 vi.mock('node:child_process', () => {
@@ -101,6 +101,19 @@ describe('provenance', () => {
 });
 
 describe('provenance helpers', () => {
+  it('quoteCheckSkip: no cache directory skips with the fetch hint; a cache keeps the check', () => {
+    const root = copyOfFixture();
+    const traced = articleIn(path.join(root, 'content'), 'traced');
+    const cache = path.join(root, 'cache');
+    const hint = 'no cache: copy ledger/plans/e07/repos.local.json and run node tests/provenance/fetch.ts';
+    expect(quoteCheckSkip(traced, path.join(root, 'absent'), false)).toContain(hint);
+    expect(quoteCheckSkip(traced, cache, false)).toBeUndefined();
+    expect(quoteCheckSkip(traced, cache, true)).toBeUndefined();
+    rmSync(path.join(cache, 'demo/private-repo'), { recursive: true });
+    expect(quoteCheckSkip(traced, cache, false)).toBeUndefined(); // a half-fetched cache on a local run is a real failure, not a skip
+    expect(quoteCheckSkip(traced, cache, true)).toContain(hint); // CI has no private repos
+  });
+
   it('normalise folds CRLF and whitespace runs, quoteFound honours the line range', () => {
     expect(normalise('  a\r\n b\t\t c  ')).toBe('a b c');
     const file = 'one\r\ntwo three\r\nfour\nfive\n';
@@ -141,14 +154,19 @@ describe('provenance helpers', () => {
 
 const contentRoot = path.resolve(here, '../../content');
 const articles = readCollection('writing', contentRoot).map((e) => articleIn(contentRoot, e.slug));
+const skipped = articles.filter((a) => quoteCheckSkip(a, out));
 
 // No article yet = no content tests (an empty suite would fail the file).
 describe.skipIf(!articles.length)('provenance content', () => {
+  // a hook, not module scope: the default reporter drops console output made before a test runs
+  beforeAll(() => {
+    if (skipped.length) console.warn(`provenance: quote checks skipped for ${skipped.length} of ${articles.length} articles (${quoteCheckSkip(skipped[0], out)})`);
+  });
   for (const article of articles) {
     const slug = path.basename(article.file).replace(/\.mdx?$/, '');
-    // shortcut: CI has no repo cache (private repos), so quotes are checked where tests/provenance/out exists; upgrade to per-article lock files if content is edited outside the E07 flow
-    const noCache = !!process.env.CI && factFiles(article, out).some((f) => !existsSync(f.file));
-    it.skipIf(noCache)(`${slug}: every fact quote found at its pinned path`, () => {
+    // shortcut: no cache (a fresh clone, or CI with private repos) skips the quote checks with a note; upgrade to per-article lock files if content is edited outside the E07 flow
+    const skip = quoteCheckSkip(article, out);
+    it.skipIf(!!skip)(`${slug}: every fact quote found at its pinned path${skip ? ` [skipped: ${skip}]` : ''}`, () => {
       expect(checkQuotes(article, out)).toEqual([]);
     });
     it(`${slug}: every prose numeral has a fact`, () => {

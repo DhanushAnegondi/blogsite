@@ -8,7 +8,7 @@
 #   bash tests/e2e/e04-rise.sh prepare
 #   CONTENT_DIR=scratch/e04-rise-content npm run dev -- -p 3102
 #   BASE_URL=http://localhost:3102 bash tests/e2e/e04-rise.sh
-# Env: BASE_URL (default http://localhost:3102), SHOTS_DIR (default results/e04/shots).
+# Env: BASE_URL (default http://localhost:3102), SERIES (default /series/pipelines; under 18 members the run is skipped), SHOTS_DIR (default results/e04/shots).
 # No -e: every check prints PASS/FAIL; exit 1 when one fails. Every wait is on a condition, never a fixed delay.
 set -uo pipefail
 
@@ -28,7 +28,7 @@ fi
 BASE_URL="${BASE_URL:-http://localhost:3102}"
 SHOTS_DIR="${SHOTS_DIR:-results/e04/shots}"
 SESSION="$(agent-browser session id --scope worktree --prefix e04-rise-$$)"
-SERIES=/series/pipelines
+SERIES="${SERIES:-/series/pipelines}"
 export AGENT_BROWSER_DEFAULT_TIMEOUT="${AGENT_BROWSER_DEFAULT_TIMEOUT:-8000}"
 failed=0
 mkdir -p "$SHOTS_DIR"
@@ -68,9 +68,14 @@ const unbezier = (v) => { let lo = 0, hi = 1; for (let i = 0; i < 40; i++) { con
 const ready = async () => { for (let i = 0; i < 80; i++) { if (rows().at(-1).style.opacity === '0') return true; await sleep(100); } return false; };
 "
 
-# --- preflight: the prepared long series on a dev server -----------------------------------------------------------------
-n="$(curl -s "$BASE_URL$SERIES" 2>/dev/null | grep -o '<[a-z]* data-series-member="true"' | wc -l)"
-if [ "$n" -lt 18 ]; then echo "FAIL preflight: $BASE_URL$SERIES has $n member rows, want 18. Run 'prepare' and start the dev server on CONTENT_DIR=$CONTENT_OUT (header of this file)."; exit 1; fi
+# --- preflight: the series page, long enough to scroll ---------------------------------------------------------------------
+# The rise needs 18 rows to sample, so a shorter series (a real one) is skipped with its count, never failed; a page that
+# is not served at all still fails, so a dead server cannot pass by skipping.
+page="$(curl -s -w '\n%{http_code}' "$BASE_URL$SERIES" 2>/dev/null)"
+code="${page##*$'\n'}"
+if [ "$code" != 200 ]; then echo "FAIL preflight: $BASE_URL$SERIES answers HTTP ${code:-none}; is the dev server up on CONTENT_DIR=$CONTENT_OUT (header of this file)?"; exit 1; fi
+n="$(grep -o '<[a-z]* data-series-member="true"' <<<"$page" | wc -l)"
+if [ "$n" -lt 18 ]; then echo "SKIP rise: needs >= 18 member rows, series has $n"; exit 0; fi
 echo "PASS preflight: $n member rows on $BASE_URL$SERIES"
 
 # ---- 375px: rise timings, first paint, planned rows, once ---------------------------------------------------------------
