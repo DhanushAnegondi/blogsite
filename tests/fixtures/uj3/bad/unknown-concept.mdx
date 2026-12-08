@@ -1,0 +1,58 @@
+---
+title: Publishing one piece without touching the rest
+date: 2026-12-01
+summary: A new Article, its series and one concept go in as three files, and the checks either pass them or name the fault.
+series: uj3-series
+status: published
+humanized: 2026-12-02
+sticker: sweet
+cover: sticker
+sources:
+  - id: notes
+    repo: dhanush/uj3-notes
+    visibility: private
+    ref: 1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d
+    path: README.md
+  - id: demo
+    repo: dhanush/uj3-demo
+    visibility: public
+    ref: 9f8e7d6c5b4a39281706f5e4d3c2b1a098765432
+    path: publish/check.py
+    url: https://github.com/dhanush/uj3-demo/blob/9f8e7d6/publish/check.py
+facts:
+  - id: steps
+    text: The publish check runs 6 steps before a piece goes live.
+    quote: The publish check runs 6 steps before a piece goes live.
+    source: notes
+    path: README.md
+headline_fact:
+  id: steps
+  value: "6"
+  unit: steps
+---
+
+Publishing a piece here means adding files, not editing pages. The new Article goes into the writing folder, its
+series gets a file of its own, and any new term gets a <Concept id="no-such-term">publish set</Concept> entry beside the others.
+
+Nothing else on the site changes by hand. The index, the series page and the search palette all read the same files,
+so a piece that loads once shows up everywhere at once.
+
+That only works if the loader is strict. A missing title or a bad date stops the build with the file name and the
+field, instead of shipping a page with a hole in it.
+
+## What the check does
+
+The publish check runs 6 steps before a piece goes live. It loads the frontmatter, compiles the body, traces every
+number to a quoted line, confirms the humanizer pass, draws the cover and indexes the headings.
+
+Each step fails on its own terms. A number with no quote names the number, an unknown concept names the id, and a
+cover whose rights are not cleared names the manifest entry that refused it.
+
+```python source="demo:publish/check.py#L1-L3"
+def publish(path):
+    article = load(path)
+    return [step(article) for step in STEPS]
+```
+
+The steps run in the same order every time, so a failure always points at the first thing that is wrong rather than
+the last thing that noticed.
