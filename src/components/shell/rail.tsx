@@ -15,7 +15,7 @@ export default function Rail({ items }: { items: NavItem[] }) {
       className="max-md:hidden md:sticky md:top-0 md:flex md:h-dvh md:min-w-0 md:flex-col md:self-start md:pt-[104px] md:pr-8 md:pb-6 md:pl-(--rail-pad)"
     >
       <Link href="/" data-wordmark className="-m-1 flex min-w-0 flex-col items-start self-start rounded-sm p-1">
-        <Mark />
+        <Mark className="-translate-y-0.5" />
         <span data-rail-name className="mt-7 max-w-full truncate text-ident font-medium text-gray-12">
           Dhanush Anegondi
         </span>
