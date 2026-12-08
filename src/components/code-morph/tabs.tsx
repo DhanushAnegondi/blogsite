@@ -38,7 +38,7 @@ export default function Tabs({ id, labels }: IslandProps) {
     return () => box.removeEventListener('wheel', onWheel);
   }, []);
 
-  // #227: the right-edge fade (TABLIST data-more) shows only while the row can still scroll right. Set on the node, not in
+  // Issue 227: the right-edge fade (TABLIST data-more) shows only while the row can still scroll right. Set on the node, not in
   // state, as results.tsx does; a resize or a tab changing width (font swap) re-measures.
   useEffect(() => {
     const el = list.current;
