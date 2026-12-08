@@ -87,6 +87,17 @@ l.rail=r&&getComputedStyle(r).display!=="none"?b(r):null;const tb=document.query
 for(const n of m.removedNodes)if(isL(n))l.outs.push(t);}
 if(location.pathname!==path){path=location.pathname;l.ready.push(t);}})
 .observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:["data-route-loader"]});return "armed"})()'
+# Reduced-motion reads (#271): the loader lives about 1s and every ab command is a round trip, so a read after a wait can land
+# after the loader is gone. This samples on every frame inside the page, from arming until the loader has shown and left (25s
+# at most): the last frame's static facts (visible stickers, status text, status box visible, animations) and whether some
+# frame had the column aria-busy with the sticker centred on it. A frame counts once the status line is filled.
+SNAP='(()=>{const s=(window.__snap={n:0,facts:"",ok:false}),end=performance.now()+25000;
+const loop=()=>{const p=document.querySelector("[data-route-loader]"),t=p&&p.querySelector("[role=status]");
+if(t&&t.textContent){const c=document.getElementById("main")?.parentElement,i=p.querySelector("img");
+if(c&&i){const a=i.getBoundingClientRect(),b=c.getBoundingClientRect(),r=t.getBoundingClientRect();s.n++;
+s.facts=[[...p.querySelectorAll("img")].filter((m)=>getComputedStyle(m.parentElement).display!=="none").length,t.textContent,r.width>1&&r.height>1,document.getAnimations().filter((x)=>p.contains(x.effect.target)).length].join(",");
+s.ok=s.ok||(c.getAttribute("aria-busy")==="true"&&Math.abs((a.left+a.right)/2-(b.left+b.right)/2)<2);}}
+if(performance.now()<end&&!(s.n>0&&!p))requestAnimationFrame(loop);};loop();return "snap"})()'
 # ms from the last click to each recorded moment, as "ins|ready|exits|outs" with ";" between repeats.
 TIMES='(()=>{const l=window.__rl,c=l.clicks.at(-1),r=(a)=>a.map((t)=>Math.round(t-c)).join(";");return [r(l.ins),r(l.ready),r(l.exits),r(l.outs)].join("|")})()'
 field() { cut -d'|' -f"$2" <<<"$1"; }
@@ -210,19 +221,20 @@ ab set viewport 1280 800 >/dev/null 2>&1
 # at once when the route is ready (no wipe).
 ab set media dark reduced-motion >/dev/null 2>&1
 slow_from / '[data-rail] nav a[href="/about"]' 1000
+ev "$SNAP" >/dev/null
 ab click '[data-rail] nav a[href="/about"]' >/dev/null 2>&1
 ab wait '[data-route-loader]' >/dev/null 2>&1
 # The status line is filled a frame after the panel mounts (a live region that arrives full is often not announced).
 ab wait --fn '!!document.querySelector("[data-route-loader] [role=status]")?.textContent' >/dev/null 2>&1
-got="$(ev '(()=>{const p=document.querySelector("[data-route-loader]");const s=[...p.querySelectorAll("img")].filter((i)=>getComputedStyle(i.parentElement).display!=="none");const t=p.querySelector("[role=status]");const r=t.getBoundingClientRect();return [s.length,t.textContent,r.width>1&&r.height>1,document.getAnimations().filter((a)=>p.contains(a.effect.target)).length].join(",")})()')"
-check "AC-4 one static sticker, visible 'Loading About', no animation" "got $got" eq "$got" "1,Loading About,true,0"
-got="$(ev '(()=>{const p=document.querySelector("[data-route-loader]"),c=document.getElementById("main")?.parentElement,pile=p.querySelector("img").getBoundingClientRect(),col=c.getBoundingClientRect();return [c.getAttribute("aria-busy"),Math.abs((pile.left+pile.right)/2-(col.left+col.right)/2)<2].join(",")})()')"
-check "content column is aria-busy; the sticker is centred on the column" "got $got" eq "$got" "true,true"
 ab screenshot "$SHOTS_DIR/loader-reduced-1280.png" >/dev/null 2>&1
 check "screenshot loader-reduced-1280" "" [ -s "$SHOTS_DIR/loader-reduced-1280.png" ]
 ab wait '[data-about]' >/dev/null 2>&1
 settled
 throttle_off
+got="$(ev '(()=>{const s=window.__snap;return [s.n>0,s.facts].join(",")})()')"
+check "AC-4 one static sticker, visible 'Loading About', no animation" "got $got" eq "$got" "true,1,Loading About,true,0"
+got="$(ev '(()=>{const s=window.__snap;return [s.n>0,s.ok].join(",")})()')"
+check "content column is aria-busy; the sticker is centred on the column" "got $got" eq "$got" "true,true"
 t="$(ev "$TIMES")"
 check "AC-4 no exit phase, gone within a frame of the route being ready" "got $t" eval '[ -z "$(field "$t" 3)" ] && num_in "$(( $(field "$t" 4) - $(field "$t" 2) ))" 0 40'
 ab set media dark >/dev/null 2>&1
