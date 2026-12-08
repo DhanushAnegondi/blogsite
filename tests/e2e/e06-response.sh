@@ -22,7 +22,7 @@ SHOTS_DIR="${SHOTS_DIR:-D:/Projects/WebDesign/Blogsite/results/e06/shots}"
 SESSION="$(agent-browser session id --scope worktree --prefix e06-response-$$)"
 TA="main textarea"
 BTN="[data-liquid-button]"
-export AGENT_BROWSER_DEFAULT_TIMEOUT="${AGENT_BROWSER_DEFAULT_TIMEOUT:-15000}"
+export AGENT_BROWSER_DEFAULT_TIMEOUT="${AGENT_BROWSER_DEFAULT_TIMEOUT:-40000}"
 failed=0
 mkdir -p "$SHOTS_DIR"
 
@@ -81,18 +81,18 @@ const send = async (text, withPng) => {
   new MutationObserver((_, o) => { if (log().textContent.includes("Logged to suggestions.md")) { window.__t1 = performance.now(); o.disconnect(); } }).observe(log(), { subtree: true, childList: true, characterData: true });
   const before = entries().length;
   // The first caption of the new entry is read in the mutation that adds it, not in a frame after the keydown: the server can
-  // fill the blanks within one frame of the stub (20 to 50ms), so a single rAF read raced the answer (#232). 10s cap.
+  // fill the blanks within one frame of the stub (20 to 50ms), so a single rAF read raced the answer (#232). 30s cap, the dev server stalled a write for 7s once.
   const seen = new Promise((res) => {
     const give = (o, last, fig) => { o.disconnect(); res({ fig: !!fig, caption: fig ? fig.querySelector("figcaption").textContent : "", status: last ? last.dataset.status : "" }); };
     const o = new MutationObserver(() => { const last = entries()[before], fig = last && last.querySelector("figure"); if (fig) give(o, last, fig); });
     o.observe(log(), { subtree: true, childList: true, characterData: true });
-    setTimeout(() => give(o, entries()[before], null), 10000);
+    setTimeout(() => give(o, entries()[before], null), 30000);
     ta().addEventListener("keydown", () => { window.__t0 = performance.now(); }, { capture: true, once: true });
   });
   ta().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", bubbles: true, cancelable: true }));
   return seen;
 };
-const until = async (fn, ms = 10000) => { const t0 = performance.now(); while (performance.now() - t0 < ms && !fn()) await frame(); return fn(); };
+const until = async (fn, ms = 30000) => { const t0 = performance.now(); while (performance.now() - t0 < ms && !fn()) await frame(); return fn(); };
 const newest = () => entries().pop();
 const capOf = (e) => (e.querySelector("figcaption") || {}).textContent || "";
 const slotOf = (e) => slot(e) || document.createElement("div");
