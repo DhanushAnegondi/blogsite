@@ -3,7 +3,7 @@
 // (17.5px under), a 1px top rule, three columns from 768 (identity | Pages | Elsewhere; Pages and Elsewhere two equal columns
 // filling the area) on the page grid's left edge, one row under it (name left, copyright right). Link rows are the
 // reference's 21px at pitch 24.5; each has a 24px hit band (WCAG 2.5.8 AA, lead decision issue 317 round 3). Under 768 the columns
-// are hidden, and the 44px floor applies if they ever show. On article pages the fixed dock (below 1280) is 78px tall from the
+// are hidden, and the 44px floor applies if they ever show. On article pages the fixed dock (below 1280; Tailwind max-[1280px] is width < 1280) is 78px tall from the
 // window bottom, so the footer takes that much extra bottom padding there.
 // Elsewhere lists only links already in source.md; no new outward link joins it without a row there first.
 import Link from 'next/link';
@@ -21,7 +21,7 @@ const LABEL = 'mb-[3.5px] text-ui text-text-secondary'; // the reference label's
 
 export default function Footer({ items }: { items: NavItem[] }) {
   return (
-    <footer data-footer className="pt-[49px] pb-7 sm:pt-[84px] md:pb-[35px] max-[1279px]:[body:has([data-dock])_&]:pb-[106px]">
+    <footer data-footer className="pt-[49px] pb-7 sm:pt-[84px] md:pb-[35px] max-[1280px]:[body:has([data-dock])_&]:pb-[106px]">
       {/* The shell's page grid again, so the rule and the identity start where the rail's name does; the gutters are the reference footer's (17.5px phone, 28px from 640, 35px right from md), not the page's 20 and 40. */}
       <div className="px-[17.5px] sm:max-md:px-7 md:mx-auto md:grid md:max-w-[calc(1408px+var(--sidebar-w))] md:grid-cols-[var(--sidebar-w)_minmax(0,1024px)_var(--aside-w)] md:justify-center md:px-0">
         <div className="md:col-span-2 md:col-start-1 md:pr-[35px] md:pl-(--rail-pad)">
