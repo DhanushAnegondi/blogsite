@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # E08 footer and floor fixes (#314 footer, #315 /design meta colour, #317 source-list targets), measured on the running site
 # against docs/references/sourcetms.md (footer row, measured again on sourcetms.com at 1440 and 375, both themes).
-# Reference footer: no background of its own (computed rgba(0,0,0,0) in both themes), `pt 84 pb 35` from 1024 up and `pt 49
-# pb 28` under it, a 1px top border, three columns (identity | Pages | Elsewhere) from 1024 up, 14px/21px text, copyright
-# 13px/19.5px; under 1024 one row: name left, "(c) 2026" right, 14px/21px. Our links are 44px tall (plan row 314).
+# Reference footer: no background of its own (computed rgba(0,0,0,0) in both themes), `pt 84 pb 35` from 640 up and `pt 49
+# pb 28` under it, a 1px top border, three columns (identity | Pages | Elsewhere) from 768 up, 14px/21px text, copyright
+# 13px/19.5px; under 768 one row: name left, "(c) 2026" right, 14px/21px. Our links are 44px tall (plan row 314).
 # Needs the dev server: npm run dev -- -p 3103   Env: BASE_URL (default http://localhost:3103), SHOTS_DIR.
 # No -e: every check prints PASS/FAIL. Each eval is an IIFE so top-level consts never clash between evals.
 set -uo pipefail
@@ -100,8 +100,8 @@ fresh /writing/system-design-for-data-engineers 375 812 light
 got="$(ev "const a=document.querySelector('section[aria-label=Sources] li a');a.scrollIntoView({block:'center'});await new Promise((r)=>setTimeout(r,200));const r=a.getBoundingClientRect();let hit=0,n=0;for(let x=r.left+2;x<r.right-1;x+=r.width/11)for(let y=r.top+1;y<r.bottom;y+=r.height/12){n++;const e=document.elementFromPoint(x,y);if(e&&a.contains(e))hit++}return hit+'/'+n")"
 check "#317 375 every sample inside the first source link's 44px box hits the link (wrapped ref text lies under it)" "got $got" test "${got%%/*}" = "${got##*/}" -a "${got##*/}" -ge 100
 fresh /design 1440 900 light
-got="$(ev "const l=[...document.querySelectorAll('main ul li')].map((e)=>Math.round(e.getBoundingClientRect().height*10)/10);const y=[...document.querySelectorAll('main ul li')].map((e)=>e.getBoundingClientRect().top);const pitch=y.slice(1).map((v,i)=>Math.round((v-y[i])*10)/10);return l.length+'|'+l.every((h)=>h<=21)+'|'+pitch.every((p)=>p>=29.3&&p<=29.5)")"
-check "#317 1440 /design Sources rows are 20.6px with pitch 29.4px (reference), links keep a 44px box" "got $got" test "${got#*|}" = true\|true -a "${got%%|*}" -ge 2
+got="$(ev "const l=[...document.querySelectorAll('main ul li')].map((e)=>Math.round(e.getBoundingClientRect().height*10)/10);const y=[...document.querySelectorAll('main ul li')].map((e)=>e.getBoundingClientRect().top);const pitch=y.slice(1).map((v,i)=>Math.round((v-y[i])*10)/10);return l.length+'|'+l.every((h)=>h<=21)+'|'+pitch.every((p)=>p>=29.3&&p<=29.5)+'|'+l.join(',')+'|'+pitch.join(',')")"
+check "#317 1440 /design Sources rows are 20.6px with pitch 29.4px (reference), links keep a 44px box" "got $got" test "$(echo "$got" | cut -d'|' -f2,3)" = 'true|true' -a "${got%%|*}" -ge 2
 
 # --- #314 round 2: breakpoints measured on sourcetms.com at 640, 700, 768, 900, 1023: pt 84 pb 35 from 640, columns from 768 ---
 for w in 640 700; do
