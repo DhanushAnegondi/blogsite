@@ -193,12 +193,12 @@ facts:
     source: platform
     path: learnings/tickets/SP-062.md
     lines: "62"
-  - id: rows-unchanged
-    text: "Compaction ran while the stream kept writing and the row count was unchanged"
-    quote: "while the stream kept writing; row count unchanged"
+  - id: silver-compact-stopped
+    text: "With the streams stopped, compacting silver took it from 55 to 5 files and left its 87,989 rows unchanged"
+    quote: "silver 55 -> **5**; gold 23 -> **2**; rows unchanged (87,989; 961)"
     source: platform
-    path: README.md
-    lines: "47"
+    path: learnings/tickets/SP-062.md
+    lines: "61"
   - id: optimize-what
     text: "OPTIMIZE reads a partition's small files and writes a few large ones, and a stream reading the table skips that commit"
     quote: "It reads a partition's small files, writes a few large ones"
@@ -496,7 +496,7 @@ A second check uses the exchange as the source of truth. I joined the bars to it
 
 Streaming writes many small files, and on Delta I could compact them while the stream kept running.
 
-A 10 s trigger on the live feed wrote 464 files into one hour's partition in about 10 minutes. On the old Parquet lake, silver held 960 files averaging 13.9 KiB. After the move to Delta and a compaction, silver held 5 active files averaging 1.7 MiB, and the row count was unchanged.
+A 10 s trigger on the live feed wrote 464 files into one hour's partition in about 10 minutes. On the old Parquet lake, silver held 960 files averaging 13.9 KiB. On Delta, compacting silver with the streams stopped took it from 55 active files to 5, averaging 1.7 MiB, and its 87,989 rows were unchanged.
 
 <Concept id="compaction">Compaction</Concept> here is Delta's `OPTIMIZE`. It reads a partition's small files, writes a few large ones, and commits a remove-and-add that changes no data, so a stream reading the table skips it.
 
