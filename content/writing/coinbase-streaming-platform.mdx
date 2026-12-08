@@ -520,9 +520,9 @@ To check, I backfilled three simulated days (4,684,609 frames) twice through Air
 
 ## The analyst can look but not touch
 
-The analyst reads the pipeline's own metadata, names a root cause with cited evidence, and then stops.
+The analyst reads the pipeline's own metadata and names a root cause with cited evidence. Then it stops at a human approval gate.
 
-It reads through a read-only Postgres role, writes only its own state, can reach only one API host, and never runs a fix. A person approves or rejects.
+Its Postgres role is read-only, and it writes only its own state. It can reach only one API host and never runs a fix. A person approves or rejects.
 
 Each step of its investigation commits in one transaction with its output, so a killed container resumes where it stopped and never repeats a step. I killed one mid-investigation, and it resumed at its stored state.
 
