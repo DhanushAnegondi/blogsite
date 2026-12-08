@@ -68,4 +68,19 @@ describe('data-modeling-atlas claims', () => {
       expect(second, String(h)).toBeDefined();
     }
   });
+
+  it('#288 the Fact step sentence names the booking columns that sit between reservation_id and the milestone times', () => {
+    const fact = fences.find((f) => /fct_reservation/.test(f.file))!;
+    const cols = fact.code.split('\n').slice(1).map((l) => l.trim().replace(/,$/, ''));
+    const between = cols.slice(cols.indexOf('reservation_id') + 1, cols.findIndex((c) => /_at$/.test(c)));
+    expect(between.length, 'the pinned step has columns before the first time').toBeGreaterThan(0);
+    const sentence = sentences(paragraphs.find((p) => /the Fact step is/.test(p))!).find((s) => /the Fact step is/.test(s))!;
+    expect(sentence).toMatch(/`reservation_id` first, then [^.]*booking columns[^.]*, then the milestone times/);
+  });
+
+  it('#289 the dim_user sentence says what dim_user has: a plain-English grain', () => {
+    const p = paragraphs.find((q) => /`dim_user`/.test(q) && /plain-English grain/.test(q))!;
+    expect(p).not.toMatch(/has one too/);
+    expect(p).toMatch(/`dim_user`, has a plain-English grain too, and it reads/);
+  });
 });
