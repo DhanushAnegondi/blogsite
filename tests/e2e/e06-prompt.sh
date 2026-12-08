@@ -142,6 +142,25 @@ got="$(ev 'const t = document.querySelector("'"$TA"'"), s = getComputedStyle(t);
 check "growth: 10 lines show 6 text rows and scroll" "got $got" eq "$(le "$(kv rows)" 6.25 && ge "$(kv rows)" 5.75 && echo ok)|$(kv overflow)" "ok|auto"
 ab screenshot "$SHOTS_DIR/prompt-growth-1440.png" >/dev/null 2>&1
 
+# --- Resize: the box re-measures when its width changes, with no keystroke (#228) ---------------------------------------------
+# `need` is the height the draft wants at the current width, measured on a hidden clone so the probe never touches the box.
+SIZE='const t = document.querySelector("'"$TA"'"), s = getComputedStyle(t); const c = t.cloneNode(true); c.value = t.value; Object.assign(c.style, { position: "absolute", visibility: "hidden", height: "auto", width: `${t.offsetWidth}px` }); t.parentElement.append(c); const need = c.scrollHeight; c.remove(); const cap = parseFloat(s.lineHeight) * 6 + parseFloat(s.paddingTop) + parseFloat(s.paddingBottom); const want = Math.min(need, cap), over = need > cap ? "auto" : "hidden";'
+SETTLED="(() => { $SIZE return Math.abs(t.clientHeight - want) < 1 && s.overflowY === over; })()"
+size_state() { ev "$SIZE return \`h=\${t.clientHeight};want=\${Math.round(want)};need=\${Math.round(need)};cap=\${Math.round(cap)};ov=\${s.overflowY};wantov=\${over}\`"; }
+fresh 1440 900
+ab fill "$TA" "$(printf 'word %.0s' $(seq 60))" >/dev/null 2>&1
+ab wait --fn "$SETTLED" >/dev/null 2>&1
+got="$(size_state)"
+check "resize: at 1440 the 60-word draft is under the cap and the box fits it" "got $got" eq "$(awk -v n="$(kv need)" -v c="$(kv cap)" 'BEGIN{print (n>0 && n<c) ? "under" : "over"}')|$(kv h)|$(kv ov)" "under|$(kv want)|hidden"
+ab set viewport 375 812 >/dev/null 2>&1
+ab wait --fn "$SETTLED" >/dev/null 2>&1
+got="$(size_state)"
+check "resize 1440 -> 375: the draft passes the cap, the box grows to 6 lines and scrolls, no keystroke" "got $got" eq "$(awk -v n="$(kv need)" -v c="$(kv cap)" 'BEGIN{print (n>c && c>0) ? "over" : "under"}')|$(kv h)|$(kv ov)" "over|$(kv want)|auto"
+ab set viewport 1440 900 >/dev/null 2>&1
+ab wait --fn "$SETTLED" >/dev/null 2>&1
+got="$(size_state)"
+check "resize 375 -> 1440: the box shrinks back to the draft and stops scrolling" "got $got" eq "$(awk -v n="$(kv need)" -v c="$(kv cap)" 'BEGIN{print (n>0 && n<c) ? "under" : "over"}')|$(kv h)|$(kv ov)" "under|$(kv want)|hidden"
+
 # --- Liquid: ink is one tween (no overshoot, settled by 450ms, no breathing), press 0.97 + one-off gray ring ---------------
 fresh 1440 900
 type_note "a"
