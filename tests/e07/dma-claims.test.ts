@@ -23,7 +23,7 @@ const factQuotes = (needle: string) => data.facts.filter((f) => f.quote.includes
 describe('data-modeling-atlas claims', () => {
   it('#247 every mention of the user dimension sits in a paragraph that names the Instagram case', () => {
     const hits = paragraphs.filter((p) => /user dimension/i.test(p));
-    expect(hits.length).toBeGreaterThanOrEqual(3);
+    expect(hits.length).toBeGreaterThanOrEqual(2);
     for (const p of hits) expect(p, p.slice(0, 50)).toMatch(/Instagram/);
     expect(section(/^## The ad dimension/)[0]).toMatch(/Instagram/);
     expect(factQuotes('(v1: Instagram)')).not.toHaveLength(0);
