@@ -53,11 +53,14 @@ got="$(ev "const q=(s)=>document.querySelector(s),f=q('footer'),id=q('footer [da
 check "#314 1440 identity sits on the rail name's left edge; Pages starts 251px after it, Elsewhere 292.5px after Pages (264.5px columns, 28px gap)" "got $got" eq "$got" "0,251,293,265"
 got="$(ev "const t=(s)=>{const e=document.querySelector(s);if(!e)return 'none';const c=getComputedStyle(e);return c.fontSize+'/'+c.lineHeight+'/'+c.fontWeight};return [t('footer [data-footer-pages] a'),t('footer [data-footer-pages] [data-footer-label]'),t('footer [data-footer-name]'),t('footer [data-footer-copy]')].join(' ')")"
 check "#314 1440 text: links and labels 14px/21px, name 14px/20.3px 500, copyright 13px/19.5px" "got $got" eq "$got" "14px/21px/400 14px/21px/400 14px/20.3px/500 13px/19.5px/400"
-ROWS="const col=(s)=>[...document.querySelectorAll(s+' a')];const cols=[col('footer [data-footer-pages]'),col('footer [data-footer-elsewhere]')];const rows=cols.flat();const h=rows.every((a)=>Math.round(a.getBoundingClientRect().height*10)/10===21);const pitch=cols.flatMap((c)=>c.slice(1).map((a,i)=>Math.round((a.getBoundingClientRect().top-c[i].getBoundingClientRect().top)*10)/10));let hit=0,n=0;for(const a of rows){a.scrollIntoView({block:'center'});const r=a.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;for(const dy of [-11.5,-6,0,6,11.5])for(const dx of [-11.5,0,11.5]){n++;const e=document.elementFromPoint(cx+dx,cy+dy);if(e&&a.contains(e))hit++}}return rows.length+'|'+h+'|'+(pitch.length>0&&pitch.every((p)=>p===24.5))+'|'+(hit===n)"
+# Rows are whole 21px lines with a 3.5px gap (pitch 24.5 for one-line rows). At 768 the equal columns are 172px wide, so the
+# longest series title wraps to two lines (the reference has shorter labels there): `one` = every row must be a single line.
+ROWS="const col=(s)=>[...document.querySelectorAll(s+' a')];const cols=[col('footer [data-footer-pages]'),col('footer [data-footer-elsewhere]')];const rows=cols.flat();const lines=rows.every((a)=>{const h=a.getBoundingClientRect().height;return Math.abs(h/21-Math.round(h/21))<0.01});const gaps=cols.flatMap((c)=>c.slice(1).map((a,i)=>Math.round((a.getBoundingClientRect().top-c[i].getBoundingClientRect().bottom)*10)/10));const one=rows.every((a)=>Math.round(a.getBoundingClientRect().height*10)/10===21);let hit=0,n=0;for(const a of rows){a.scrollIntoView({block:'center'});const r=a.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;for(const dy of [-11.5,-6,0,6,11.5])for(const dx of [-11.5,0,11.5]){n++;const e=document.elementFromPoint(cx+dx,cy+dy);if(e&&a.contains(e))hit++}}return rows.length+'|'+lines+'|'+(gaps.length>0&&gaps.every((g)=>g===3.5))+'|'+(hit===n)+'|'+one"
 for w in 768 1023 1440; do
   fresh / "$w" 900 light
   got="$(ev "$ROWS")"
-  check "#314 $w footer link rows are the reference's 21px at pitch 24.5, and each link's 24px hit band answers its own taps (and there are some)" "got $got" test "${got#*|}" = 'true|true|true' -a "${got%%|*}" -ge 3
+  want='true|true|true'; [ "$w" = 768 ] || want='true|true|true|true'
+  check "#314 $w footer link rows are whole 21px lines 3.5px apart (21px at pitch 24.5 when one line$([ "$w" = 768 ] || echo ", all of them here")), and each link's 24px hit band answers its own taps" "got $got" test "$(echo "$got" | cut -d'|' -f2-$([ "$w" = 768 ] && echo 4 || echo 5))" = "$want" -a "${got%%|*}" -ge 3
 done
 fresh / 1440 900 light
 got="$(ev "const rail=[...document.querySelectorAll('[data-rail] [data-nav-link]')].map((a)=>a.getAttribute('href')).join(' ');const pages=[...document.querySelectorAll('footer [data-footer-pages] a')].map((a)=>a.getAttribute('href')).join(' ');return rail===pages&&rail.length>0?'same':rail+' != '+pages")"
@@ -113,8 +116,8 @@ check "#317 1440 /design Sources rows are 20.6px with pitch 29.4px (reference), 
 # --- #314 round 3: breakpoints measured on sourcetms.com (640, 700, 767: pt 84, pb 28, 28px gutter; 768 up: pb 35, columns) ---
 for w in 640 700 767; do
   fresh / "$w" 900 light
-  got="$(ev "const f=document.querySelector('footer'),s=getComputedStyle(f);const r=document.querySelector('footer [data-footer-copy-row]').parentElement.getBoundingClientRect();return s.paddingTop+'|'+s.paddingBottom+'|'+(document.querySelector('footer [data-footer-pages]').offsetParent===null?'hidden':'shown')+'|'+r.left+'|'+(Math.round(r.width)===document.documentElement.clientWidth-56)")"
-  check "#314 $w footer is pt 84, pb 28, columns hidden, a 28px gutter (rule at x 28, clientWidth minus 56 wide)" "got $got" eq "$got" "84px|28px|hidden|28|true"
+  got="$(ev "const f=document.querySelector('footer'),s=getComputedStyle(f);const r=document.querySelector('footer [data-footer-copy-row]').parentElement.getBoundingClientRect();return s.paddingTop+'|'+s.paddingBottom+'|'+(document.querySelector('footer [data-footer-pages]').offsetParent===null?'hidden':'shown')+'|'+r.left+'|'+(Math.round(r.width)===innerWidth-66)")"
+  check "#314 $w footer is pt 84, pb 28, columns hidden, a 28px gutter (rule at x 28, innerWidth minus 66 wide, as the reference)" "got $got" eq "$got" "84px|28px|hidden|28|true"
 done
 # Elsewhere label x measured on the reference: 768 -> 467.5, 1023 -> 616.4, 1100 -> 666.5 (two equal columns filling the area)
 for pair in 768:467.5 1023:616.4 1100:666.5 1440:711.5; do
