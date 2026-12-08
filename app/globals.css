@@ -193,6 +193,7 @@
   --radius-dock-item: 12px;
   --radius-palette: 14px;
   --radius-tray: 16px;
+  --radius-img: 8px; /* an image in prose (sourcetms.md 7: radius 8px) */
 
   /* The two floating surfaces carry the only shadows (DESIGN.md#elevation--depth). */
   --shadow-palette: 0 24px 60px rgb(0 0 0 / 0.18);
