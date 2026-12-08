@@ -241,6 +241,33 @@ check "#226 table cells 12px/18px, 5.25px 10.5px padding, th 400 and muted, a 10
 got="$(ev "const b=document.querySelector('[data-article-body]'),[l,n]=b.querySelectorAll('td'),h=b.querySelector('th');return [getComputedStyle(l).color===getComputedStyle(h).color,getComputedStyle(n).color!==getComputedStyle(h).color,getComputedStyle(n).fontVariantNumeric.includes('tabular-nums'),getComputedStyle(h).fontVariantNumeric.includes('tabular-nums')].join('|')")"
 check "#226 first td muted like th, figure td darker, td and th both tabular" "got $got" eq "$got" "true|true|true|true"
 
+# --- polish4 #297: the three marks sit where the reference note's do (sourcetms.md:163, measured), +-2px --------------------
+# Reference at 1280 and 1440: sidebar mark 32px at y 102; a 24px mark at the column top (x = column left, y 112); h1 at y 151.5.
+# At 375 the top-bar mark is at (20,18); the column mark is not rendered below 768 (the reference puts it in the top bar).
+read -r -d '' MARKS <<'JS'
+const r = (e) => { const b = e ? e.getBoundingClientRect() : { left: 0, top: 0, width: 0, height: 0 }; return [b.left, b.top + scrollY, b.width, b.height].map((n) => n.toFixed(1)).join(','); };
+return ['rail=' + r(document.querySelector('[data-rail] [data-mark]')), 'bar=' + r(document.querySelector('[data-top-bar] [data-mark]')), 'col=' + r(document.querySelector('main article [data-column-mark]')), 'art=' + r(document.querySelector('main article')), 'h1=' + r(document.querySelector('main h1'))].join(';');
+JS
+part() { kv "$1" | cut -d, -f"$2"; } # part <key> <1 left|2 top|3 width|4 height>
+for w in 1280 1440; do
+  fresh "$ARTICLE" "$w" 900
+  ab wait "[data-article-body] p" >/dev/null 2>&1
+  got="$(printf '%s' "$MARKS" | ev)"
+  check "#297 ${w}px the rail mark is 32x32 at y 102 +-0.5" "got $(kv rail)" eq "$(near "$(part rail 2)" 102 0.5 && near "$(part rail 3)" 32 1 && echo ok)" ok
+  check "#297 ${w}px a 24px mark tops the column: x = column left, y 112, +-2" "got $(kv col), column $(kv art)" eq "$(near "$(part col 1)" "$(part art 1)" 2 && near "$(part col 2)" 112 2 && near "$(part col 3)" 24 1 && near "$(part col 4)" 24 1 && echo ok)" ok
+  check "#297 ${w}px the h1 is at y 151.5 +-2 (reference)" "got $(kv h1)" near "$(part h1 2)" 151.5 2
+done
+fresh "$ARTICLE" 768 900
+ab wait "[data-article-body] p" >/dev/null 2>&1
+got="$(printf '%s' "$MARKS" | ev)"
+check "#297 768px the column mark is already 24x24" "got $(kv col)" eq "$(near "$(part col 3)" 24 1 && near "$(part col 4)" 24 1 && echo ok)" ok
+fresh "$ARTICLE" 375 812
+ab wait "[data-article-body] p" >/dev/null 2>&1
+got="$(printf '%s' "$MARKS" | ev)"
+check "#297 375px the top-bar mark is 32x32 at (20,18) +-2" "got $(kv bar)" eq "$(near "$(part bar 1)" 20 2 && near "$(part bar 2)" 18 2 && near "$(part bar 3)" 32 1 && echo ok)" ok
+check "#297 375px the top bar stays 56px and the home link 44x44" "" eq "$(ev "const b=document.querySelector('[data-top-bar]').getBoundingClientRect(),l=document.querySelector('[data-top-bar] [data-wordmark]').getBoundingClientRect();return b.height+'|'+l.width+'x'+l.height")" "56|44x44"
+check "#297 375px no column mark takes space" "got $(kv col)" eq "$(part col 3)" 0.0
+
 # --- evidence ---------------------------------------------------------------------------------------------------------
 fresh "$ARTICLE" 1280 800
 ab wait "[data-article-body] p" >/dev/null 2>&1
