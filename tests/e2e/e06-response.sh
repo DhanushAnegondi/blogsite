@@ -25,6 +25,7 @@ BTN="[data-liquid-button]"
 # 75s: one eval can wait send's 30s first-caption cap and then until's 30s (issue 312).
 export AGENT_BROWSER_DEFAULT_TIMEOUT="${AGENT_BROWSER_DEFAULT_TIMEOUT:-75000}"
 failed=0
+RUN="$$-$(date +%s)"
 mkdir -p "$SHOTS_DIR"
 EVERR="$(mktemp -d)/ev.err" # stderr of the last eval (truncated per call), cited by a FAIL that has nothing after "got" (issues 318, 353); fresh() logs its opens to $EVERR.open
 
@@ -109,6 +110,8 @@ const inside = (el) => { // the focus ring box (border box grown by outline widt
   for (let p = el.parentElement; p; p = p.parentElement) { const ps = getComputedStyle(p); if (ps.overflowX === "visible" && ps.overflowY === "visible") continue; const q = p.getBoundingClientRect(); c.l = Math.max(c.l, q.left + p.clientLeft); c.t = Math.max(c.t, q.top + p.clientTop); c.r = Math.min(c.r, q.left + p.clientLeft + p.clientWidth); c.b = Math.min(c.b, q.top + p.clientTop + p.clientHeight); }
   return `l=${r.left - g >= c.l};r=${r.right + g <= c.r};t=${r.top - g >= c.t};b=${r.bottom + g <= c.b}`;
 };'
+LIB="$LIB
+const RUN = '$RUN';" # the retried note's text is unique per run, so a rerun on one notes folder counts only its own line (issue 355)
 evl() { { printf '%s\n' "$LIB"; cat; } | ev; }
 
 # Try again by keyboard on the newest failed entry (focus the button, Enter), then the slot that takes focus must show its
@@ -174,7 +177,7 @@ ab screenshot "$SHOTS_DIR/response-saved-1440.png" >/dev/null 2>&1
 # --- AC-3: a forced 500 -> NOT LOGGED, the reason, Try again; the retry resends the same text once -----------------------
 got="$(evl <<'JS'
 window.__force = "500";
-await send("retry me please", false);
+await send("retry me please " + RUN, false);
 await until(() => newest().dataset.status === "failed");
 const s = slotOf(newest()), b = s.querySelector("button"), r = b ? b.getBoundingClientRect() : { width: 0, height: 0 };
 return `status=${newest().dataset.status};cap=${capOf(newest())};text=${s.textContent};btn=${b ? b.textContent.trim() : ""};w=${Math.round(r.width)};h=${Math.round(r.height)};type=${b ? b.type : ""}`
@@ -189,13 +192,13 @@ ab click "[data-entry]:last-child [role=status] button" >/dev/null 2>&1
 got="$(evl <<'JS'
 await until(() => newest().dataset.status === "saved");
 const p = window.__posts, a = document.activeElement;
-return `status=${newest().dataset.status};n=${p.length};same=${p.length >= 2 && p[p.length - 1].text === p[p.length - 2].text && p[p.length - 1].text === "retry me please"};focus=${!!slot(newest()) && (a === slot(newest()) || slot(newest()).contains(a))};cap=${capOf(newest())}`
+return `status=${newest().dataset.status};n=${p.length};same=${p.length >= 2 && p[p.length - 1].text === p[p.length - 2].text && p[p.length - 1].text === "retry me please " + RUN};focus=${!!slot(newest()) && (a === slot(newest()) || slot(newest()).contains(a))};cap=${capOf(newest())}`
 JS
 )"
 check "AC-3 Try again resends the same text, the entry turns saved" "got $got" eq "$(kv status)|$(kv same)" "saved|true"
 check "AC-3 after the press focus is in the response slot, not lost" "got $got" eq "$(kv focus)" true
 check "AC-3 retried receipt reads Logged to suggestions.md" "got $got" eq "$(kv cap | grep -c 'Logged to suggestions.md')" 1
-check "AC-3 suggestions.md holds the retried text exactly once" "file $NOTES" eq "$(grep -c 'retry me please' "$NOTES" 2>/dev/null)" 1
+check "AC-3 suggestions.md holds the retried text exactly once" "file $NOTES" eq "$(grep -cF "retry me please $RUN" "$NOTES" 2>/dev/null)" 1
 got="$(evl <<'JS'
 window.__force = "404";
 await send("not found note", false);
