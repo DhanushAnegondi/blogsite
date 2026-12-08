@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# E08 footer and floor fixes (#314 footer, #315 /design meta colour, #317 source-list targets), measured on the running site
+# against docs/references/sourcetms.md (footer row, measured again on sourcetms.com at 1440 and 375, both themes).
+# Reference footer: no background of its own (computed rgba(0,0,0,0) in both themes), `pt 84 pb 35` from 1024 up and `pt 49
+# pb 28` under it, a 1px top border, three columns (identity | Pages | Elsewhere) from 1024 up, 14px/21px text, copyright
+# 13px/19.5px; under 1024 one row: name left, "(c) 2026" right, 14px/21px. Our links are 44px tall (plan row 314).
+# Needs the dev server: npm run dev -- -p 3103   Env: BASE_URL (default http://localhost:3103), SHOTS_DIR.
+# No -e: every check prints PASS/FAIL. Each eval is an IIFE so top-level consts never clash between evals.
+set -uo pipefail
+
+BASE_URL="${BASE_URL:-http://localhost:3103}"
+SHOTS_DIR="${SHOTS_DIR:-results/e08/shots}"
+SESSION="$(agent-browser session id --scope worktree --prefix e08-footer-$$)"
+failed=0
+
+check() { # check <name> <detail on failure> <test command...>
+  local name="$1" detail="$2"
+  shift 2
+  if "$@"; then echo "PASS $name"; else echo "FAIL $name${detail:+: $detail}"; failed=1; fi
+}
+ab() { agent-browser --session "$SESSION" "$@"; }
+ev() { { printf '(async () => {\n'; printf '%s' "$*"; printf '\n})()'; } | ab eval --stdin 2>/dev/null | tr -d '"' | tr -d '\r'; }
+eq() { [ "$1" = "$2" ]; }
+trap 'ab close >/dev/null 2>&1 || true' EXIT
+mkdir -p "$SHOTS_DIR"
+
+fresh() { # fresh <path> <width> <height> <scheme>: a clean page at a size and colour scheme
+  ab open about:blank >/dev/null 2>&1
+  ab set viewport "$2" "$3" >/dev/null 2>&1
+  ab set media "$4" >/dev/null 2>&1
+  ab open "$BASE_URL$1" >/dev/null 2>&1 || ab open "$BASE_URL$1" >/dev/null 2>&1
+  ab wait --load load >/dev/null 2>&1
+  ab wait "main" >/dev/null 2>&1
+}
+
+# --- #314 one footer per page, after main, on four route kinds ------------------------------------------------------------
+for route in / /about /design /writing/system-design-for-data-engineers; do
+  fresh "$route" 1440 900 light
+  got="$(ev "const f=document.querySelectorAll('footer'),m=document.querySelector('main');return f.length+'|'+(!!m&&!!f[0]&&!!(m.compareDocumentPosition(f[0])&Node.DOCUMENT_POSITION_FOLLOWING))")"
+  check "#314 $route has one footer, after main" "got $got" eq "$got" "1|true"
+done
+
+# --- #314 desktop geometry at 1440 (reference: pt 84 pb 35, no own background, 1px top border, columns 216 | 264.5 | 264.5) ---
+for scheme in light dark; do
+  fresh / 1440 900 "$scheme"
+  got="$(ev "const f=document.querySelector('footer'),s=getComputedStyle(f);return s.paddingTop+'|'+s.paddingBottom+'|'+s.backgroundColor")"
+  check "#314 $scheme 1440 footer is pt 84, pb 35 with no background of its own" "got $got" eq "$got" "84px|35px|rgba(0, 0, 0, 0)"
+done
+fresh / 1440 900 light
+got="$(ev "const q=(s)=>document.querySelector(s),f=q('footer'),id=q('footer [data-footer-identity]'),p=q('footer [data-footer-pages]'),e=q('footer [data-footer-elsewhere]');if(!id||!p||!e)return 'missing';const x=(n)=>Math.round(n.getBoundingClientRect().left);const rail=Math.round(q('[data-rail-name]').getBoundingClientRect().left);return [x(id)-rail,x(p)-x(id),x(e)-x(p),Math.round(p.getBoundingClientRect().width)].join(',')")"
+check "#314 1440 identity sits on the rail name's left edge; Pages starts 251px after it, Elsewhere 292.5px after Pages (264.5px columns, 28px gap)" "got $got" eq "$got" "0,251,293,265"
+got="$(ev "const t=(s)=>{const e=document.querySelector(s);if(!e)return 'none';const c=getComputedStyle(e);return c.fontSize+'/'+c.lineHeight+'/'+c.fontWeight};return [t('footer [data-footer-pages] a'),t('footer [data-footer-pages] [data-footer-label]'),t('footer [data-footer-name]'),t('footer [data-footer-copy]')].join(' ')")"
+check "#314 1440 text: links and labels 14px/21px, name 14px/20.3px 500, copyright 13px/19.5px" "got $got" eq "$got" "14px/21px/400 14px/21px/400 14px/20.3px/500 13px/19.5px/400"
+got="$(ev "const l=[...document.querySelectorAll('footer a')];return l.length+'|'+l.every((a)=>a.getBoundingClientRect().height>=44-0.5&&a.getBoundingClientRect().width>=44-0.5)")"
+check "#314 1440 every footer link is at least 44px tall and wide (and there are some)" "got $got" test "${got#*|}" = true -a "${got%%|*}" -ge 3
+got="$(ev "const rail=[...document.querySelectorAll('[data-rail] [data-nav-link]')].map((a)=>a.getAttribute('href')).join(' ');const pages=[...document.querySelectorAll('footer [data-footer-pages] a')].map((a)=>a.getAttribute('href')).join(' ');return rail===pages&&rail.length>0?'same':rail+' != '+pages")"
+check "#314 1440 the Pages column is the rail's nav items, in order" "got $got" eq "$got" same
+got="$(ev "const a=[...document.querySelectorAll('footer [data-footer-elsewhere] a')];const ok=['https://github.com/DhanushAnegondi/System-Design-DE','https://github.com/DhanushAnegondi/design_rules'];return a.length+'|'+a.every((x)=>ok.includes(x.href)&&x.target==='_blank'&&/noopener/.test(x.rel))")"
+check "#314 1440 Elsewhere holds only links already in source.md, opened in a new tab with noopener" "got $got" test "${got#*|}" = true -a "${got%%|*}" -ge 1
+got="$(ev "const f=document.querySelector('footer'),m=document.querySelector('main'),b=Math.round(f.getBoundingClientRect().height);return [...document.querySelectorAll('a[href],button,input,textarea,select,summary,[tabindex]')].filter((e)=>!e.closest('[inert]')&&e.getBoundingClientRect().width>1&&e.tabIndex>=0).pop().closest('footer')?'last-in-footer':'last-elsewhere '+b")"
+check "#314 1440 the last Tab stop on the page is in the footer" "got $got" eq "$got" last-in-footer
+ab scroll down 9999 >/dev/null 2>&1
+ab screenshot "$SHOTS_DIR/footer-1440-light.png" >/dev/null 2>&1
+
+# --- #314 phone at 375 (reference: one row, no columns; pt 49 pb 28; name left, (c) 2026 right, 14px/21px) -------------------
+fresh / 375 812 dark
+got="$(ev "const f=document.querySelector('footer'),s=getComputedStyle(f),c=getComputedStyle(document.querySelector('footer [data-footer-pages]'));return s.paddingTop+'|'+s.paddingBottom+'|'+s.backgroundColor+'|'+c.display+'|'+(document.documentElement.scrollWidth<=innerWidth)")"
+check "#314 375 footer is pt 49, pb 28, no background, columns hidden, no sideways scroll" "got $got" eq "$got" "49px|28px|rgba(0, 0, 0, 0)|none|true"
+got="$(ev "const e=document.querySelector('footer [data-footer-copy-row]');if(!e)return 'missing';const k=[...e.children].filter((c)=>getComputedStyle(c).display!=='none'),r=k.map((c)=>c.getBoundingClientRect()),s=getComputedStyle(k[0]);return k.length+'|'+s.fontSize+'/'+s.lineHeight+'|'+(r[0].left<r[1].left)+'|'+k.map((c)=>c.textContent.trim()).join('~')")"
+check "#314 375 one row, name left and (c) 2026 right, 14px/21px" "got $got" eq "$got" "2|14px/21px|true|Dhanush Anegondi~© 2026"
+ab scroll down 9999 >/dev/null 2>&1
+ab screenshot "$SHOTS_DIR/footer-375-dark.png" >/dev/null 2>&1
+
+# --- #315 /design meta uses the article meta colour (gray-11) in both themes --------------------------------------------------
+for scheme in light dark; do
+  fresh /design 1440 900 "$scheme"
+  got="$(ev "const p=document.createElement('span');p.className='text-gray-11';document.body.append(p);const want=getComputedStyle(p).color;p.remove();const t=document.querySelector('main time');return getComputedStyle(t).color===want?'gray-11':'got '+getComputedStyle(t).color+' want '+want")"
+  check "#315 $scheme /design date and read time use gray-11" "got $got" eq "$got" gray-11
+done
+
+# --- #317 source links are at least 44 x 44 at every width ----------------------------------------------------------------------
+for w in 375 1440; do
+  fresh /writing/system-design-for-data-engineers "$w" 900 light
+  got="$(ev "const a=[...document.querySelectorAll('section[aria-label=Sources] li a')].map((e)=>{const r=e.getBoundingClientRect();return r.height>=43.5});return a.length+'|'+a.every(Boolean)")"
+  check "#317 $w article source links are at least 44px tall" "got $got" test "${got#*|}" = true -a "${got%%|*}" -ge 1
+  fresh /design "$w" 900 light
+  got="$(ev "const a=[...document.querySelectorAll('main ul li a')].filter((e)=>e.closest('li')&&e.closest('ul')).map((e)=>{const r=e.getBoundingClientRect();return r.width>=43.5&&r.height>=43.5});return a.length+'|'+a.every(Boolean)")"
+  check "#317 $w /design Sources links are at least 44 x 44" "got $got" test "${got#*|}" = true -a "${got%%|*}" -ge 1
+done
+
+[ "$failed" = 0 ] && echo "ALL PASS" || { echo "SOME FAILED"; exit 1; }
