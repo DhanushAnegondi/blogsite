@@ -330,4 +330,36 @@ describe.skipIf(!slugs.includes('attention-rebuilt.mdx'))('attention-rebuilt wor
     expect(card).toMatch(/saturated softmax passes almost no gradient/);
     expect(card).not.toMatch(/and the softmax passes no gradient/);
   });
+
+  // Polish4 (#277): article-style rule 4 allows 1 to 4 sentences per paragraph.
+  it('the lead paragraph has at most 4 sentences and still says seed 0', () => {
+    const lead = body().trim().split(/\n\s*\n/)[0];
+    expect(lead.split(/(?<=[.?!])\s+(?=[A-Z])/).length).toBeLessThanOrEqual(4);
+    expect(lead).toMatch(/seed 0/);
+  });
+});
+
+// Polish4 (#276): the W1 sentences of the system design article, after the humanizer pass.
+describe.skipIf(!slugs.includes('system-design-for-data-engineers.mdx'))('system-design-for-data-engineers wording', () => {
+  const body = () => readFileSync(path.join(root, 'writing', 'system-design-for-data-engineers.mdx'), 'utf8').split(/^---$/m).slice(2).join('---');
+  const paragraphWith = (needle: string): string => {
+    const found = body().split(/\n\s*\n/).find((p) => p.includes(needle));
+    if (!found) throw new Error(`no paragraph contains "${needle}"`);
+    return found;
+  };
+
+  it('the backfill inputs read as assumed or guessed without "assumed" three times in two paragraphs, and the hours read as an estimate', () => {
+    const sizing = `${paragraphWith('365,000,000')}\n${paragraphWith('20.3')}`;
+    expect(sizing.match(/\bassumed\b/g) ?? []).toHaveLength(0);
+    expect(paragraphWith('365,000,000')).toMatch(/\bassumes\b/);
+    expect(paragraphWith('43.8')).toMatch(/before old snapshots and small-file overhead/);
+    expect(paragraphWith('20.3')).toMatch(/\bguess\b/);
+    expect(paragraphWith('20.3')).toMatch(/\bestimate\b/);
+  });
+
+  it('the review paragraph says "every batch from 10 to 37" once', () => {
+    const reviews = paragraphWith('claim sheet checks');
+    expect(reviews.match(/every batch from 10 to 37/g) ?? []).toHaveLength(1);
+    expect(reviews).toMatch(/7 to 15 must-fix items per sheet in batches 31 to 37/);
+  });
 });
