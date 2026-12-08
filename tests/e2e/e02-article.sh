@@ -300,6 +300,23 @@ fresh "$ARTICLE" 1280 800
 ab wait "[data-article-body] p" >/dev/null 2>&1
 check "#298 1280px the details is not rendered" "" eq "$(ev "const d=document.querySelector('main [data-article-toc]');return d?String(d.getBoundingClientRect().width):'absent'")" 0
 
+# --- polish4 #310: no separator dot dangles at the end of a meta row when the series title wraps ----------------------------
+# The fixture's series title is short, so a long one is put in; every dot must sit on the same row as the token after it.
+read -r -d '' DOTS <<'JS'
+const meta = document.querySelector('main header p');
+const dots = [...meta.querySelectorAll('[aria-hidden="true"]')];
+const last = dots[dots.length - 1].nextElementSibling;
+last.textContent = 'A series title that is long enough to wrap onto a second line on any phone';
+const row = (e) => e.getClientRects()[0].top;
+return ['dots=' + dots.length, 'lines=' + Math.round(meta.getBoundingClientRect().height / 21), 'dangling=' + dots.filter((d) => Math.abs(row(d) - row(d.nextElementSibling)) > 3).length].join(';');
+JS
+for w in 375 320; do
+  fresh "$ARTICLE" "$w" 812
+  ab wait "[data-article-body] p" >/dev/null 2>&1
+  got="$(printf '%s' "$DOTS" | ev)"
+  check "#310 ${w}px a wrapped series title leaves no dot at the end of a row (2 dots, 2+ rows)" "got $got" eq "$(kv dots)|$([ "$(kv lines)" -ge 2 ] && echo wrapped)|$(kv dangling)" "2|wrapped|0"
+done
+
 # --- evidence ---------------------------------------------------------------------------------------------------------
 fresh "$ARTICLE" 1280 800
 ab wait "[data-article-body] p" >/dev/null 2>&1
