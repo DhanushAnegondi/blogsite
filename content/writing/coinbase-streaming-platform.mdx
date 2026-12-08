@@ -67,6 +67,24 @@ facts:
     source: platform
     path: src/producer/coinbase_producer.py
     lines: "308-310"
+  - id: emit-callbacks
+    text: "emit registers on_ack and on_error on the send"
+    quote: "fut.add_callback(on_ack) fut.add_errback(on_error)"
+    source: platform
+    path: src/producer/coinbase_producer.py
+    lines: "311-312"
+  - id: on-ack
+    text: "on_ack adds one to the acked count under a lock"
+    quote: "def on_ack(_metadata): with lock: counts[\"acked\"] += 1"
+    source: platform
+    path: src/producer/coinbase_producer.py
+    lines: "295-297"
+  - id: ack-lock
+    text: "The lock is there because += is not atomic and the callbacks run on the sender thread, or the caller's if the future is done"
+    quote: "callbacks run on the sender thread, or the caller's if the future is done; += is not atomic"
+    source: platform
+    path: src/producer/coinbase_producer.py
+    lines: "293"
   - id: key-fn
     text: "The Kafka key is the product id, which keeps one product's matches and heartbeats in one ordered partition"
     quote: "Kafka key: product_id keeps one product's matches AND heartbeats in one ordered partition."
@@ -423,7 +441,7 @@ The repo is private, so I quote it and do not link it. The numbers below come fr
 
 Kafka is the system of record for raw data, so anything downstream can be rebuilt by replaying the topic.
 
-The producer forwards every exchange frame unchanged inside an envelope that carries the source, a connection id, a frame counter and the receive time. Bronze is exactly what Coinbase sent. The wrapping is one function in `src/contract/wire.py`, which the producer, the verifier and the simulator all import, so what a Coinbase match looks like has one definition. The producer calls it before it runs any of its own checks, so what reaches the topic does not depend on them. Beside it, `envelope_key` picks the Kafka key, and `emit` in `src/producer/coinbase_producer.py` sends each envelope under that key. A frame that cannot be written is refused before the send, so only a failure of `send()` itself counts as a sink failure.
+The producer forwards every exchange frame unchanged inside an envelope that carries the source, a connection id, a frame counter and the receive time. Bronze is exactly what Coinbase sent. The wrapping is one function in `src/contract/wire.py`, which the producer, the verifier and the simulator all import, so what a Coinbase match looks like has one definition. The producer calls it before it runs any of its own checks, so what reaches the topic does not depend on them. Beside it, `envelope_key` picks the Kafka key. In `src/producer/coinbase_producer.py`, `emit` sends each envelope under that key and registers `on_ack` and `on_error` on the send. `on_ack` adds one to the acked count under a lock, because `+=` is not atomic and the callbacks run on the sender thread, or the caller's if the future is done. A frame that cannot be written is refused before the send, so only a failure of `send()` itself counts as a sink failure.
 
 ```python step title="Envelope" source="platform:src/contract/wire.py#L155-L166"
 def make_envelope(payload, source, conn_id, conn_seq, received_at):
@@ -452,13 +470,10 @@ def envelope_key(envelope):
     return pid if isinstance(pid, str) and pid else CONTROL_KEY
 ```
 
-```python step title="Send" source="platform:src/producer/coinbase_producer.py#L307-L312"
-    def emit(event):
-        key = wire.envelope_key(event)
-        _preflight(event, key)  # only send() itself may count as a sink failure
-        fut = producer.send(topic, key=key, value=event)
-        fut.add_callback(on_ack)
-        fut.add_errback(on_error)
+```python step title="Ack" source="platform:src/producer/coinbase_producer.py#L295-L297"
+    def on_ack(_metadata):
+        with lock:
+            counts["acked"] += 1
 ```
 
 Each message is keyed by product, so one product always lands in the same partition and stays in order, and a frame with no product goes under `_control`. Ordering holds within a partition, never across the topic. A verifier reads the topic back and checks 15 things, including missed trades and duplicates.
