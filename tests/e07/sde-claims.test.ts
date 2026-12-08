@@ -26,8 +26,8 @@ describe('system-design-for-data-engineers claims', () => {
   });
 
   it('backfill inputs are labelled assumed, in the prose, the facts and the heading', () => {
-    expect(body).toMatch(/at an assumed 500,000 orders a day for 730 days/);
-    expect(body).toMatch(/at an assumed 120 bytes a row/);
+    expect(body).toMatch(/every number in it follows from stated assumptions/);
+    expect(body).toMatch(/The sheet assumes 500,000 orders a day for 730 days, which is 365,000,000 rows, and 120 bytes a row/);
     expect(fact('backfill-rows')).toMatch(/assumed 500,000 orders a day/);
     expect(fact('backfill-size')).toMatch(/assumed 120 bytes a row/);
     const heading = body.split(/\r?\n/).find((l) => /^## Every number traces to/.test(l))!;

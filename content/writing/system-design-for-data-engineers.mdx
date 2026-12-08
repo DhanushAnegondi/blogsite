@@ -4,7 +4,7 @@ date: 2026-12-07
 summary: A site of 112 data engineering topics that teaches system design by stepping through the mechanism, and the tests, gates and failed reviews behind it.
 series: system-design-de
 status: published
-humanized: 2026-12-07
+humanized: 2026-12-08
 sticker: zoom
 cover: sticker
 sources:
@@ -200,6 +200,24 @@ facts:
     source: sdde
     path: content/claims/g4.md
     lines: "15-16"
+  - id: backfill-overhead
+    text: one full copy is 43.8 GB before old snapshots and small-file overhead
+    quote: before old snapshots and small-file overhead
+    source: sdde
+    path: content/claims/g4.md
+    lines: "66"
+  - id: replica-readers
+    text: one read replica can spare 4 readers, an assumption of the sheet
+    quote: one read replica can spare 4 readers
+    source: sdde
+    path: content/claims/g4.md
+    lines: "15"
+  - id: hours-assuming
+    text: the hours are an estimate that assumes the replica holds that rate per reader
+    quote: assuming the replica holds that rate per reader
+    source: sdde
+    path: content/claims/g4.md
+    lines: "67"
   - id: backfill-hours
     text: one reader needs about 20.3 hours and 4 readers about 5.1 hours
     quote: about 20.3 hours; with 4 readers about 5.1 hours
@@ -444,9 +462,9 @@ Two rules shape the site. Claims about a tool come from its official documentati
 
 Each source is a card with the URL, the doc version and a verbatim quote, and `scripts/check_cards.py` fails a card whose quote is no longer on the page. Claim sheets come before the page and name the source, run or arithmetic behind each claim.
 
-The two-year backfill sheet shows the arithmetic, and it ran nothing: every number in it follows from stated assumptions. A <Concept id="backfill">backfill</Concept> there means loading a past period again, and at an assumed 500,000 orders a day for 730 days that is 365,000,000 rows. One full copy at an assumed 120 bytes a row is 43.8 GB.
+The two-year backfill sheet shows the arithmetic, and it ran nothing: every number in it follows from stated assumptions. A <Concept id="backfill">backfill</Concept> there means loading a past period again. The sheet assumes 500,000 orders a day for 730 days, which is 365,000,000 rows, and 120 bytes a row, so one full copy is 43.8 GB before old snapshots and small-file overhead.
 
-At an assumed 5,000 rows a second per reader, one reader needs about 20.3 hours to read it and 4 readers about 5.1 hours. The sheet calls that rate a guess to replace with one timed pilot day.
+The sheet's reader rate is a guess, 5,000 rows a second, to replace with one timed pilot day. At that rate the estimate is about 20.3 hours with one reader and about 5.1 hours with 4, if the read replica can spare that many.
 
 Rows that did not come from a run carry a "simulated" label on screen. On Nov 26 I relaxed the second rule, so whole architectures are explained from cited documentation without being run, and real runs stay for a few foundational concepts.
 
@@ -468,7 +486,7 @@ First verdicts were almost always FAIL.
 
 When the pages of a batch were built, three review seats started together: one for facts, one for code and tests, and one for design and the reader. Each ran on Claude Fable with one Claude Opus skeptic that confirmed or dropped each finding.
 
-The design review failed every batch from 10 to 37, judged by the first verdict line of each batch's design review file. The claim sheet checks failed every batch from 10 to 37 too, with 7 to 15 must-fix items per sheet in batches 31 to 37.
+The design review failed every batch from 10 to 37, judged by the first verdict line of each batch's design review file. The claim sheet checks failed all of them too, with 7 to 15 must-fix items per sheet in batches 31 to 37.
 
 Then came one fix pass. A fresh agent per page fixed every must-fix item and each open item a reader would hit, and reran only the checks its edits touched. There was no second review: the gate ran again and the batch closed.
 
