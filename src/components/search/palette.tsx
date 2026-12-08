@@ -54,6 +54,7 @@ export default function Palette({ open, request, takeOpener, onClose }: PaletteP
   const input = useRef<HTMLInputElement>(null);
   const runs = useRef<Run[]>([]);
   const [query, setQuery] = useState('');
+  const [session, setSession] = useState(0); // bumped when a close finishes: the next open starts on row 1 (issue 221)
   const resultsId = useId();
 
   // Show and hide, with the morph. Layout effect: the dialog is in the top layer before the browser paints.
@@ -96,6 +97,7 @@ export default function Palette({ open, request, takeOpener, onClose }: PaletteP
       if (d.open) d.close();
       rest();
       setQuery('');
+      setSession((n) => n + 1);
       const el = takeOpener();
       if (!el?.isConnected) return; // a route change removed it: leave focus where the new page put it
       el.focus({ preventScroll: true });
@@ -210,7 +212,7 @@ export default function Palette({ open, request, takeOpener, onClose }: PaletteP
               <kbd className="rounded-sm border border-b-2 border-hairline px-1.5 font-sans text-meta text-gray-11">Esc</kbd>
             </button>
           </div>
-          <Results id={resultsId} query={query} input={input} onClose={onClose} />
+          <Results id={resultsId} query={query} session={session} input={input} onClose={onClose} />
         </div>
       </div>
     </dialog>
