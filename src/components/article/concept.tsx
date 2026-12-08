@@ -60,6 +60,22 @@ export function Concept({ id, term, summary, source, more, children }: ConceptPr
   const pointer = useRef<Point>({ x: 0, y: 0 });
   const [pos, setPos] = useState<Point>({ x: 0, y: 0 });
 
+  // Issue 330: lines are tighter than the 44px hit band, so a trigger on the line under another gives up its upward pad
+  // (data-stacked) instead of covering the trigger above. Re-measured whenever the paragraph re-wraps.
+  useEffect(() => {
+    const b = termRef.current!;
+    const sync = () => {
+      const mine = [...b.getClientRects()];
+      const stacked = [...document.querySelectorAll('button[data-concept]')].some(
+        (o) => o !== b && [...o.getClientRects()].some((q) => mine.some((r) => q.bottom > r.top - 12 && q.bottom <= r.top + 6 && q.left < r.right && r.left < q.right)),
+      );
+      b.toggleAttribute('data-stacked', stacked);
+    };
+    const ro = new ResizeObserver(sync);
+    ro.observe(b.closest('p') ?? b);
+    return () => ro.disconnect();
+  }, []);
+
   // Viewport coordinates for the card (fixed under hover; pinned is absolute inside the wrapper, so they become offsets from it).
   const place = (state: Mode) => {
     const term = termRef.current;
@@ -151,7 +167,7 @@ export function Concept({ id, term, summary, source, more, children }: ConceptPr
 
   return (
     <span ref={wrapRef} className="relative" onBlur={onBlur}>
-      {/* The pseudo-element pads the hit area to 44px (+-5px around the 35px line box) without moving the text (issue 246). */}
+      {/* The pseudo-element pads the hit area to 44px (+-5px around the 35px line box) without moving the text (issue 246); a stacked trigger keeps no pad above (issue 330). */}
       <button
         ref={termRef}
         type="button"
@@ -164,7 +180,7 @@ export function Concept({ id, term, summary, source, more, children }: ConceptPr
         onPointerLeave={onPointerLeave}
         onFocus={onFocus}
         onClick={() => (mode === 'pinned' ? setMode('closed') : pin())}
-        className="relative -mx-[0.35em] -my-[0.2em] cursor-pointer rounded-[4px] bg-transparent px-[0.35em] py-[0.2em] text-left text-gray-12 underline decoration-gray-8 decoration-dotted decoration-[1.5px] underline-offset-[3px] transition-colors duration-(--dur-colour) hover:bg-gray-3 focus-visible:bg-gray-3 after:absolute after:inset-x-0 after:-inset-y-[5px]"
+        className="relative -mx-[0.35em] -my-[0.2em] cursor-pointer rounded-[4px] bg-transparent px-[0.35em] py-[0.2em] text-left text-gray-12 underline decoration-gray-8 decoration-dotted decoration-[1.5px] underline-offset-[3px] transition-colors duration-(--dur-colour) hover:bg-gray-3 focus-visible:bg-gray-3 after:absolute after:inset-x-0 after:-inset-y-[5px] data-[stacked]:after:top-0"
       >
         {children}
       </button>

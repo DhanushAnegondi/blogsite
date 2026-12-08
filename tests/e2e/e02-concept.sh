@@ -359,7 +359,7 @@ const bad = [];
 for (const [x, o] of [[a, b], [b, a]]) {
   const r = x.getBoundingClientRect(), q = o.getBoundingClientRect();
   const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-  for (let d = -22; d < 22; d++) if (document.elementFromPoint(cx, cy + d) === o && !(cy + d >= q.top && cy + d < q.bottom)) bad.push(x.dataset.concept + d);
+  for (let d = -22; d < 22; d++) if (document.elementFromPoint(cx, cy + d) === o && !(cy + d >= q.top - 1 && cy + d < q.bottom + 1)) bad.push(x.dataset.concept + d);
 }
 const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
 return (bad.length === 0 && rb.top > ra.bottom - 10 && rb.left < ra.right && ra.left < rb.right) + '|' + bad.join(',');
@@ -367,7 +367,7 @@ JS
 for w in 375 1280; do
   fresh "$w" 812 light
   got="$(printf '%s' "$STACK" | ev)"
-  check "#330 at $w: stacked on consecutive lines, a sample hitting the other trigger lies inside its own box (ok|offending samples)" "got $got" eq "${got%%|*}" true
+  check "#330 at $w: stacked on consecutive lines, a sample hitting the other trigger lies inside its own box, 1px for pixel snapping (ok|offending samples)" "got $got" eq "${got%%|*}" true
 done
 fresh 375 812 light
 check "no horizontal scroll at 375" "" eq "$(ev "return document.documentElement.scrollWidth<=innerWidth")" true
