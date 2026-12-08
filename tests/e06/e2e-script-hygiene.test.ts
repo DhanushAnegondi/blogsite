@@ -23,4 +23,9 @@ describe('e2e scripts (retro A8)', () => {
     );
     expect(hits).toEqual([]);
   });
+
+  it('e01-rise.sh waits for a row to rise in a bounded loop (#219)', () => {
+    const hits = lines('e01-rise.sh').flatMap((l, i) => (/while\s*\(\s*getComputedStyle\([^)]*\)\.opacity/.test(l) ? [`e01-rise.sh:${i + 1}`] : []));
+    expect(hits).toEqual([]);
+  });
 });

@@ -28,7 +28,9 @@ trap 'ab close >/dev/null 2>&1 || true' EXIT
 R1='[data-index-row=attention-revisited]'
 R2='[data-index-row=batch-loads]'
 R3='[data-index-row=idempotent-loads]'
-PLATE="document.querySelector('[data-plate]')"
+# the index list's plate; the search palette mounts a second [data-plate] of its own (E03)
+PLATE_SEL='[data-plate]:not([data-results] [data-plate])'
+PLATE="document.querySelector('${PLATE_SEL}')"
 # translateY of the plate, read from its inline transform (what the code set, not mid-animation)
 PLATE_Y="parseFloat((${PLATE}.style.transform.match(/translateY\\(([\\d.]+)px/)||[0,-1])[1])"
 ROW_TOP() { echo "document.querySelector('$1').offsetTop"; }
@@ -56,20 +58,20 @@ document.addEventListener('pointerover', (ev) => {
   if (!row) return;
   const t0 = performance.now();
   const tick = () => {
-    const p = document.querySelector('[data-plate]');
+    const p = document.querySelector('${PLATE_SEL}');
     if (p && getComputedStyle(p).transform !== 'none' && p.hasAttribute('data-shown')) window.__lag.push(performance.now() - t0);
     else if (performance.now() - t0 < 1000) requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
 }, true);
-window.__plate0 = document.querySelector('[data-plate]');
+window.__plate0 = document.querySelector('${PLATE_SEL}');
 return 'ok';
 "
 
 # Wide: AC-1, AC-2, AC-5 and the UX laws.
 at_width 1440 900 || { echo "FAIL open $BASE_URL/: navigation failed"; exit 1; }
 ev "$PROBES" >/dev/null
-got="$(ev "return document.querySelectorAll('[data-plate]').length")"
+got="$(ev "return document.querySelectorAll('${PLATE_SEL}').length")"
 check "AC-1 exactly one plate node" "got $got" eq "$got" 1
 got="$(ev "return ${PLATE}.hasAttribute('data-shown')")"
 check "plate is hidden at rest" "got $got" eq "$got" false
@@ -82,7 +84,7 @@ check "AC-1 hover row 2: plate sits on row 2" "got $got want $want" eq "$got" "$
 got="$(ev "const s = getComputedStyle(${PLATE}); return [s.transitionProperty, s.transitionDuration, s.transitionTimingFunction].join('|')")"
 check "AC-1 transform transitions 180ms on --ease" "got $got" eq "$got" "transform, height, opacity|0.18s|cubic-bezier(0.23, 1, 0.32, 1)"
 got="$(ev "return ${PLATE}.getBoundingClientRect().height")"
-check "plate is as tall as the 44px row" "got $got" eq "$got" 44
+check "plate is as tall as the 37px row (#184)" "got $got" eq "$got" 37
 got="$(ev "const z = getComputedStyle(${PLATE}).zIndex, t = document.querySelector('$R2 [data-index-title]').getBoundingClientRect(); const e = document.elementFromPoint(t.x + 4, t.y + t.height / 2); return z + '|' + (e && e.closest('[data-index-row]') ? 'row' : 'other')")"
 check "plate sits behind the row text" "got $got" eq "$got" "-10|row"
 
@@ -113,7 +115,7 @@ ab wait 300 >/dev/null 2>&1
 want="$(ev "return $(ROW_TOP "$R3")")"
 got="$(ev "return ${PLATE_Y}")"
 check "AC-1 keyboard to row 3: plate sits on row 3" "got $got want $want" eq "$got" "$want"
-got="$(ev "return document.querySelectorAll('[data-plate]').length + '|' + (window.__plate0 === ${PLATE})")"
+got="$(ev "return document.querySelectorAll('${PLATE_SEL}').length + '|' + (window.__plate0 === ${PLATE})")"
 check "AC-1 still one plate node, the same one" "got $got" eq "$got" "1|true"
 ab screenshot "$SHOTS_DIR/plate-1440-focus.png" >/dev/null 2>&1
 

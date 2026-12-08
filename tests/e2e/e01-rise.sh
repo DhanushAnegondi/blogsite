@@ -149,7 +149,7 @@ ev "$HELPERS
 return await ready()" >/dev/null
 got="$(ev "$HELPERS
 document.documentElement.style.pointerEvents = 'none'; // the real cursor must not hover another row while the page scrolls
-const row = rows().find((a) => (a).style.opacity === '0'); scrollTo(0, 400); while (getComputedStyle(row).opacity === '0') await new Promise(requestAnimationFrame);
+const row = rows().find((a) => (a).style.opacity === '0'); scrollTo(0, 400); for (let i = 0; i < 90 && getComputedStyle(row).opacity === '0'; i++) await new Promise(requestAnimationFrame);
 const mid = getComputedStyle((row)).opacity;
 row.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
 await sleep(450);
