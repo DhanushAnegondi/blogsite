@@ -7,7 +7,7 @@ import { generatedCss } from './tailwind-css';
 // (`text-small`), so its computed value is read in tests/e2e/e02-article.sh, not here.
 const rules = (css: string, tag: string): string =>
   [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
-    .filter(([, selector]) => new RegExp(`\b${tag}\b`).test(selector))
+    .filter(([, selector]) => selector.split(/[(),\s]+/).includes(tag))
     .map(([, , body]) => body)
     .join(';');
 
