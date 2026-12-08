@@ -63,18 +63,24 @@ function largerImage(children: ReactNode): { inline: ImgElement; big: ImgElement
 function Figure({ caption, children }: FigureProps) {
   const id = useId();
   const imgs = largerImage(children);
+  const label = `Larger view: ${imgs?.big.props.alt ?? 'figure'}`;
   return (
     <figure className="my-8 [&_img]:rounded-img">
       {imgs ? (
         <>
-          <button type="button" {...{ commandfor: id, command: 'show-modal' }} className="block w-full text-left">
+          <button
+            type="button"
+            {...{ commandfor: id, command: 'show-modal' }}
+            aria-label={label}
+            className="block w-full text-left"
+          >
             {imgs.inline}
           </button>
           <dialog
             id={id}
             {...{ closedby: 'any' }}
             data-lenis-prevent
-            aria-label={`Larger view: ${imgs.big.props.alt ?? 'figure'}`}
+            aria-label={label}
             className="fixed inset-4 m-0 size-auto max-h-none max-w-none overflow-hidden rounded-tray border border-hairline bg-background p-0 text-text shadow-palette backdrop:bg-gray-1/80 open:flex open:flex-col"
           >
             <div className="flex shrink-0 justify-end p-2">
