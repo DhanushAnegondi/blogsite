@@ -24,3 +24,14 @@ describe('dashboard.yml triggers (issue 333)', () => {
     expect(Object.keys(on).sort()).toEqual(['issue_comment', 'issues', 'schedule', 'workflow_dispatch']);
   });
 });
+
+describe('uj-2.sh header port (issue 352)', () => {
+  const sh = read('tests/e2e/uj-2.sh');
+
+  it('the server the header tells the reader to start is the port the default BASE_URL reaches', () => {
+    const started = /next start -p (\d+)/.exec(sh)?.[1];
+    const reached = /BASE_URL:-http:\/\/localhost:(\d+)/.exec(sh)?.[1];
+    expect(started).toBeDefined();
+    expect(started).toBe(reached);
+  });
+});
