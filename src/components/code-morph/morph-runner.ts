@@ -64,7 +64,9 @@ export function runMorph(root: HTMLElement, prev: number, next: number, swap: ()
   });
 
   // The old panel is hidden already; its leaving tokens stay visible (visibility inherits) while they fade.
+  // The panel clips its overflow once hidden (issue 244), so it shows its overflow until the morph ends.
   const gone = d.leaving.map((i) => fa[i]);
+  if (gone.length) panels[prev].style.overflow = 'visible';
   gone.forEach((t) => (t.style.visibility = 'visible'));
   if (gone.length) runs.push(animate(gone, { opacity: [1, 0], filter: ['blur(0px)', 'blur(3px)'] }, { duration: 0.11, ease: EASE }));
 
@@ -77,7 +79,7 @@ export function runMorph(root: HTMLElement, prev: number, next: number, swap: ()
     runs.push(animate(els, { opacity: [0, 1], filter: ['blur(3px)', 'blur(0px)'] }, { duration: 0.15, delay: (270 + k * s) / 1000, ease: EASE }));
   });
 
-  const touched = [...moved, ...gone, ...groups.flat()];
+  const touched = [...moved, ...gone, ...groups.flat(), panels[prev]];
   const reduce = window.matchMedia(REDUCED_MOTION_QUERY);
   let done = false;
   const end = () => {

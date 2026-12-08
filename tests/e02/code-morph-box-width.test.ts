@@ -42,8 +42,8 @@ describe('code morph: hidden steps leave the scroll box alone (issue 244)', () =
     const file = path.resolve(__dirname, '../../app/globals.css');
     const compiled = await compile(readFileSync(file, 'utf8'), { base: path.dirname(file), onDependency() {} });
     const css = compiled.build(classOf(panels[1]));
-    expect(css).toMatch(/\.aria-hidden\:w-0\[aria-hidden="true"\]\s*\{\s*width:\s*0(px)?;/);
-    expect(css).toMatch(/\.aria-hidden\:overflow-hidden\[aria-hidden="true"\]\s*\{\s*overflow:\s*hidden;/);
+    expect(css).toMatch(/\.aria-hidden[\\]:w-0\[aria-hidden="true"\]\s*\{\s*width:\s*0(px)?;/);
+    expect(css).toMatch(/\.aria-hidden[\\]:overflow-hidden\[aria-hidden="true"\]\s*\{\s*overflow:\s*hidden;/);
   });
 
   it('the panels still share one grid cell, so the tallest step holds the height', () => {
