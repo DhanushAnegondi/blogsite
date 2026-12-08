@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# E02 article route (#47): AC-3 unknown slug is a 404, AC-4 column and type at 1440, AC-5 fixed-size cover and CLS 0,
+# E02 article route (#47): AC-3 unknown slug is a 404, AC-4 column and type at 1440, AC-5 CLS 0, #251 the h1-and-meta-line header,
 # AC-6 source list links, plus the story's UX laws (text LCP, no animation on prose while scrolling) and INV-9.
 # Needs a PRODUCTION server on the fixtures (AC-3 says `next start`):
 #   CONTENT_DIR=tests/fixtures/content npm run build && CONTENT_DIR=tests/fixtures/content npx next start -p 3104
@@ -125,15 +125,12 @@ got="$(printf '%s' "$SOURCES" | ev)"
 h="$(kv pubBox)"; h="${h#*x}"
 check "INV-6 375px source link is at least 44px tall" "box $(kv pubBox)" ge "$h" 44
 
-# --- AC-5 + UX laws: cover box, CLS, LCP, no animation on prose while scrolling, per tier ----------------------------------
+# --- AC-5 + UX laws: CLS, LCP, no animation on prose while scrolling, per tier ----------------------------------
 read -r -d '' VITALS <<'JS'
 const grab = (type) => new Promise((res) => { const out = []; try { const o = new PerformanceObserver((l) => out.push(...l.getEntries())); o.observe({ type, buffered: true }); setTimeout(() => { out.push(...o.takeRecords()); o.disconnect(); res(out); }, 150); } catch (e) { res([]); } });
 await document.fonts.ready;
 // LCP first: a programmatic scroll does not end LCP observation, so paragraphs painted later would count.
 const lcps = await grab('largest-contentful-paint');
-const cover = [...document.querySelectorAll('[aria-label^="Cover for"]')].find((c) => c.getBoundingClientRect().width > 0);
-const cr = cover.getBoundingClientRect();
-const img = cover.querySelector('img');
 const h1 = document.querySelector('h1');
 // Watch the prose while the page scrolls top to bottom: no WAAPI animation and no inline style change inside the body.
 const body = document.querySelector('[data-article-body]');
@@ -151,29 +148,61 @@ mo.disconnect();
 const shifts = (await grab('layout-shift')).filter((s) => !s.hadRecentInput);
 const lcp = lcps[lcps.length - 1];
 const el = lcp && lcp.element;
-const what = !el ? 'none' : el === h1 ? 'h1' : el.closest('[aria-label^="Cover for"]') ? 'cover' : el.tagName.toLowerCase() + (body.contains(el) ? '-in-body' : '');
+const what = !el ? 'none' : el === h1 ? 'h1' : el.tagName.toLowerCase() + (body.contains(el) ? '-in-body' : '');
 return [
-  'cover=' + Math.round(cr.width) + 'x' + Math.round(cr.height), 'img=' + img.getAttribute('width') + 'x' + img.getAttribute('height'), 'lazy=' + img.loading,
   'cls=' + shifts.reduce((t, s) => t + s.value, 0).toFixed(4), 'lcp=' + what, 'lcpMs=' + (lcp ? Math.round(lcp.startTime) : -1),
-  'lcpArea=' + (lcp ? lcp.size : 0), 'h1Area=' + Math.round(h1.getBoundingClientRect().width * h1.getBoundingClientRect().height), 'coverArea=' + Math.round(cr.width * cr.height),
+  'lcpArea=' + (lcp ? lcp.size : 0), 'h1Area=' + Math.round(h1.getBoundingClientRect().width * h1.getBoundingClientRect().height),
   'anims=' + bodyAnims, 'styleMutations=' + styleMutations, 'wide=' + (document.documentElement.scrollWidth > innerWidth),
 ].join(';');
 JS
-for tier in "1440 900 96x120" "1280 800 96x120" "768 1024 96x120" "375 812 96x120" "320 640 96x120"; do # D3: one 96x120 box at every width
+for tier in "1440 900" "1280 800" "768 1024" "375 812" "320 640"; do
   set -- $tier
-  w="$1" hgt="$2" box="$3"
+  w="$1" hgt="$2"
   fresh "$ARTICLE" "$w" "$hgt"
   ab wait "[data-article-body] p" >/dev/null 2>&1
   got="$(printf '%s' "$VITALS" | ev)"
   echo "info  ${w}x${hgt}: $got"
-  check "AC-5 ${w}px cover box is fixed at $box (img $(kv img))" "got $(kv cover)" eq "$(kv cover)" "$box"
   check "AC-5 ${w}px CLS is 0 through a full scroll" "got $(kv cls)" eq "$(kv cls)" 0.0000
-  check "OKR-1 ${w}px LCP is text, never the cover" "got $(kv lcp) at $(kv lcpMs)ms" eq "$([ "$(kv lcp)" = cover ] || [ "$(kv lcp)" = none ] && echo bad || echo ok)" ok
+  check "OKR-1 ${w}px LCP is text" "got $(kv lcp) at $(kv lcpMs)ms" eq "$([ "$(kv lcp)" = none ] && echo bad || echo ok)" ok
   check "Cognitive load ${w}px: zero animation frames on the prose while scrolling" "anims $(kv anims), style changes $(kv styleMutations)" eq "$(kv anims)|$(kv styleMutations)" "0|0"
   check "INV-9 ${w}px no horizontal scroll" "" eq "$(kv wide)" false
   errs="$(console_errors)"
   check "design.md ${w}px zero console errors" "got $errs" eq "$errs" 0
   [ "$(kv lcp)" = h1 ] || echo "info  ${w}px LCP element is $(kv lcp) (area $(kv lcpArea)), not the h1 (area $(kv h1Area)); see the end comment of #47"
+done
+
+# --- #251: the header is the h1 and one meta line (sourcetms note: h1 -> first p 90.8px at 1280 and 1440, +-2) ----------------
+read -r -d '' HEADER <<'JS'
+const h1 = document.querySelector('main h1');
+const art = document.querySelector('main article');
+const body = document.querySelector('[data-article-body]');
+const p1 = body.querySelector('p');
+const meta = document.querySelector('main header p');
+const ms = getComputedStyle(meta);
+const title = h1.textContent.trim();
+const repeats = [...document.querySelectorAll('main *')].filter((e) => !h1.contains(e) && e.getBoundingClientRect().width > 0 && e.textContent.trim() === title).length;
+return [
+  'h1w=' + h1.getBoundingClientRect().width.toFixed(1), 'colw=' + art.getBoundingClientRect().width.toFixed(1),
+  'h1toP1=' + (p1.getBoundingClientRect().top - h1.getBoundingClientRect().top).toFixed(1),
+  'p1FromArt=' + (p1.getBoundingClientRect().top - art.getBoundingClientRect().top).toFixed(1),
+  'meta=' + ms.fontSize + '/' + ms.lineHeight, 'repeats=' + repeats,
+  'headerKids=' + [...document.querySelector('main header').children].map((c) => c.tagName).join(','),
+].join(';');
+JS
+for w in 375 1280 1440; do
+  fresh "$ARTICLE" "$w" 900
+  ab wait "[data-article-body] p" >/dev/null 2>&1
+  got="$(printf '%s' "$HEADER" | ev)"
+  echo "info  ${w}px header: $got"
+  check "#251 ${w}px the header holds the h1 and one meta line only" "got $(kv headerKids)" eq "$(kv headerKids)" "H1,P"
+  check "#251 ${w}px the meta line is 14px/21px" "got $(kv meta)" eq "$(kv meta)" "14px/21px"
+  check "#251 ${w}px no visible element in main repeats the title but the h1" "got $(kv repeats)" eq "$(kv repeats)" 0
+  if [ "$w" = 375 ]; then
+    check "#251 375px the h1 is as wide as the text column" "h1 $(kv h1w) column $(kv colw)" near "$(kv h1w)" "$(kv colw)" 1
+    check "#251 375px the first paragraph starts within 320px of the article top" "got $(kv p1FromArt)" ge 320 "$(kv p1FromArt)"
+  else
+    check "#251 ${w}px h1 top -> first paragraph top is the reference's 90.8px +-2" "got $(kv h1toP1)" near "$(kv h1toP1)" 90.8 2
+  fi
 done
 
 # --- polish B4: #196 meta tokens never split, #194 a table and a rule keep their air ---------------------------------------

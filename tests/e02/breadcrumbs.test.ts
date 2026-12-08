@@ -2,59 +2,11 @@ import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import ArticleCrumbs from '../../src/components/article/breadcrumbs';
 import { Breadcrumbs, splitMiddle } from '../../src/components/vendor/nexvyn/breadcrumbs';
 
-// E02 #2 (E02-REQ-15): Home / {Series} / {Article} as three working links, the last one `aria-current="page"`.
-// The real layout checks (44px, truncation at 375, focus ring) are in tests/e2e/e02-breadcrumbs.sh.
+// The reusable trail (E04-REQ-09). The article's own trail left with #251; the series page keeps this component.
 
-const series = { slug: 'pipelines', title: 'Pipelines' };
-const article = { slug: 'first-post', title: 'Moving trades from a vendor feed to a lake' };
-const html = () => renderToStaticMarkup(createElement(ArticleCrumbs, { series, article }));
 const anchors = (markup: string) => [...markup.matchAll(/<a\b[^>]*>/g)].map((m) => m[0]);
-
-describe('article breadcrumbs (E02-REQ-15)', () => {
-  it('renders Home, the series and the article as three links to their routes', () => {
-    const hrefs = anchors(html()).map((a) => /href="([^"]*)"/.exec(a)?.[1]);
-    expect(hrefs).toEqual(['/', '/series/pipelines', '/writing/first-post']);
-  });
-
-  it('is a breadcrumb landmark with an ordered list of three items', () => {
-    const markup = html();
-    expect(markup).toMatch(/^<nav[^>]*aria-label="Breadcrumb"/);
-    expect(markup.match(/<ol\b/g)).toHaveLength(1);
-    expect(markup.match(/<li\b/g)).toHaveLength(3);
-  });
-
-  it('marks only the last crumb aria-current="page"', () => {
-    const current = anchors(html()).filter((a) => a.includes('aria-current="page"'));
-    expect(current).toHaveLength(1);
-    expect(current[0]).toContain('href="/writing/first-post"');
-  });
-
-  it('gives every link a 44px minimum hit area', () => {
-    for (const a of anchors(html())) {
-      expect(a).toMatch(/\bmin-h-11\b/);
-      expect(a).toMatch(/\bmin-w-11\b/);
-    }
-  });
-
-  it('reads the full article title once, for assistive tech, even when the sight copy is split', () => {
-    const markup = html();
-    const sr = [...markup.matchAll(/<span class="sr-only">([^<]*)<\/span>/g)].map((m) => m[1]);
-    expect(sr).toContain(article.title);
-    // The split copy is hidden from the accessibility tree so the title is not read twice.
-    expect(markup).toMatch(/aria-hidden="true"/);
-  });
-
-  it('escapes markup in a title', () => {
-    const markup = renderToStaticMarkup(
-      createElement(ArticleCrumbs, { series: { slug: 's', title: 'A <b>&</b> B' }, article: { slug: 'a', title: '<script>x</script>' } }),
-    );
-    expect(markup).not.toContain('<script>');
-    expect(markup).not.toContain('<b>');
-  });
-});
 
 describe('Breadcrumbs component (reusable trail, E04-REQ-09)', () => {
   it('takes any trail: two crumbs make the last one current', () => {
@@ -66,7 +18,10 @@ describe('Breadcrumbs component (reusable trail, E04-REQ-09)', () => {
   });
 
   it('renders no list item between crumbs (separators live inside the item, hidden)', () => {
-    expect(html().match(/role="presentation"/g)).toBeNull();
+    const markup = renderToStaticMarkup(
+      createElement(Breadcrumbs, { items: [{ label: 'Home', href: '/' }, { label: 'Pipelines', href: '/series/pipelines' }] }),
+    );
+    expect(markup.match(/role="presentation"/g)).toBeNull();
   });
 });
 
