@@ -20,6 +20,7 @@ describe('figure larger view', () => {
     expect(attr(button, 'popovertarget')).toBeTruthy();
     expect(attr(button, 'popovertarget')).toBe(attr(panel, 'id'));
     expect(attr(panel, 'popover')).toBe('auto');
+    expect(attr(panel, 'tabindex')).toBe('-1'); // a click on the backdrop must leave focus in the panel, or it does not return
   });
 
   it('keeps the inline image lazy with its own width and height, and puts a second copy in the panel', () => {
