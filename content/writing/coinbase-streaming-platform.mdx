@@ -127,6 +127,12 @@ facts:
     source: platform
     path: learnings/tickets/SP-060.md
     lines: "29"
+  - id: disorder-snapshots
+    text: "With reconnect snapshots the disorder reaches 64.9 s; without them it is at most 0.103 s, and 0 trades are lost at any delay >= 1 s"
+    quote: "with reconnect snapshots max 64.9 s; **without, max 0.103 s, 0 lost at any delay >= 1 s**"
+    source: platform
+    path: learnings/tickets/SP-060.md
+    lines: "55"
   - id: headroom
     text: "A 10 s watermark loses nothing live; it is headroom"
     quote: "So 10 s loses nothing live; it is headroom."
@@ -455,7 +461,18 @@ A one-minute bar is final when the watermark passes its end, and the watermark i
 
 The job `silver_to_gold` cuts trades into one-minute windows on <Concept id="event-time">event time</Concept>, the moment the trade happened, with a 10 s <Concept id="watermark">watermark</Concept>. Each bar is written once, when the watermark passes the end of its window, and never revised.
 
-Lag, the gap between a trade's own time and its arrival, is about 0.63 s. What drops a row is arriving behind trades already seen, not lag, and on the live feed that was at most 0.103 s. So 10 s is headroom.
+Lag, the gap between a trade's own time and its arrival, is about 0.63 s. What drops a row is arriving behind trades already seen, not lag. On the live feed that was at most 0.103 s without reconnect snapshots, and 64.9 s with them. So 10 s is headroom for live trades, but a reconnect snapshot can arrive far behind.
+
+<Inspect title="Show the numbers">
+
+| Measure | Value |
+| --- | --- |
+| Lag, received minus trade time | about 0.63 s |
+| Disorder, behind trades already seen, with reconnect snapshots | at most 64.9 s |
+| Disorder, behind trades already seen, without reconnect snapshots | at most 0.103 s |
+| Trades lost at any watermark delay of 1 s or more, without reconnect snapshots | 0 |
+
+</Inspect>
 
 Spark does not tell you which trades the watermark dropped. The job counts them itself from the lake, as silver trades in closed minutes minus trades counted in bars.
 
