@@ -22,6 +22,7 @@ const loadRunner = () => {
 
 export default function Tabs({ id, labels }: IslandProps) {
   const ref = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const [selected, setSelected] = useState(0);
   const stopMorph = useRef(() => {});
   const block = () => ref.current!.closest<HTMLElement>('[data-code-morph]')!;
@@ -35,6 +36,23 @@ export default function Tabs({ id, labels }: IslandProps) {
     };
     box.addEventListener('wheel', onWheel, { passive: true });
     return () => box.removeEventListener('wheel', onWheel);
+  }, []);
+
+  // #227: the right-edge fade (TABLIST data-more) shows only while the row can still scroll right. Set on the node, not in
+  // state, as results.tsx does; a resize or a tab changing width (font swap) re-measures.
+  useEffect(() => {
+    const el = list.current;
+    if (!el) return;
+    const sync = () => {
+      el.dataset.more = String(el.scrollLeft + el.clientWidth < el.scrollWidth - 1);
+    };
+    const ro = new ResizeObserver(sync);
+    for (const node of [el, ...el.children]) ro.observe(node);
+    el.addEventListener('scroll', sync, { passive: true });
+    return () => {
+      ro.disconnect();
+      el.removeEventListener('scroll', sync);
+    };
   }, []);
 
   function select(next: number) {
@@ -63,7 +81,7 @@ export default function Tabs({ id, labels }: IslandProps) {
   return (
     <div ref={ref} className={ROW}>
       {labels.length > 1 && (
-        <div role="tablist" aria-label="Code steps" className={TABLIST} onKeyDown={onKeyDown} onPointerOver={loadRunner} onFocus={loadRunner}>
+        <div ref={list} role="tablist" aria-label="Code steps" className={TABLIST} onKeyDown={onKeyDown} onPointerOver={loadRunner} onFocus={loadRunner}>
           {labels.map((label, i) => (
             <button
               key={i}
