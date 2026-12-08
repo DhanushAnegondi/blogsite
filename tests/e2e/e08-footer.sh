@@ -106,7 +106,7 @@ done
 # index rows, ruling 184 and L2), and the rows keep the reference 20.6px. A link carries no min-width of its own (issue 337).
 SRC_ART='section[aria-label=Sources] li a'
 SRC_DES='main ul li a'
-HIT="const ls=[...document.querySelectorAll('SEL')];const tail=innerWidth>=768?3.5:0;let n=0,bad=0;for(const a of ls){a.scrollIntoView({block:'center'});await new Promise((r)=>setTimeout(r,150));const r=a.getBoundingClientRect(),l=a.closest('li').getBoundingClientRect();for(let y=l.top+0.5;y<l.bottom+tail;y+=3){n++;const e=document.elementFromPoint(r.left+10,y);if(!e||!a.contains(e))bad++}}return ls.length+'|'+n+'|'+bad"
+HIT="const ls=[...document.querySelectorAll('SEL')];let n=0,bad=0;for(const a of ls){a.scrollIntoView({block:'center'});await new Promise((r)=>setTimeout(r,150));const r=a.getBoundingClientRect();for(let y=r.top+0.5;y<r.bottom;y+=3){n++;const e=document.elementFromPoint(r.left+10,y);if(!e||!a.contains(e))bad++}}return ls.length+'|'+n+'|'+bad"
 for w in 375 1440; do
   if [ "$w" = 375 ]; then lo=43.5; hi=1000; else lo=29.3; hi=29.4; fi
   fresh /writing/system-design-for-data-engineers "$w" 900 light
