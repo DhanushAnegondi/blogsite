@@ -164,7 +164,13 @@ export function Concept({ id, term, summary, source, more, children }: ConceptPr
   const onReadMore = (e: MouseEvent<HTMLAnchorElement>) => {
     e.preventDefault();
     setMode('closed');
-    if (more) scrollToId(more);
+    if (!more || !scrollToId(more)) return;
+    // Focus follows the jump so the next Tab continues from the anchor; the term would re-pin the card (issue 208), a target that scrollToId already focused (a details summary) stays.
+    const t = document.getElementById(more);
+    if (t && !t.contains(document.activeElement)) {
+      if (!t.hasAttribute('tabindex')) t.tabIndex = -1;
+      t.focus({ preventScroll: true });
+    }
   };
 
   return (

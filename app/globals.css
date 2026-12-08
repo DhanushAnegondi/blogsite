@@ -247,6 +247,11 @@
     outline: 2px solid var(--focus-ring);
     outline-offset: 2px;
   }
+
+  /* A heading a jump hands focus to (Read more, anchor clicks) is a landing point, not a control: no ring (issue 343). */
+  :where(h1, h2, h3, h4, h5, h6)[tabindex='-1']:focus-visible {
+    outline: none;
+  }
 }
 
 /* The hover plate: rows and rail links fade it in on hover or focus. Nothing moves; it is a texture. */

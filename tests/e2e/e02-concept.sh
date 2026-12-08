@@ -163,6 +163,19 @@ card_open
 check "AC-2 a concept without \`more\` shows no Read more" "got $(ev "return C()?C().querySelectorAll('a').length:'nocard'")" eq "$(ev "return C()?C().querySelectorAll('a').length:'nocard'")" 0
 ab press Escape >/dev/null 2>&1
 
+# --- issue 343: Enter on Read more moves focus to the anchor, so the next Tab continues from there --------------------------
+fresh 1280 800 light
+tab_to "$TERM"
+card_open
+ab press Tab >/dev/null 2>&1
+ab press Enter >/dev/null 2>&1
+timeout 15 agent-browser --session "$SESSION" wait --fn "location.hash==='#late-data'" >/dev/null 2>&1
+timeout 8 agent-browser --session "$SESSION" wait --fn "document.activeElement&&document.activeElement.id==='late-data'" >/dev/null 2>&1
+check "AC-2 issue 343 Enter on Read more focuses #late-data" "got $(ev "return document.activeElement&&document.activeElement.id||document.activeElement.tagName")" eq "$(ev "return document.activeElement&&document.activeElement.id||document.activeElement.tagName")" late-data
+ab press Tab >/dev/null 2>&1
+got="$(ev "const a=document.activeElement,t=document.getElementById('late-data');return !!a&&a!==t&&!!(t.compareDocumentPosition(a)&Node.DOCUMENT_POSITION_FOLLOWING)")"
+check "AC-2 issue 343 the next Tab lands after #late-data, not at the page start" "got $got" eq "$got" true
+
 # --- issue 208: Esc on Read more closes the card for good (the focus the Esc hands back is not a new arrival) ----------------
 fresh 1280 800 light
 tab_to "$TERM"
