@@ -232,10 +232,10 @@ done
 
 # --- #226: a table's cells are set like the reference's data table (sourcetms.md:195) -----------------------------------
 # The issue's table is put at the start of the body; cells are 12px/18px with 5.25px above and below and 10.5px to the right,
-# th is regular weight (400) and muted, td is darker than th, and the header cells sit at least 10px apart.
+# th is regular weight (400) and muted, the figure td (the second one: the first is the muted label, #279) is darker than th, and the header cells sit at least 10px apart.
 fresh "$ARTICLE" 1280 800
 ab wait "[data-article-body] p" >/dev/null 2>&1
-got="$(ev "const b=document.querySelector('[data-article-body]');b.insertAdjacentHTML('afterbegin','<table><thead><tr><th>Topic</th><th>Count</th></tr></thead><tbody><tr><td>Bars</td><td>12</td></tr></tbody></table>');const [a,c]=b.querySelectorAll('th'),d=b.querySelector('td'),s=getComputedStyle(a),t=getComputedStyle(d);return [s.fontSize+'/'+s.lineHeight,s.fontWeight,s.paddingTop+' '+s.paddingRight,c.getBoundingClientRect().left-a.getBoundingClientRect().right+parseFloat(s.paddingRight)>=10,s.color!==t.color].join('|')")"
+got="$(ev "const b=document.querySelector('[data-article-body]');b.insertAdjacentHTML('afterbegin','<table><thead><tr><th>Topic</th><th>Count</th></tr></thead><tbody><tr><td>Bars</td><td>12</td></tr></tbody></table>');const [a,c]=b.querySelectorAll('th'),d=b.querySelectorAll('td')[1],s=getComputedStyle(a),t=getComputedStyle(d);return [s.fontSize+'/'+s.lineHeight,s.fontWeight,s.paddingTop+' '+s.paddingRight,c.getBoundingClientRect().left-a.getBoundingClientRect().right+parseFloat(s.paddingRight)>=10,s.color!==t.color].join('|')")"
 check "#226 table cells 12px/18px, 5.25px 10.5px padding, th 400 and muted, a 10px+ gap between columns" "got $got" eq "$got" "12px/18px|400|5.25px 10.5px|true|true"
 # The label column (first td) is muted like th, a figure cell is darker and set in tabular figures.
 got="$(ev "const b=document.querySelector('[data-article-body]'),[l,n]=b.querySelectorAll('td'),h=b.querySelector('th');return [getComputedStyle(l).color===getComputedStyle(h).color,getComputedStyle(n).color!==getComputedStyle(h).color,getComputedStyle(n).fontVariantNumeric.includes('tabular-nums'),getComputedStyle(h).fontVariantNumeric.includes('tabular-nums')].join('|')")"
