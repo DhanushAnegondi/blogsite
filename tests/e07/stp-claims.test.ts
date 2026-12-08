@@ -93,6 +93,14 @@ describe('coinbase-streaming-platform claims', () => {
     }
   });
 
+  // Measured at 1280: the code box shows about 484px of text at 10px a column, so a step wider than 48 columns scrolls sideways.
+  // The two wire.py steps are whole functions with 85 and 100 column lines and are not held to it (open point in the card).
+  it('#244 the producer step fits the code box at 1280 and 1440: at most 48 columns including the indent', () => {
+    const producer = fences.filter((f) => f.file.includes('producer'));
+    expect(producer.length).toBeGreaterThanOrEqual(1);
+    for (const f of producer) expect(Math.max(...f.code.split('\n').map((l) => l.length)), `${f.file}#L${f.a}`).toBeLessThanOrEqual(48);
+  });
+
   it.skipIf(!fences.every((f) => existsSync(cached(f))))('#244 every code step equals its pinned lines byte for byte', () => {
     for (const f of fences) {
       const pinned = readFileSync(cached(f), 'utf8').split(/\r?\n/).slice(f.a - 1, f.b).join('\n');
@@ -104,6 +112,11 @@ describe('coinbase-streaming-platform claims', () => {
     for (const f of fences) expect(body.slice(0, f.at), f.file).toContain(`\`${f.file}\``);
     const producer = fences.filter((f) => f.file.includes('producer'));
     expect(producer.length).toBeGreaterThanOrEqual(1);
+    for (const f of producer) {
+      const fn = /^\s*def (\w+)/.exec(f.code)![1];
+      const sentence = sentences(body.slice(0, f.at)).find((x) => x.includes(`\`${f.file}\``))!;
+      expect(sentence, `${f.file}#L${f.a}: the sentence naming the file also names ${fn}`).toContain(`\`${fn}\``);
+    }
   });
 
   it('#259 the analyst section opens with plain claims, no stacked verb lists', () => {

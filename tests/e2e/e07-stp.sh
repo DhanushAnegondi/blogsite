@@ -71,6 +71,18 @@ imgs="$(ev "return document.querySelectorAll('main figure img').length")"
 check "at least one figure image (got $imgs)" "" ge "${imgs:-0}" 1
 check "every figure image loads with a width" "" eq "$(until_true "[...document.querySelectorAll('main figure img')].every((i) => { i.scrollIntoView({ block: 'center' }); return i.complete && i.naturalWidth > 0; })")" true
 
+# --- the producer step reads without sideways scrolling at 1440 and 1280 (#244): its widest line fits the code box's text width --
+step_overflow() { # prints widest-line-px / text-width-px of the producer step, or 0/0 when there is no such step
+  ev "const p = [...document.querySelectorAll('code[data-step]')].find((c) => /def (emit|on_ack)\(/.test(c.textContent)); if (!p) return '0/0'; const b = p.closest('[data-code-box]'); const cs = getComputedStyle(b); const w = Math.max(...[...p.querySelectorAll('[data-line]')].map((l) => { const r = document.createRange(); r.selectNodeContents(l); return r.getBoundingClientRect().width; })); return Math.round(w) + '/' + Math.round(b.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight))"
+}
+for w in 1440 1280; do
+  ab set viewport "$w" 900 >/dev/null 2>&1
+  until_true "innerWidth === $w" >/dev/null
+  r="$(step_overflow)"
+  check "producer step fits the code box at $w ($r px: widest line / text width)" "" test "${r%/*}" -gt 0 -a "${r%/*}" -le "${r#*/}"
+done
+ab set viewport 1440 900 >/dev/null 2>&1
+
 # --- shot: the first code morph, then the error count --------------------------------------------------------------------------
 ev "$MORPH[0].scrollIntoView({ block: 'center' }); return 1" >/dev/null
 until_true "Math.abs($MORPH[0].getBoundingClientRect().top + $MORPH[0].getBoundingClientRect().height / 2 - innerHeight / 2) < 4" >/dev/null
