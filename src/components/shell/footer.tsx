@@ -17,9 +17,9 @@ const LABEL = 'text-ui text-text-secondary';
 export default function Footer({ items }: { items: NavItem[] }) {
   return (
     <footer data-footer className="pt-[49px] pb-7 lg:pt-[84px] lg:pb-[35px]">
-      {/* The shell's page grid again, so the rule and the identity start where the rail's name does. */}
-      <div className="px-5 md:mx-auto md:grid md:max-w-[calc(1408px+var(--sidebar-w))] md:grid-cols-[var(--sidebar-w)_minmax(0,1024px)_var(--aside-w)] md:justify-center md:px-0">
-        <div className="md:col-span-2 md:col-start-1 md:pr-10 md:pl-(--rail-pad)">
+      {/* The shell's page grid again, so the rule and the identity start where the rail's name does; the gutters are the reference footer's (17.5px phone, 35px right from md), not the page's 20 and 40. */}
+      <div className="px-[17.5px] md:mx-auto md:grid md:max-w-[calc(1408px+var(--sidebar-w))] md:grid-cols-[var(--sidebar-w)_minmax(0,1024px)_var(--aside-w)] md:justify-center md:px-0">
+        <div className="md:col-span-2 md:col-start-1 md:pr-[35px] md:pl-(--rail-pad)">
           <div className="border-t border-gray-4 pt-7 sm:pt-[42px]">
             <div className="hidden gap-y-[42px] lg:grid lg:grid-cols-[calc(var(--sidebar-w)-var(--rail-pad))_minmax(0,1fr)]">
               <div data-footer-identity className="flex flex-col gap-3.5 pr-7">

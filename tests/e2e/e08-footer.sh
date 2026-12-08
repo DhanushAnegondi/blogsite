@@ -59,6 +59,9 @@ got="$(ev "const a=[...document.querySelectorAll('footer [data-footer-elsewhere]
 check "#314 1440 Elsewhere holds only links already in source.md, opened in a new tab with noopener" "got $got" test "${got#*|}" = true -a "${got%%|*}" -ge 1
 got="$(ev "const f=document.querySelector('footer'),m=document.querySelector('main'),b=Math.round(f.getBoundingClientRect().height);return [...document.querySelectorAll('a[href],button,input,textarea,select,summary,[tabindex]')].filter((e)=>!e.closest('[inert]')&&e.getBoundingClientRect().width>1&&e.tabIndex>=0).pop().closest('footer')?'last-in-footer':'last-elsewhere '+b")"
 check "#314 1440 the last Tab stop on the page is in the footer" "got $got" eq "$got" last-in-footer
+# Gutter measured side by side with sourcetms.com (issue 314 round 1): the top rule is 843px wide at 1440 (pr 35px).
+got="$(ev "const r=document.querySelector('footer [data-footer-copy-row]').parentElement.getBoundingClientRect();return Math.round(r.width)")"
+check "#314 1440 the footer top rule is 843px wide (reference), not 838px" "got $got" eq "$got" 843
 ab scroll down 9999 >/dev/null 2>&1
 ab screenshot "$SHOTS_DIR/footer-1440-light.png" >/dev/null 2>&1
 
@@ -68,6 +71,8 @@ got="$(ev "const f=document.querySelector('footer'),s=getComputedStyle(f);return
 check "#314 375 footer is pt 49, pb 28, no background, columns hidden, no sideways scroll" "got $got" eq "$got" "49px|28px|rgba(0, 0, 0, 0)|hidden|true"
 got="$(ev "const e=document.querySelector('footer [data-footer-copy-row]');if(!e)return 'missing';const k=[...e.children].filter((c)=>getComputedStyle(c).display!=='none'),r=k.map((c)=>c.getBoundingClientRect()),s=getComputedStyle(k[0]);return k.length+'|'+s.fontSize+'/'+s.lineHeight+'|'+(r[0].left<r[1].left)+'|'+k.map((c)=>c.textContent.trim()).join('~')")"
 check "#314 375 one row, name left and (c) 2026 right, 14px/21px" "got $got" eq "$got" "2|14px/21px|true|Dhanush Anegondi~© 2026"
+got="$(ev "const s=getComputedStyle(document.querySelector('footer > div'));return s.paddingLeft+'|'+s.paddingRight")"
+check "#314 375 the footer inner box has padding 17.5px each side (reference text starts at x=17.5)" "got $got" eq "$got" "17.5px|17.5px"
 ab scroll down 9999 >/dev/null 2>&1
 ab screenshot "$SHOTS_DIR/footer-375-dark.png" >/dev/null 2>&1
 
