@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Article piece check, one script for every article in content/writing/ (E07 #84 #85 #88 #89, polish3 #242 #245 #248 #262 #270,
-# E07 retro R3). Checks: the page answers 200, at least one code morph, no bare `pre` outside a code morph, every inline figure
+# E07 retro R3, polish4 #303 #304 #305 #307). Checks: the page answers 200, at least one code morph, no bare `pre` outside a code morph, every inline figure
 # image loads and sits in the sourcetms frame (radius 8px, 32px above and below), each figure opens a larger view that shows its
 # image at natural size (an SVG at 1.3x its viewBox width, so its labels print at 9px or more) and gives focus back to the
-# figure's button on Esc, on Close and on a click outside, zero console and page errors at 375 and 1440, and a shot of the first
+# figure's button on Esc, on Close and on a click outside; the larger view is a modal dialog: Tab stays inside, the wheel scrolls
+# its panel and not the page, and Close stays in view when the image is scrolled sideways at 375; zero console and page errors at 375 and 1440, and a shot of the first
 # code morph.
 #   bash tests/e2e/article.sh <slug>            # prepare, start a server when the page does not answer, run the checks
 #   bash tests/e2e/article.sh prepare <slug>    # only the prepare step
@@ -43,8 +44,8 @@ SESSION="$(agent-browser session id --scope worktree --prefix article-$$)"
 ARTICLE="/writing/$SLUG"
 CONTENT_OUT="scratch/article-$SLUG-content"
 MORPH='document.querySelectorAll("[data-code-morph]")'
-INLINE='[...document.querySelectorAll("main figure img")].filter((i) => !i.closest("[popover]"))'
-OPENERS='document.querySelectorAll("main figure > button[popovertarget]")'
+INLINE='[...document.querySelectorAll("main figure img")].filter((i) => !i.closest("dialog"))'
+OPENERS='document.querySelectorAll("main figure > button[commandfor]")'
 failed=0
 started=""
 mkdir -p "$SHOTS_DIR"
@@ -118,28 +119,61 @@ zoom_checks() { # zoom_checks <w> <h>
     ev "const b = $OPENERS[$i]; b.scrollIntoView({ block: 'center' }); document.querySelectorAll('[data-zt]').forEach((e) => e.removeAttribute('data-zt')); b.setAttribute('data-zt', ''); return 1" >/dev/null
     check "$w #$i: the button is at least 44 high and wide" "" eq "$(ev "const r = document.querySelector('[data-zt]').getBoundingClientRect(); return r.width >= 44 && r.height >= 44")" true
     ab click '[data-zt]' >/dev/null 2>&1
-    opened="$(until_true "document.querySelector('[data-zt]').closest('figure').querySelector('[popover]').matches(':popover-open')")"
+    opened="$(until_true "document.querySelector('[data-zt]').closest('figure').querySelector('dialog').matches(':modal')")"
     check "$w #$i: a click opens the larger view" "" eq "$opened" true
+    check "$w #$i: the button's name starts with Larger view (#307)" "" eq "$(ev "return document.querySelector('[data-zt]').getAttribute('aria-label').startsWith('Larger view: ')")" true
     check "$w #$i: focus moves to Close" "" eq "$(until_true "document.activeElement && document.activeElement.textContent === 'Close'")" true
-    check "$w #$i: the larger image is its natural size (an SVG 1.3x its viewBox width)" "" eq "$(ev "const f = document.querySelector('[data-zt]').closest('figure'), a = f.querySelector('button img'), b = f.querySelector('[popover] img'); for (let t = 0; t < 100 && !b.naturalWidth; t++) await new Promise((r) => setTimeout(r, 50)); const want = Number(a.getAttribute('width')) * (/[.]svg([?#]|$)/.test(a.currentSrc) ? 1.3 : 1); return b.getBoundingClientRect().width >= want - 1 && b.naturalWidth > 0")" true
+    ab press Tab >/dev/null 2>&1
+    ab press Tab >/dev/null 2>&1
+    ab press Tab >/dev/null 2>&1
+    check "$w #$i: three Tabs keep focus inside the dialog (#305)" "" eq "$(ev "return !!document.activeElement.closest('dialog')")" true
+    check "$w #$i: the larger image is its natural size (an SVG 1.3x its viewBox width)" "" eq "$(ev "const f = document.querySelector('[data-zt]').closest('figure'), a = f.querySelector('button img'), b = f.querySelector('dialog img'); for (let t = 0; t < 100 && !b.naturalWidth; t++) await new Promise((r) => setTimeout(r, 50)); const want = Number(a.getAttribute('width')) * (/[.]svg([?#]|$)/.test(a.currentSrc) ? 1.3 : 1); return b.getBoundingClientRect().width >= want - 1 && b.naturalWidth > 0")" true
     ab press Escape >/dev/null 2>&1
-    check "$w #$i: Esc closes it and focus is back on the figure's button" "" eq "$(until_true "!document.querySelector('[popover]:popover-open') && document.activeElement === document.querySelector('[data-zt]')")" true
+    check "$w #$i: Esc closes it and focus is back on the figure's button" "" eq "$(until_true "!document.querySelector('dialog:modal') && document.activeElement === document.querySelector('[data-zt]')")" true
     ab click '[data-zt]' >/dev/null 2>&1
-    until_true "document.querySelector('[popover]:popover-open')" >/dev/null
-    ab click '[popover] [role=dialog] button[popovertargetaction=hide]' >/dev/null 2>&1
-    check "$w #$i: Close closes it and focus is back on the figure's button" "" eq "$(until_true "!document.querySelector('[popover]:popover-open') && document.activeElement === document.querySelector('[data-zt]')")" true
+    until_true "document.querySelector('dialog:modal')" >/dev/null
+    ab click 'dialog button[command=close]' >/dev/null 2>&1
+    check "$w #$i: Close closes it and focus is back on the figure's button" "" eq "$(until_true "!document.querySelector('dialog:modal') && document.activeElement === document.querySelector('[data-zt]')")" true
     ab click '[data-zt]' >/dev/null 2>&1
-    until_true "document.querySelector('[popover]:popover-open')" >/dev/null
+    until_true "document.querySelector('dialog:modal')" >/dev/null
     ab mouse move 6 6 >/dev/null 2>&1
     ab mouse down >/dev/null 2>&1
     ab mouse up >/dev/null 2>&1
-    check "$w #$i: a click outside closes it and focus is back on the figure's button" "" eq "$(until_true "!document.querySelector('[popover]:popover-open') && document.activeElement === document.querySelector('[data-zt]')")" true
+    check "$w #$i: a click outside closes it and focus is back on the figure's button" "" eq "$(until_true "!document.querySelector('dialog:modal') && document.activeElement === document.querySelector('[data-zt]')")" true
   done
   check "$w: the page does not scroll sideways" "" eq "$(ev "return document.documentElement.scrollWidth <= innerWidth")" true
   check "$w: zero console and page errors" "" eq "$(console_errors)" 0
 }
+# --- the larger view's panel scrolls, and Close stays in reach (#303 #304) -------------------------------------------------------
+scroll_checks() { # scroll_checks <w> <h> sideways|wheel
+  local w="$1" h="$2" how="$3" i k
+  open_page "$w" "$h"
+  k="$(ev "return $OPENERS.length")"
+  check "$w $how: every figure has a larger-view button (got ${k:-0}, need >= 1)" "" ge "${k:-0}" 1
+  for ((i = 0; i < ${k:-0}; i++)); do
+    ev "const b = $OPENERS[$i]; b.scrollIntoView({ block: 'center' }); document.querySelectorAll('[data-zt]').forEach((e) => e.removeAttribute('data-zt')); b.setAttribute('data-zt', ''); return 1" >/dev/null
+    ab click '[data-zt]' >/dev/null 2>&1
+    until_true "document.querySelector('dialog:modal')" >/dev/null
+    until_true "document.querySelector('dialog:modal img').naturalWidth > 0" >/dev/null
+    if [ "$how" = sideways ]; then
+      check "$w #$i: the image is wider than the panel, so there is something to scroll" "" eq "$(ev "const s = document.querySelector('dialog:modal .overflow-auto'); return s.scrollWidth > s.clientWidth")" true
+      ev "const s = document.querySelector('dialog:modal .overflow-auto'); s.scrollLeft = 300; return 1" >/dev/null
+      check "$w #$i: with the image scrolled 300px sideways Close is inside the viewport and 44px high (#304)" "" eq "$(ev "const s = document.querySelector('dialog:modal .overflow-auto'); await new Promise((r) => setTimeout(r, 100)); const r = [...document.querySelectorAll('dialog:modal button')].find((b) => b.textContent === 'Close').getBoundingClientRect(); return s.scrollLeft > 0 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight && r.height >= 44")" true
+    else
+      check "$w #$i: the image is taller than the panel, so there is something to scroll" "" eq "$(ev "const s = document.querySelector('dialog:modal .overflow-auto'); return s.scrollHeight > s.clientHeight")" true
+      ev "window.__y0 = scrollY; return 1" >/dev/null
+      ab mouse move $((w / 2)) $((h / 2)) >/dev/null 2>&1
+      ab mouse wheel 400 >/dev/null 2>&1
+      check "$w #$i: a wheel over the panel scrolls the panel and not the page (#303)" "" eq "$(until_true "document.querySelector('dialog:modal .overflow-auto').scrollTop > 0 && scrollY === window.__y0")" true
+    fi
+    ab press Escape >/dev/null 2>&1
+    until_true "!document.querySelector('dialog:modal')" >/dev/null
+  done
+}
 zoom_checks 375 812
 zoom_checks 1440 900
+scroll_checks 375 812 sideways
+scroll_checks 1280 500 wheel
 
 # --- shot: the first code morph, then the error count --------------------------------------------------------------------------
 open_page 1440 900
