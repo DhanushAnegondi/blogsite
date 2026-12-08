@@ -396,7 +396,7 @@ On Multi30k, post-LN without warmup collapsed from 35.34 to 2.62 BLEU, and its l
 
 ## The size-independent results held, and so did heads and dropout
 
-Footnote 4's variance held, and so did the parameter counts: the paper's base is 65M parameters and its big model 213M, and my code, built at the paper's base and big sizes, counts 63.08M, a little under, and 214.25M, a little over. The Table 1 path lengths, measured on the built layers at n 32, are 1 for self-attention, 31 for an RNN and 16 for a k 3 convolution. None of these depends on model or data size.
+Footnote 4's variance held, and so did the parameter counts: the paper's base is 65M parameters and its big model 213M. My code, built at the paper's base and big sizes, counts 63.08M, a little under, and 214.25M, a little over. The Table 1 path lengths, measured on the built layers at n 32, are 1 for self-attention, 31 for an RNN and 16 for a k 3 convolution. None of these depends on model or data size.
 
 The base model translates. Its test BLEU is 36.76 plus or minus 0.69 over 3 seeds, averaging the last 5 epochs, on Multi30k and never compared with the paper's 27.3 on WMT14.
 
