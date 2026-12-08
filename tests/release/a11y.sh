@@ -2,12 +2,13 @@
 # E08 release gate (#96): contrast, target size and focus ring are measured on every public route.
 #   contrast  every visible text node >= 4.5:1 against its composited background, light and dark, at 1440
 #   target    every a, button, input, textarea, select, summary, [role=button] hit box >= 44x44 at 375 and 1440
-#             (rail nav links and index rows >= 24 from 768 wide, lead ruling 184; concept terms by their 44px hit band, L10)
+#             (rail nav links, index rows and series member rows >= 24 from 768 wide, lead rulings 184 and L2; concept terms by their 44px hit band, L10;
+#             footer links from 768 wide by a 24px hit band, lead decision on issue 317)
 #   focus     Tab through the page at 1440: every stop draws a >= 2px outline or a box-shadow ring
 #   floor     one h1, one main, and header, nav[aria-label=Site], footer
 # The page-side measuring is a11y.js. Each line is `PASS|FAIL <rule> <route> <theme|width> n=<violations> checked=<samples>`
 # with the violations listed under it; a rule that measured nothing (checked=0) fails. The exit code is 1 when any failed.
-# Needs a production server: npm run build && npx next start -p 3102
+# Needs a production server: npm run build && npx next start -p 3101
 # Env: BASE_URL (default http://localhost:3101), ROUTES (space-separated override of routes.ts), OUT_DIR (screenshots of
 # focus failures, default results/e08/shots).
 # No -e: every rule x route prints PASS|FAIL. Waits are on conditions; every loop has a limit.
