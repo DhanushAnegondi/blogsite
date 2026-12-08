@@ -93,18 +93,21 @@ describe('coinbase-streaming-platform claims', () => {
     }
   });
 
-  // Measured at 1280: the code box shows about 484px of text at 10px a column, so a step wider than 48 columns scrolls sideways.
-  // The two wire.py steps are whole functions with 85 and 100 column lines and are not held to it (open point in the card).
-  it('#244 the producer step fits the code box at 1280 and 1440: at most 48 columns including the indent', () => {
-    const producer = fences.filter((f) => f.file.includes('producer'));
-    expect(producer.length).toBeGreaterThanOrEqual(1);
-    for (const f of producer) expect(Math.max(...f.code.split('\n').map((l) => l.length)), `${f.file}#L${f.a}`).toBeLessThanOrEqual(48);
+  // Measured at 1280: the code box shows 484px of text at 10px a column, so a line wider than 48 columns scrolls sideways.
+  // Every step is held to it: the box takes the width of the step that is open (issues 244, 284, 294).
+  it('#244 every code step fits the code box at 1280 and 1440: at most 48 columns including the indent', () => {
+    expect(fences.length).toBeGreaterThanOrEqual(3);
+    for (const f of fences) expect(Math.max(...f.code.split('\n').map((l) => l.length)), `${f.file}#L${f.a}`).toBeLessThanOrEqual(48);
   });
 
-  it.skipIf(!fences.every((f) => existsSync(cached(f))))('#244 every code step equals its pinned lines byte for byte', () => {
+  // A range whose pinned lines are wider than 48 columns is re-wrapped: only line breaks and indents move, and every token
+  // stays in order. A range that already fits is the file's own bytes.
+  const squash = (text: string) => text.replace(/\s+/g, '');
+  it.skipIf(!fences.every((f) => existsSync(cached(f))))('#244 every code step keeps its pinned lines in order, byte for byte when they fit', () => {
     for (const f of fences) {
-      const pinned = readFileSync(cached(f), 'utf8').split(/\r?\n/).slice(f.a - 1, f.b).join('\n');
-      expect(f.code, `${f.file}#L${f.a}-L${f.b}`).toBe(pinned);
+      const pinned = readFileSync(cached(f), 'utf8').split(/\r?\n/).slice(f.a - 1, f.b);
+      expect(squash(f.code), `${f.file}#L${f.a}-L${f.b}`).toBe(squash(pinned.join('\n')));
+      if (Math.max(...pinned.map((l) => l.length)) <= 48) expect(f.code, `${f.file}#L${f.a}-L${f.b}`).toBe(pinned.join('\n'));
     }
   });
 
