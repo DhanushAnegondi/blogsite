@@ -1,5 +1,5 @@
 ---
-title: I built 112 system design topics in seven days. The design review failed all 28 batches.
+title: I built 112 system design topics in seven days. The design review failed every batch from 10 to 37.
 date: 2026-12-07
 summary: A site of 112 data engineering topics that teaches system design by stepping through the mechanism, and the tests, gates and failed reviews behind it.
 series: system-design-de
@@ -27,8 +27,8 @@ facts:
     path: docs/case-study/01-overview.md
     lines: "4"
   - id: design-failed
-    text: The design review failed its one round in all 28 batches, 10 to 37
-    quote: The design review failed its one round in all 28 batches from 10 to 37
+    text: The design review failed every batch from 10 to 37, judged by the first verdict line of each batch's design review file
+    quote: "The design review failed its one round in all 28 batches from 10 to 37 (measured: first VERDICT line of each `results/batch<N>/review-design.md`)"
     source: sdde
     path: docs/case-study/01-overview.md
     lines: "60"
@@ -266,9 +266,9 @@ facts:
     source: sdde
     path: docs/case-study/10-testing.md
     lines: "89"
-  - id: seat-failures
-    text: The design seat failed every batch from 10 to 37 that has the file, and the claim sheet checks failed every batch from 10 to 37 too, with 7 to 15 must-fix items per sheet in batches 31 to 37
-    quote: The design seat failed every batch from 10 to 37 that has the file. Claim sheet checks failed every batch from 10 to 37, with 7 to 15 must-fix items per sheet in batches 31 to 37
+  - id: sheet-failures
+    text: The claim sheet checks failed every batch from 10 to 37, with 7 to 15 must-fix items per sheet in batches 31 to 37
+    quote: Claim sheet checks failed every batch from 10 to 37, with 7 to 15 must-fix items per sheet in batches 31 to 37
     source: sdde
     path: docs/case-study/10-testing.md
     lines: "95-96"
@@ -350,7 +350,7 @@ headline_fact:
   unit: topics
 ---
 
-I built a static site that teaches data engineering system design: 112 topics in 9 tracks, in seven days, by directing AI agents. The design review failed its one round in all 28 batches, 10 to 37.
+I built a static site that teaches data engineering system design: 112 topics in 9 tracks, in seven days, by directing AI agents. The design review failed every batch from 10 to 37.
 
 I directed the agents with 141 text messages and 323 screenshot-only messages before the last day. Every number below is read from the [public repo](https://github.com/DhanushAnegondi/System-Design-DE/tree/f5e614a255f943ac185eeae9336c8e64aedba938) at commit `f5e614a`.
 
@@ -456,7 +456,7 @@ First verdicts were almost always FAIL.
 
 When the pages of a batch were built, three review seats started together: one for facts, one for code and tests, and one for design and the reader. Each ran on Claude Fable with one Claude Opus skeptic that confirmed or dropped each finding.
 
-The design seat failed every batch from 10 to 37 that has the file. The claim sheet checks failed every batch from 10 to 37 too, with 7 to 15 must-fix items per sheet in batches 31 to 37.
+The design review failed every batch from 10 to 37, judged by the first verdict line of each batch's design review file. The claim sheet checks failed every batch from 10 to 37 too, with 7 to 15 must-fix items per sheet in batches 31 to 37.
 
 Then came one fix pass. A fresh agent per page fixed every must-fix item and each open item a reader would hit, and reran only the checks its edits touched. There was no second review: the gate ran again and the batch closed.
 
