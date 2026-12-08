@@ -9,6 +9,7 @@ import ProgressBar from './progress-bar';
 import SourceList from './source-list';
 import Title from './title';
 import Toc from './toc';
+import TocDetails from './toc-details';
 
 export interface ArticleLayoutProps {
   article: Article;
@@ -78,6 +79,7 @@ export default function ArticleLayout({ article, articles, series, children }: A
             </span>
           </p>
         </header>
+        <TocDetails headings={article.headings} />
         <div data-article-body className={`${PROSE} [overflow-wrap:anywhere] [&>p:first-of-type]:text-lead [&>p:first-of-type]:text-gray-12`}>
           {children}
         </div>
