@@ -58,6 +58,7 @@ function largerImage(children: ReactNode): { inline: ImgElement; big: ImgElement
 }
 
 // The popover API gives the larger view its Esc, light dismiss and focus-back-to-the-image for free, with no script on the page.
+// The panel takes tabindex -1 so a click on the backdrop leaves focus inside it; only then does the browser send it back to the button.
 function Figure({ caption, children }: FigureProps) {
   const id = useId();
   const imgs = largerImage(children);
@@ -71,6 +72,7 @@ function Figure({ caption, children }: FigureProps) {
           <div
             id={id}
             popover="auto"
+            tabIndex={-1}
             role="dialog"
             aria-label={`Larger view: ${imgs.big.props.alt ?? 'figure'}`}
             className="m-auto h-[calc(100dvh-32px)] w-[calc(100vw-32px)] max-h-none max-w-none overflow-auto rounded-tray border border-hairline bg-background p-0 text-text shadow-palette backdrop:bg-gray-1/80 [&_img]:max-w-none"
