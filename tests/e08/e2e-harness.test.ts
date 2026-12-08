@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { load } from 'js-yaml';
 import { describe, expect, it } from 'vitest';
@@ -33,5 +34,36 @@ describe('uj-2.sh header port (issue 352)', () => {
     const reached = /BASE_URL:-http:\/\/localhost:(\d+)/.exec(sh)?.[1];
     expect(started).toBeDefined();
     expect(started).toBe(reached);
+  });
+});
+
+describe('e06-response.sh empty-got diagnostics (issue 353)', () => {
+  const sh = read('tests/e2e/e06-response.sh');
+  const checkFn = /^check\(\) \{[\s\S]*?^\}$/m.exec(sh)?.[0] ?? '';
+  const evFn = /^ev\(\) .*$/m.exec(sh)?.[0] ?? '';
+  const freshFn = /^fresh\(\) \{[\s\S]*?^\}$/m.exec(sh)?.[0] ?? '';
+
+  it('an eval that returns nothing and writes nothing does not cite an earlier command stderr', () => {
+    // The real check() and ev(), with ab() stubbed: a stale line sits in the stderr file, then one eval prints nothing.
+    const script = [
+      'set -uo pipefail',
+      'EVERR="$(mktemp -d)/ev.err"',
+      'echo "x Navigation failed: net::ERR_ABORTED" >> "$EVERR"',
+      'ab() { cat > /dev/null; }',
+      checkFn,
+      evFn,
+      'got="$(ev "return 1")"',
+      'check "probe" "got $got" false',
+    ].join('\n');
+    const out = spawnSync('bash', ['-s'], { input: script, encoding: 'utf8' }).stdout;
+    expect(out).toContain('FAIL probe: got nothing');
+    expect(out).not.toContain('ERR_ABORTED');
+  });
+
+  it('ev() truncates the stderr file per call and fresh() writes its own file', () => {
+    expect(evFn).toContain('2>"$EVERR"');
+    expect(evFn).not.toContain('2>>');
+    expect(freshFn).toContain('$EVERR.open');
+    expect(freshFn).not.toMatch(/\$EVERR[^.]/);
   });
 });
