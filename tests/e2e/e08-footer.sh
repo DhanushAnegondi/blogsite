@@ -62,6 +62,13 @@ for w in 768 1023 1440; do
   want='true|true|true'; [ "$w" = 768 ] || want='true|true|true|true'
   check "#314 $w footer link rows are whole 21px lines 3.5px apart (21px at pitch 24.5 when one line$([ "$w" = 768 ] || echo ", all of them here")), and each link's 24px hit band answers its own taps" "got $got" test "$(echo "$got" | cut -d'|' -f2-$([ "$w" = 768 ] && echo 4 || echo 5))" = "$want" -a "${got%%|*}" -ge 3
 done
+# Reference (sourcetms.com, measured at 768, 1023, 1100 and 1440): the Pages and Elsewhere labels carry mb 3.5px on top of the 3.5px
+# flex gap, so the first link's top is 28px under the label's top (label y127, first link y155), not 24.5px.
+for w in 768 1023 1100 1440; do
+  fresh / "$w" 900 light
+  got="$(ev "const d=['pages','elsewhere'].map((k)=>{const c=document.querySelector('footer [data-footer-'+k+']');if(!c)return 'none';const l=c.querySelector('p'),a=c.querySelector('a');return Math.round((a.getBoundingClientRect().top-l.getBoundingClientRect().top)*10)/10});return d.join('|')")"
+  check "#314 $w the first link top is 28px under the Pages and Elsewhere label top (reference: label mb 3.5px plus the 3.5px gap)" "got $got" eq "$got" "28|28"
+done
 fresh / 1440 900 light
 got="$(ev "const rail=[...document.querySelectorAll('[data-rail] [data-nav-link]')].map((a)=>a.getAttribute('href')).join(' ');const pages=[...document.querySelectorAll('footer [data-footer-pages] a')].map((a)=>a.getAttribute('href')).join(' ');return rail===pages&&rail.length>0?'same':rail+' != '+pages")"
 check "#314 1440 the Pages column is the rail's nav items, in order" "got $got" eq "$got" same
