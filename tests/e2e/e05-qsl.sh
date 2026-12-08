@@ -154,7 +154,7 @@ for theme in light dark; do
   check "no-signal colours are lilac, cream, ink, pen blue ($theme)" "got $got" eq "$got" "rgb(195, 166, 232)|rgb(243, 230, 196)|rgb(43, 43, 43)|rgb(0, 0, 143)|rgb(43, 43, 43)"
 done
 
-# Geometry: receipt 3.08:1 and max 560; no signal 1.54:1 and max 560; caption 8px under each; no focusable parts (nothing to miss at 44px).
+# Geometry: receipt 3.08:1 and max 560; no signal 1.54:1 and max 560; caption 10.5px under each; no focusable parts (nothing to miss at 44px).
 set_theme light
 got="$(ev "(()=>{const s=$RCT_F,b=s.getBoundingClientRect();return [Math.round(b.width),(b.width/b.height).toFixed(2)].join(',')})()")"
 check "receipt stub is 560 wide, 3.08:1 at 1280" "got $got" eq "$got" "560,3.08"
