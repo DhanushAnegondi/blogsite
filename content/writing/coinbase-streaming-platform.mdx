@@ -61,6 +61,30 @@ facts:
     source: platform
     path: src/producer/coinbase_producer.py
     lines: "441-442"
+  - id: emit-send
+    text: "emit takes the key from envelope_key, checks the frame can be written before the send, and sends it to Kafka"
+    quote: "key = wire.envelope_key(event) _preflight(event, key) # only send() itself may count as a sink failure fut = producer.send(topic, key=key, value=event)"
+    source: platform
+    path: src/producer/coinbase_producer.py
+    lines: "308-310"
+  - id: emit-callbacks
+    text: "emit registers on_ack and on_error on the send"
+    quote: "fut.add_callback(on_ack) fut.add_errback(on_error)"
+    source: platform
+    path: src/producer/coinbase_producer.py
+    lines: "311-312"
+  - id: on-ack
+    text: "on_ack adds one to the acked count under a lock"
+    quote: "def on_ack(_metadata): with lock: counts[\"acked\"] += 1"
+    source: platform
+    path: src/producer/coinbase_producer.py
+    lines: "295-297"
+  - id: ack-lock
+    text: "The lock is there because += is not atomic and the callbacks run on the sender thread, or the caller's if the future is done"
+    quote: "callbacks run on the sender thread, or the caller's if the future is done; += is not atomic"
+    source: platform
+    path: src/producer/coinbase_producer.py
+    lines: "293"
   - id: key-fn
     text: "The Kafka key is the product id, which keeps one product's matches and heartbeats in one ordered partition"
     quote: "Kafka key: product_id keeps one product's matches AND heartbeats in one ordered partition."
@@ -127,6 +151,12 @@ facts:
     source: platform
     path: learnings/tickets/SP-060.md
     lines: "29"
+  - id: disorder-snapshots
+    text: "With reconnect snapshots the disorder reaches 64.9 s; without them it is at most 0.103 s, and 0 trades are lost at any delay >= 1 s"
+    quote: "with reconnect snapshots max 64.9 s; **without, max 0.103 s, 0 lost at any delay >= 1 s**"
+    source: platform
+    path: learnings/tickets/SP-060.md
+    lines: "55"
   - id: headroom
     text: "A 10 s watermark loses nothing live; it is headroom"
     quote: "So 10 s loses nothing live; it is headroom."
@@ -139,12 +169,18 @@ facts:
     source: platform
     path: learnings/tickets/SP-060.md
     lines: "26"
-  - id: kill-bars
-    text: "816 live bars from 68,438 trades, 0 lost, after kill -9 and a forced replay"
-    quote: "816 live bars from 68,438 trades, 0 lost, after `kill -9` and a forced replay"
+  - id: final-catchup
+    text: "In the final catch-up gold held 816 bars from 68,438 trades, 0 lost"
+    quote: "gold **816 bars, 68,438 trades, 0 lost**, Kafka 993 / 816"
     source: platform
-    path: README.md
-    lines: "45"
+    path: learnings/tickets/SP-060.md
+    lines: "51"
+  - id: kill-restart
+    text: "The integration test passes with kill -9 and a restart"
+    quote: "3 passed: Spark bars == Decimal reference; 5 s late counts, 90 s late dropped; kill -9 + restart"
+    source: platform
+    path: learnings/tickets/SP-060.md
+    lines: "46"
   - id: mutant-survived
     text: "The Parquet append mutant survived the random kill, so a forced replay was added"
     quote: "Parquet append **survived** the random kill (13, E11) -> forced replay added (14)"
@@ -181,12 +217,12 @@ facts:
     source: platform
     path: learnings/tickets/SP-062.md
     lines: "62"
-  - id: rows-unchanged
-    text: "Compaction ran while the stream kept writing and the row count was unchanged"
-    quote: "while the stream kept writing; row count unchanged"
+  - id: silver-compact-stopped
+    text: "With the streams stopped, compacting silver took it from 55 to 5 files and left its 87,989 rows unchanged"
+    quote: "silver 55 -> **5**; gold 23 -> **2**; rows unchanged (87,989; 961)"
     source: platform
-    path: README.md
-    lines: "47"
+    path: learnings/tickets/SP-062.md
+    lines: "61"
   - id: optimize-what
     text: "OPTIMIZE reads a partition's small files and writes a few large ones, and a stream reading the table skips that commit"
     quote: "It reads a partition's small files, writes a few large ones"
@@ -253,6 +289,12 @@ facts:
     source: platform
     path: learnings/tickets/SP-065.md
     lines: "27-28"
+  - id: simulated-days
+    text: "Three simulated days (4,684,609 frames) were backfilled twice through Airflow into two fresh lakes, and one of those runs was executed again"
+    quote: "Three simulated days (4,684,609 frames) were backfilled twice through Airflow into two fresh lakes, and one of those runs was executed again."
+    source: platform
+    path: learnings/tickets/SP-065.md
+    lines: "3-5"
   - id: partitions-73
     text: "73 partitions identical across two 3-day backfills and a re-run"
     quote: "73 partitions identical across two 3-day backfills and a re-run"
@@ -301,6 +343,48 @@ facts:
     source: platform
     path: README.md
     lines: "50"
+  - id: eval-metric
+    text: "The eval scores root-cause@1 and citations valid per row"
+    quote: "| row | root-cause@1 | citations valid |"
+    source: platform
+    path: learnings/tickets/SP-067.md
+    lines: "70"
+  - id: eval-ranks
+    text: "The model's answer must rank causes from a fixed list and cite a row id that is in the bundle"
+    quote: "the answer must rank causes from a fixed list and cite a row id that is in the bundle, or it is rejected."
+    source: platform
+    path: learnings/tickets/SP-067.md
+    lines: "4-6"
+  - id: eval-alert-row
+    text: "Row a, the model on the alert text alone, scores 0/32 with 32/32 citations valid"
+    quote: "| a model, alert text only | 0/32 | 32/32 |"
+    source: platform
+    path: learnings/tickets/SP-067.md
+    lines: "72"
+  - id: eval-rules-row
+    text: "Row b, the rules table with no model, scores 32/32"
+    quote: "| b rules table, no model | 32/32 |"
+    source: platform
+    path: learnings/tickets/SP-067.md
+    lines: "73"
+  - id: eval-full-row
+    text: "Row c, the model on the full bundle, scores 16/21 with 21 of 32 incidents recorded and 21/21 citations valid"
+    quote: "| c model, full bundle | 16/21 (21 of 32 recorded) | 21/21 |"
+    source: platform
+    path: learnings/tickets/SP-067.md
+    lines: "74"
+  - id: eval-consistency
+    text: "The rules row is a consistency check: the rules and the fixtures' truth share an author"
+    quote: "**Row b is a consistency check, not a rival**: the rules and the fixtures' truth share an author."
+    source: platform
+    path: learnings/tickets/SP-067.md
+    lines: "84"
+  - id: eval-not-recorded
+    text: "11 incidents have no recorded answer: only one was sent and the run stops at the first failure, so the other ten were never tried"
+    quote: "**Not recorded (11):** pipe_1-5, quar_1, silent_1-5. Only pipe_1 was sent; the run stops at the first failure, so the other ten were never tried."
+    source: platform
+    path: learnings/tickets/SP-067.md
+    lines: "85-86"
   - id: analyst-proxy
     text: "Calls leave only through an allowlist proxy, and recorded responses let the 32-incident eval replay offline"
     quote: "Calls leave only through an allowlist proxy; recorded responses let the 32-incident eval replay offline"
@@ -357,11 +441,16 @@ The repo is private, so I quote it and do not link it. The numbers below come fr
 
 Kafka is the system of record for raw data, so anything downstream can be rebuilt by replaying the topic.
 
-The producer forwards every exchange frame unchanged inside an envelope that carries the source, a connection id, a frame counter and the receive time. Bronze is exactly what Coinbase sent. The wrapping is one function in `src/contract/wire.py`, which the producer, the verifier and the simulator all import, so what a Coinbase match looks like has one definition. The producer calls it before it runs any of its own checks, so what reaches the topic does not depend on them.
+The producer forwards every exchange frame unchanged inside an envelope that carries the source, a connection id, a frame counter and the receive time. Bronze is exactly what Coinbase sent. The wrapping is one function in `src/contract/wire.py`, which the producer, the verifier and the simulator all import, so what a Coinbase match looks like has one definition. The producer calls it before it runs any of its own checks, so what reaches the topic does not depend on them. Beside it, `envelope_key` picks the Kafka key. In `src/producer/coinbase_producer.py`, `emit` sends each envelope under that key and registers `on_ack` and `on_error` on the send. `on_ack` adds one to the acked count under a lock, because `+=` is not atomic and the callbacks run on the sender thread, or the caller's if the future is done. A frame that cannot be written is refused before the send, so only a failure of `send()` itself counts as a sink failure. The two `wire.py` excerpts below are re-wrapped to fit the column: only line breaks, indents and wrapping brackets differ from the file.
 
 ```python step title="Envelope" source="platform:src/contract/wire.py#L155-L166"
-def make_envelope(payload, source, conn_id, conn_seq, received_at):
-    """Wrap one received frame. Adds provenance, changes nothing inside `payload`."""
+def make_envelope(
+    payload, source, conn_id,
+    conn_seq, received_at
+):
+    """Wrap one received frame.
+    Adds provenance, changes nothing
+    inside `payload`."""
     return {
         "schema": RAW_SCHEMA,
         "source": source,
@@ -376,29 +465,30 @@ def make_envelope(payload, source, conn_id, conn_seq, received_at):
 
 ```python step title="Key" source="platform:src/contract/wire.py#L184-L192"
 def envelope_key(envelope):
-    """Kafka key: product_id keeps one product's matches AND heartbeats in one ordered partition."""
+    """Kafka key: product_id keeps one
+    product's matches AND heartbeats in
+    one ordered partition."""
     payload = envelope.get("payload")
     pid = (
-        payload.get("product_id") if isinstance(payload, dict) else None
+        payload.get("product_id")
+        if isinstance(payload, dict)
+        else None
     )  # non-object frames are control
     if not (isinstance(pid, str) and pid):
-        pid = envelope.get("product_id")  # REST fills carry it on the envelope
-    return pid if isinstance(pid, str) and pid else CONTROL_KEY
+        pid = envelope.get(
+            "product_id"
+        )  # REST fills carry it on the envelope
+    return (
+        pid
+        if isinstance(pid, str) and pid
+        else CONTROL_KEY
+    )
 ```
 
-```python step title="Forward first" source="platform:src/producer/coinbase_producer.py#L441-L452"
-                    # Forward first, judge second: what reaches the topic does not depend on the
-                    # checks below (docs/DATA_MODEL.md rule 1).
-                    env = wire.make_envelope(
-                        msg, wire.SOURCE_LIVE, conn_id, conn_seq, received_at
-                    )
-                    try:
-                        emit(env)
-                    except Unserialisable:
-                        counts["unserialisable_frames"] += (
-                            1  # not forwarded: no conn_seq used
-                        )
-                        continue
+```python step title="Ack" source="platform:src/producer/coinbase_producer.py#L295-L297"
+    def on_ack(_metadata):
+        with lock:
+            counts["acked"] += 1
 ```
 
 Each message is keyed by product, so one product always lands in the same partition and stays in order, and a frame with no product goes under `_control`. Ordering holds within a partition, never across the topic. A verifier reads the topic back and checks 15 things, including missed trades and duplicates.
@@ -413,11 +503,22 @@ A one-minute bar is final when the watermark passes its end, and the watermark i
 
 The job `silver_to_gold` cuts trades into one-minute windows on <Concept id="event-time">event time</Concept>, the moment the trade happened, with a 10 s <Concept id="watermark">watermark</Concept>. Each bar is written once, when the watermark passes the end of its window, and never revised.
 
-Lag, the gap between a trade's own time and its arrival, is about 0.63 s. What drops a row is arriving behind trades already seen, not lag, and on the live feed that was at most 0.103 s. So 10 s is headroom.
+Lag, the gap between a trade's own time and its arrival, is about 0.63 s. What drops a row is arriving behind trades already seen, not lag. On the live feed that was at most 0.103 s without reconnect snapshots, and 64.9 s with them. So 10 s is headroom for live trades, but a reconnect snapshot can arrive far behind.
+
+<Inspect title="Show the numbers">
+
+| Measure | Value |
+| --- | --- |
+| Lag, received minus trade time | about 0.63 s |
+| Disorder, behind trades already seen, with reconnect snapshots | at most 64.9 s |
+| Disorder, behind trades already seen, without reconnect snapshots | at most 0.103 s |
+| Trades lost at any watermark delay of 1 s or more, without reconnect snapshots | 0 |
+
+</Inspect>
 
 Spark does not tell you which trades the watermark dropped. The job counts them itself from the lake, as silver trades in closed minutes minus trades counted in bars.
 
-The kill test came next. After `kill -9` and a forced replay, the count was 816 live bars from 68,438 trades, with 0 lost. One mutant that appended Parquet files instead of overwriting them survived my random kill, which is why the test now includes a forced replay.
+In the final catch-up, gold held 816 bars from 68,438 trades, with 0 lost. The integration test that kills the job with `kill -9` and restarts it passes too. One mutant that appended Parquet files instead of overwriting them survived my random kill, which is why the test now includes a forced replay.
 
 A second check uses the exchange as the source of truth. I joined the bars to its own one-minute candles: 703 minutes, 537 matching, 160 explained by the exchange's bucketing rule, 6 cut at the range end, and 0 unexplained.
 
@@ -425,7 +526,7 @@ A second check uses the exchange as the source of truth. I joined the bars to it
 
 Streaming writes many small files, and on Delta I could compact them while the stream kept running.
 
-A 10 s trigger on the live feed wrote 464 files into one hour's partition in about 10 minutes. On the old Parquet lake, silver held 960 files averaging 13.9 KiB. After the move to Delta and a compaction, silver held 5 active files averaging 1.7 MiB, and the row count was unchanged.
+A 10 s trigger on the live feed wrote 464 files into one hour's partition in about 10 minutes. On the old Parquet lake, silver held 960 files averaging 13.9 KiB. On Delta, compacting silver with the streams stopped took it from 55 active files to 5, averaging 1.7 MiB, and its 87,989 rows were unchanged.
 
 <Concept id="compaction">Compaction</Concept> here is Delta's `OPTIMIZE`. It reads a partition's small files, writes a few large ones, and commits a remove-and-add that changes no data, so a stream reading the table skips it.
 
@@ -445,17 +546,19 @@ The L3 question was what makes a re-run safe when the source is a stream. Silver
 
 What the partition key does decide is where a backfill lands. Date and hour come from the trade's own time, so a backfill run on any day writes the same rows into the same partitions.
 
-To check, I ran two 3-day backfills and a re-run and compared them partition by partition. 73 partitions were identical, with 2,632,316 rows on each side and 0 duplicate keys. Counts alone are not enough, so each partition also gets an order-free fingerprint of its keys, and two tables with equal counts of different trades fail.
+To check, I backfilled three simulated days (4,684,609 frames) twice through Airflow into two fresh lakes, then re-ran one of the backfills. A script compared them partition by partition. 73 partitions were identical, with 2,632,316 rows on each side and 0 duplicate keys. Counts alone are not enough, so each partition also gets an order-free fingerprint of its keys, and two tables with equal counts of different trades fail.
 
 ## The analyst can look but not touch
 
-The analyst reads the pipeline's own metadata, names a root cause with cited evidence, and then stops.
+The analyst reads the pipeline's own metadata and names a root cause with cited evidence. Then it stops at a human approval gate.
 
-It reads through a read-only Postgres role, writes only its own state, can reach only one API host, and never runs a fix. A person approves or rejects.
+Its Postgres role is read-only, and it writes only its own state. It can reach only one API host and never runs a fix. A person approves or rejects.
 
 Each step of its investigation commits in one transaction with its output, so a killed container resumes where it stopped and never repeats a step. I killed one mid-investigation, and it resumed at its stored state.
 
-I scored it before I trusted it, on 32 seeded incidents. The model given only the alert text got 0/32. Given the full evidence it got 16/21 on the incidents with a recorded answer, and 21/21 citations were valid.
+I scored it before I trusted it, on 32 seeded incidents. The score is `root-cause@1`: whether the right root cause is ranked first. A model given only the alert text got 0/32. Given the full evidence it got 16/21, but only 21 of the 32 incidents have a recorded answer. The eval stops at its first failure, so of the 11 without an answer, one was sent and ten were never tried.
+
+The rules table, which uses no model, scores 32/32. The rules and the incidents' truth share an author, so I read that row only as a consistency check. Citations were valid in every recorded answer of both model rows, 32/32 and 21/21.
 
 Calls leave only through an allowlist proxy, and recorded responses let the 32-incident eval replay offline. The model is Mistral Large via NVIDIA's API.
 
