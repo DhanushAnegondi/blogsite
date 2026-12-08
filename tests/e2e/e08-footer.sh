@@ -64,8 +64,8 @@ ab screenshot "$SHOTS_DIR/footer-1440-light.png" >/dev/null 2>&1
 
 # --- #314 phone at 375 (reference: one row, no columns; pt 49 pb 28; name left, (c) 2026 right, 14px/21px) -------------------
 fresh / 375 812 dark
-got="$(ev "const f=document.querySelector('footer'),s=getComputedStyle(f),c=getComputedStyle(document.querySelector('footer [data-footer-pages]'));return s.paddingTop+'|'+s.paddingBottom+'|'+s.backgroundColor+'|'+c.display+'|'+(document.documentElement.scrollWidth<=innerWidth)")"
-check "#314 375 footer is pt 49, pb 28, no background, columns hidden, no sideways scroll" "got $got" eq "$got" "49px|28px|rgba(0, 0, 0, 0)|none|true"
+got="$(ev "const f=document.querySelector('footer'),s=getComputedStyle(f);return s.paddingTop+'|'+s.paddingBottom+'|'+s.backgroundColor+'|'+(document.querySelector('footer [data-footer-pages]').offsetParent===null?'hidden':'shown')+'|'+(document.documentElement.scrollWidth<=innerWidth)")"
+check "#314 375 footer is pt 49, pb 28, no background, columns hidden, no sideways scroll" "got $got" eq "$got" "49px|28px|rgba(0, 0, 0, 0)|hidden|true"
 got="$(ev "const e=document.querySelector('footer [data-footer-copy-row]');if(!e)return 'missing';const k=[...e.children].filter((c)=>getComputedStyle(c).display!=='none'),r=k.map((c)=>c.getBoundingClientRect()),s=getComputedStyle(k[0]);return k.length+'|'+s.fontSize+'/'+s.lineHeight+'|'+(r[0].left<r[1].left)+'|'+k.map((c)=>c.textContent.trim()).join('~')")"
 check "#314 375 one row, name left and (c) 2026 right, 14px/21px" "got $got" eq "$got" "2|14px/21px|true|Dhanush Anegondi~© 2026"
 ab scroll down 9999 >/dev/null 2>&1
