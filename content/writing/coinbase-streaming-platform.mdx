@@ -265,6 +265,12 @@ facts:
     source: platform
     path: learnings/tickets/SP-065.md
     lines: "27-28"
+  - id: simulated-days
+    text: "Three simulated days (4,684,609 frames) were backfilled twice through Airflow into two fresh lakes, and one of those runs was executed again"
+    quote: "Three simulated days (4,684,609 frames) were backfilled twice through Airflow into two fresh lakes, and one of those runs was executed again."
+    source: platform
+    path: learnings/tickets/SP-065.md
+    lines: "3-5"
   - id: partitions-73
     text: "73 partitions identical across two 3-day backfills and a re-run"
     quote: "73 partitions identical across two 3-day backfills and a re-run"
@@ -510,7 +516,7 @@ The L3 question was what makes a re-run safe when the source is a stream. Silver
 
 What the partition key does decide is where a backfill lands. Date and hour come from the trade's own time, so a backfill run on any day writes the same rows into the same partitions.
 
-To check, I ran two 3-day backfills and a re-run and compared them partition by partition. 73 partitions were identical, with 2,632,316 rows on each side and 0 duplicate keys. Counts alone are not enough, so each partition also gets an order-free fingerprint of its keys, and two tables with equal counts of different trades fail.
+To check, I backfilled three simulated days (4,684,609 frames) twice through Airflow into two fresh lakes, then re-ran one of the backfills. A script compared them partition by partition. 73 partitions were identical, with 2,632,316 rows on each side and 0 duplicate keys. Counts alone are not enough, so each partition also gets an order-free fingerprint of its keys, and two tables with equal counts of different trades fail.
 
 ## The analyst can look but not touch
 
