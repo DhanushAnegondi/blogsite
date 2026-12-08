@@ -454,7 +454,7 @@ with first_booking as (
         min(f.confirmed_at) as first_booked_at,
 ```
 
-Staging turns events into one row per reservation and keeps the time each step happened. The Staging step is the end of `stg_reservation_milestones`, which groups the event rows by `reservation_id` and reads no event after `as_of`. The fact reads those milestones, and the Fact step is the top of its final select, with `reservation_id` first and then the milestone times. Its guest, host, listing, market and policy keys point at the dimension versions in force when the reservation was booked.
+Staging turns events into one row per reservation and keeps the time each step happened. The Staging step is the end of `stg_reservation_milestones`, which groups the event rows by `reservation_id` and reads no event after `as_of`. The fact reads those milestones, and the Fact step is the top of its final select, with `reservation_id` first, then the booking columns, then the milestone times. Its guest, host, listing, market and policy keys point at the dimension versions in force when the reservation was booked.
 
 The mart has one row per guest. The Mart step is the head of `agg_guest`, which takes the first booking from the earliest `confirmed_at` and still counts a confirmed booking that was canceled later, because it was a booking.
 
