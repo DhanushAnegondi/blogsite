@@ -245,6 +245,20 @@ until_closed >/dev/null
 got="$(ev "const p=document.querySelector('[data-results] [data-plate]');document.dispatchEvent(new KeyboardEvent('keydown',{key:'k',ctrlKey:true,bubbles:true}));const s=[];for(let i=0;i<24;i++){const c=getComputedStyle(p),m=new DOMMatrix(c.transform);s.push([p.hasAttribute('data-shown'),parseFloat(c.height),Math.round(m.m42)]);await new Promise(r=>setTimeout(r,25))}const shown=s.filter(x=>x[0]),bad=shown.filter(x=>x[1]!==44||x[2]!==28);return s.length===24&&shown.length>=1&&!bad.length?'ok':'samples '+s.length+', shown '+shown.length+', mid-grow '+JSON.stringify(bad.slice(0,3))")"
 check "#207 reopen: the plate shows only as the 44px box on row 1 (24 samples, at least one shown, none mid-grow)" "got $got" eq "$got" "ok"
 
+# --- #221: reopening with the same empty query starts on row 1, not on the last session's row ---------------------------------
+for w in 1280 375; do
+  fresh / "$w" 800
+  open_k
+  ab press ArrowDown >/dev/null 2>&1
+  ab press ArrowDown >/dev/null 2>&1
+  before="$(selected)"
+  ab press Escape >/dev/null 2>&1
+  until_closed >/dev/null
+  open_k
+  got="$before/$(selected)/$(ev "$PLATE")"
+  check "#221 at $w: Down x2 (row 3), Esc, reopen: row 1 is selected and the plate sits on it" "got $got" eq "$got" "2|true/0|true/true|true"
+done
+
 # --- #210: the selected row is outlined at >= 3:1 against the panel, in both themes (WCAG 1.4.11) ------------------------------
 for theme in light dark; do
   fresh / 1280 800
