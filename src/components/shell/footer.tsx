@@ -17,7 +17,7 @@ const ELSEWHERE = [
 
 const LINK =
   'relative flex items-center text-ui text-gray-12 after:absolute after:inset-x-0 after:-inset-y-[1.5px] after:content-[""] hover:underline hover:underline-offset-4 max-md:min-h-11 max-md:min-w-11';
-const LABEL = 'text-ui text-text-secondary';
+const LABEL = 'mb-[3.5px] text-ui text-text-secondary'; // the reference label's mb 3.5px sits on top of the 3.5px flex gap: first link 28px under the label top
 
 export default function Footer({ items }: { items: NavItem[] }) {
   return (
