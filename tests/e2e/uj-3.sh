@@ -75,7 +75,7 @@ landed() {
 
 # --- preflight: the server answers and the index carries the fixture ---------------------------------------------------------
 if [ "$(curl -s -o /dev/null -w '%{http_code}' "$BASE_URL/")" != 200 ]; then echo "FAIL preflight: $BASE_URL/ is not 200. Run 'prepare' and start next dev on CONTENT_DIR=$CONTENT_OUT (header of this file)."; exit 1; fi
-in_index() { curl -s "$BASE_URL/search-index.json" | grep -q "\"slug\": *\"$SLUG\""; }
+in_index() { grep -q "\"slug\": *\"$SLUG\"" <<<"$(curl -s "$BASE_URL/search-index.json")"; }
 check "preflight /search-index.json has $SLUG" "" in_index
 
 # --- AC-3 index: the new piece is the first row on / ---------------------------------------------------------------------------
