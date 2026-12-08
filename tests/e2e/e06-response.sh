@@ -22,7 +22,8 @@ SHOTS_DIR="${SHOTS_DIR:-D:/Projects/WebDesign/Blogsite/results/e06/shots}"
 SESSION="$(agent-browser session id --scope worktree --prefix e06-response-$$)"
 TA="main textarea"
 BTN="[data-liquid-button]"
-export AGENT_BROWSER_DEFAULT_TIMEOUT="${AGENT_BROWSER_DEFAULT_TIMEOUT:-40000}"
+# 75s: one eval can wait send's 30s first-caption cap and then until's 30s (issue 312).
+export AGENT_BROWSER_DEFAULT_TIMEOUT="${AGENT_BROWSER_DEFAULT_TIMEOUT:-75000}"
 failed=0
 mkdir -p "$SHOTS_DIR"
 
