@@ -141,6 +141,45 @@ ring "dark OS, nothing stored" dark none
 ring "dark OS, hard load with stored light" dark light
 ring "light OS, hard load with stored dark" light dark
 
+# --- #263: the sideways code scroller is a named focus stop: Tab reaches it, a visible ring, ArrowRight scrolls it ----------
+BOX="document.activeElement"
+for w in 1280 375; do
+  fresh "$ARTICLE" "$w" 812 light
+  ab press Tab >/dev/null 2>&1
+  ev "$B[0].querySelector('[role=tab][aria-selected=true]').focus(); return 1" >/dev/null
+  ab press Tab >/dev/null 2>&1 # the copy button
+  ab press Tab >/dev/null 2>&1 # the code box
+  got="$(ev "const a = $BOX; const g = a.closest('[data-code-morph]'); return (a === $B[0].querySelector('[data-code-box]')) + '|' + a.getAttribute('tabindex') + '|' + a.getAttribute('role') + '|' + (a.getAttribute('aria-label') === g.getAttribute('aria-label') + ', code')")"
+  check "#263 at $w: Tab from the selected tab (tab, copy, then) lands on the grouped code box, tabindex 0, role region, name '<block label>, code' (is box|tabindex|role|name)" "got $got" eq "$got" "true|0|region|true"
+  ev "const c = $B[1].querySelector('button[aria-label]'); c.focus(); return 1" >/dev/null
+  ab press Tab >/dev/null 2>&1
+  got="$(ev "const a = $BOX; return (a === $B[1].querySelector('[data-code-box]')) + '|' + a.getAttribute('role') + '|' + (a.getAttribute('aria-label') === $B[1].getAttribute('aria-label') + ', code')")"
+  check "#263 at $w: Tab from the lone fence's copy button lands on its code box, role region, name '<file>, code' (is box|role|name)" "got $got" eq "$got" "true|region|true"
+done
+for theme in "light none" "dark none" "dark light"; do
+  set -- $theme
+  fresh "$ARTICLE" 375 812 "$1"
+  if [ "$2" != none ]; then ev "localStorage.setItem('theme','$2');return 'ok'" >/dev/null; ab reload >/dev/null 2>&1; ab wait --load load >/dev/null 2>&1; until_true "$ISLAND" >/dev/null; fi
+  ab press Tab >/dev/null 2>&1
+  ev "$B[0].querySelector('[role=tab][aria-selected=true]').focus(); return 1" >/dev/null
+  ab press Tab >/dev/null 2>&1
+  ab press Tab >/dev/null 2>&1
+  got="$(printf '%s' "$RING" | ev)"
+  check "#263 focus ring on the code box, OS $1, stored $2: 2px solid ($got)" "" eq "$(echo "$got" | grep -c '^region solid 2px')" 1
+  check "#263 focus ring contrast >= 3 on the block, OS $1, stored $2" "$got" ge "${got##*ratio=}" 3
+  got="$(ev "const a = $BOX, r = a.getBoundingClientRect(), g = parseFloat(getComputedStyle(a).outlineOffset) + parseFloat(getComputedStyle(a).outlineWidth); return r.left - g >= 0 && r.right + g <= innerWidth")"
+  check "#263 the ring is not cut off by the viewport sides at 375" "got $got" eq "$got" true
+done
+fresh "$ARTICLE" 375 812 light
+ab press Tab >/dev/null 2>&1
+ev "$B[0].querySelector('[role=tab][aria-selected=true]').focus(); return 1" >/dev/null
+ab press Tab >/dev/null 2>&1
+ab press Tab >/dev/null 2>&1
+ev "$BOX.scrollLeft = 0; return 1" >/dev/null
+ab press ArrowRight >/dev/null 2>&1
+check "#263 at 375: ArrowRight on the focused code box scrolls it sideways (scrollLeft > 0)" "got $(ev "return Math.round($BOX.scrollLeft)")" eq "$(until_true "document.activeElement.hasAttribute('data-code-box') && document.activeElement.scrollLeft > 0")" true
+ab screenshot "$SHOTS_DIR/i263-codemorph-box-focus-375.png" >/dev/null 2>&1
+
 # --- AC-3: copy puts the selected step's code on the clipboard (step 1, then step 2) ------------------------------------
 # agent-browser cannot read the clipboard (clipboard-read stays denied after a CDP Browser.grantPermissions), so the
 # script stubs navigator.clipboard.writeText before a real click and compares what the button wrote (plan #51 [ACK]).
