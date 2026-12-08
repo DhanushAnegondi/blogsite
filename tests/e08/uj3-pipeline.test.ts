@@ -104,6 +104,7 @@ describe('uj3', () => {
   it('failures name the file and the fault', async () => {
     let dir = assemble('missing-field.mdx');
     const missing = await errorOf(() => getArticles(dir));
+    expect(missing, 'missing field: the loader accepted it').toBeInstanceOf(Error);
     expect(missing?.message, 'missing field').toContain(FILE);
     expect(missing?.message, 'missing field').toContain('field "title": is missing');
 
@@ -114,6 +115,7 @@ describe('uj3', () => {
     dir = assemble('unknown-concept.mdx');
     const article = piece(dir);
     const unknown = await errorOf(() => compileMdx(article.body, undefined, article.file));
+    expect(unknown, 'unknown concept: the compile accepted it').toBeInstanceOf(Error);
     expect(unknown?.message, 'unknown concept').toContain(FILE);
     expect(unknown?.message, 'unknown concept').toContain('<Concept id="no-such-term"> names no concept');
 
