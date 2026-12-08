@@ -301,6 +301,48 @@ facts:
     source: platform
     path: README.md
     lines: "50"
+  - id: eval-metric
+    text: "The eval scores root-cause@1 and citations valid per row"
+    quote: "| row | root-cause@1 | citations valid |"
+    source: platform
+    path: learnings/tickets/SP-067.md
+    lines: "70"
+  - id: eval-ranks
+    text: "The model's answer must rank causes from a fixed list and cite a row id that is in the bundle"
+    quote: "the answer must rank causes from a fixed list and cite a row id that is in the bundle, or it is rejected."
+    source: platform
+    path: learnings/tickets/SP-067.md
+    lines: "4-6"
+  - id: eval-alert-row
+    text: "Row a, the model on the alert text alone, scores 0/32 with 32/32 citations valid"
+    quote: "| a model, alert text only | 0/32 | 32/32 |"
+    source: platform
+    path: learnings/tickets/SP-067.md
+    lines: "72"
+  - id: eval-rules-row
+    text: "Row b, the rules table with no model, scores 32/32"
+    quote: "| b rules table, no model | 32/32 |"
+    source: platform
+    path: learnings/tickets/SP-067.md
+    lines: "73"
+  - id: eval-full-row
+    text: "Row c, the model on the full bundle, scores 16/21 with 21 of 32 incidents recorded and 21/21 citations valid"
+    quote: "| c model, full bundle | 16/21 (21 of 32 recorded) | 21/21 |"
+    source: platform
+    path: learnings/tickets/SP-067.md
+    lines: "74"
+  - id: eval-consistency
+    text: "The rules row is a consistency check: the rules and the fixtures' truth share an author"
+    quote: "**Row b is a consistency check, not a rival**: the rules and the fixtures' truth share an author."
+    source: platform
+    path: learnings/tickets/SP-067.md
+    lines: "84"
+  - id: eval-not-recorded
+    text: "11 incidents have no recorded answer: only one was sent and the run stops at the first failure, so the other ten were never tried"
+    quote: "**Not recorded (11):** pipe_1-5, quar_1, silent_1-5. Only pipe_1 was sent; the run stops at the first failure, so the other ten were never tried."
+    source: platform
+    path: learnings/tickets/SP-067.md
+    lines: "85-86"
   - id: analyst-proxy
     text: "Calls leave only through an allowlist proxy, and recorded responses let the 32-incident eval replay offline"
     quote: "Calls leave only through an allowlist proxy; recorded responses let the 32-incident eval replay offline"
@@ -455,7 +497,9 @@ It reads through a read-only Postgres role, writes only its own state, can reach
 
 Each step of its investigation commits in one transaction with its output, so a killed container resumes where it stopped and never repeats a step. I killed one mid-investigation, and it resumed at its stored state.
 
-I scored it before I trusted it, on 32 seeded incidents. The model given only the alert text got 0/32. Given the full evidence it got 16/21 on the incidents with a recorded answer, and 21/21 citations were valid.
+I scored it before I trusted it, on 32 seeded incidents. The score is `root-cause@1`: whether the right root cause is ranked first. A model given only the alert text got 0/32. Given the full evidence it got 16/21, and only 21 of the 32 incidents have a recorded answer. The run stops at its first failure, so of the other 11 one was sent and ten were never tried.
+
+The rules table, which uses no model, scores 32/32. The rules and the incidents' truth share an author, so I read that row only as a consistency check. Citations were valid in every recorded answer of both model rows, 32/32 and 21/21.
 
 Calls leave only through an allowlist proxy, and recorded responses let the 32-incident eval replay offline. The model is Mistral Large via NVIDIA's API.
 
