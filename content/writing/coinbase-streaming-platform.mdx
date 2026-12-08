@@ -61,6 +61,12 @@ facts:
     source: platform
     path: src/producer/coinbase_producer.py
     lines: "441-442"
+  - id: emit-send
+    text: "emit takes the key from envelope_key, checks the frame can be written before the send, and sends it to Kafka"
+    quote: "key = wire.envelope_key(event) _preflight(event, key) # only send() itself may count as a sink failure fut = producer.send(topic, key=key, value=event)"
+    source: platform
+    path: src/producer/coinbase_producer.py
+    lines: "308-310"
   - id: key-fn
     text: "The Kafka key is the product id, which keeps one product's matches and heartbeats in one ordered partition"
     quote: "Kafka key: product_id keeps one product's matches AND heartbeats in one ordered partition."
@@ -446,19 +452,13 @@ def envelope_key(envelope):
     return pid if isinstance(pid, str) and pid else CONTROL_KEY
 ```
 
-```python step title="Forward first" source="platform:src/producer/coinbase_producer.py#L441-L452"
-                    # Forward first, judge second: what reaches the topic does not depend on the
-                    # checks below (docs/DATA_MODEL.md rule 1).
-                    env = wire.make_envelope(
-                        msg, wire.SOURCE_LIVE, conn_id, conn_seq, received_at
-                    )
-                    try:
-                        emit(env)
-                    except Unserialisable:
-                        counts["unserialisable_frames"] += (
-                            1  # not forwarded: no conn_seq used
-                        )
-                        continue
+```python step title="Send" source="platform:src/producer/coinbase_producer.py#L307-L312"
+    def emit(event):
+        key = wire.envelope_key(event)
+        _preflight(event, key)  # only send() itself may count as a sink failure
+        fut = producer.send(topic, key=key, value=event)
+        fut.add_callback(on_ack)
+        fut.add_errback(on_error)
 ```
 
 Each message is keyed by product, so one product always lands in the same partition and stays in order, and a frame with no product goes under `_control`. Ordering holds within a partition, never across the topic. A verifier reads the topic back and checks 15 things, including missed trades and duplicates.
