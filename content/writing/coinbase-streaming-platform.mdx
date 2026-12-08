@@ -526,7 +526,7 @@ Its Postgres role is read-only, and it writes only its own state. It can reach o
 
 Each step of its investigation commits in one transaction with its output, so a killed container resumes where it stopped and never repeats a step. I killed one mid-investigation, and it resumed at its stored state.
 
-I scored it before I trusted it, on 32 seeded incidents. The score is `root-cause@1`: whether the right root cause is ranked first. A model given only the alert text got 0/32. Given the full evidence it got 16/21, and only 21 of the 32 incidents have a recorded answer. The run stops at its first failure, so of the other 11 one was sent and ten were never tried.
+I scored it before I trusted it, on 32 seeded incidents. The score is `root-cause@1`: whether the right root cause is ranked first. A model given only the alert text got 0/32. Given the full evidence it got 16/21, but only 21 of the 32 incidents have a recorded answer. The eval stops at its first failure, so of the 11 without an answer, one was sent and ten were never tried.
 
 The rules table, which uses no model, scores 32/32. The rules and the incidents' truth share an author, so I read that row only as a consistency check. Citations were valid in every recorded answer of both model rows, 32/32 and 21/21.
 
