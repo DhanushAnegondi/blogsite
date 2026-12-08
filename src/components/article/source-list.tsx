@@ -24,7 +24,7 @@ export default function SourceList({ sources }: SourceListProps) {
           return (
             <li key={s.id} className="flex flex-wrap items-center gap-x-1.5">
               {s.visibility === 'public' && s.url ? (
-                <a href={s.url} target="_blank" rel="noopener noreferrer" className="relative break-all text-gray-12 underline underline-offset-4 -my-[11.71px] inline-flex min-w-11 items-center py-[11.71px]">
+                <a href={s.url} target="_blank" rel="noopener noreferrer" className="relative break-all text-gray-12 underline underline-offset-4 -my-[11.71px] inline-flex items-center py-[11.71px]">
                   {name}
                 </a>
               ) : (
