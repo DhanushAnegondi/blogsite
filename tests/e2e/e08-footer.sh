@@ -88,6 +88,8 @@ for w in 375 1440; do
   fresh /writing/system-design-for-data-engineers "$w" 900 light
   got="$(ev "const a=[...document.querySelectorAll('section[aria-label=Sources] li a')].map((e)=>{const r=e.getBoundingClientRect();return r.height>=43.5});return a.length+'|'+a.every(Boolean)")"
   check "#317 $w article source links are at least 44px tall" "got $got" test "${got#*|}" = true -a "${got%%|*}" -ge 1
+  [ "$w" = 1440 ] && { got="$(ev "const l=[...document.querySelectorAll('section[aria-label=Sources] li')].map((e)=>Math.round(e.getBoundingClientRect().height*10)/10);return l.length+'|'+l.every((h)=>h<=21)")"
+  check "#317 $w article source rows stay 20.6px (reference), the 44px hit box is the link's padding" "got $got" test "${got#*|}" = true -a "${got%%|*}" -ge 1; }
   fresh /design "$w" 900 light
   got="$(ev "const a=[...document.querySelectorAll('main ul li a')].filter((e)=>e.closest('li')&&e.closest('ul')).map((e)=>{const r=e.getBoundingClientRect();return r.width>=43.5&&r.height>=43.5});return a.length+'|'+a.every(Boolean)")"
   check "#317 $w /design Sources links are at least 44 x 44" "got $got" test "${got#*|}" = true -a "${got%%|*}" -ge 1
