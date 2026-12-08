@@ -26,25 +26,31 @@ BTN="[data-liquid-button]"
 export AGENT_BROWSER_DEFAULT_TIMEOUT="${AGENT_BROWSER_DEFAULT_TIMEOUT:-75000}"
 failed=0
 mkdir -p "$SHOTS_DIR"
+EVERR="$(mktemp -d)/ev.err" # stderr of every eval, cited by a FAIL that has nothing after "got" (issue 318)
 
 check() { # check <name> <detail on failure> <test command...>
   local name="$1" detail="$2"
   shift 2
-  if "$@"; then echo "PASS $name"; else echo "FAIL $name${detail:+: $detail}"; failed=1; fi
+  if "$@"; then echo "PASS $name"; else [ "$detail" = "got " ] && detail="got nothing, eval stderr in $EVERR: $(tail -n 1 "$EVERR" 2>/dev/null)"; echo "FAIL $name${detail:+: $detail}"; failed=1; fi
 }
 ab() { agent-browser --session "$SESSION" "$@"; }
-ev() { { printf '(async () => {\n'; if [ $# -gt 0 ]; then printf '%s' "$*"; else cat; fi; printf '\n})()'; } | ab eval --stdin 2>/dev/null | tr -d '"' | tr -d '\r'; }
+ev() { { printf '(async () => {\n'; if [ $# -gt 0 ]; then printf '%s' "$*"; else cat; fi; printf '\n})()'; } | ab eval --stdin 2>>"$EVERR" | tr -d '"' | tr -d '\r'; }
 eq() { [ "$1" = "$2" ]; }
 kv() { printf '%s' "$got" | tr ';' '\n' | awk -F= -v k="$1" '$1==k{print substr($0, length(k)+2)}'; }
 trap 'agent-browser --session "$SESSION" close >/dev/null 2>&1 || true' EXIT
 
-fresh() { # fresh <width> <height>: a new /suggestions load at that size, waiting for the composer
+fresh() { # fresh <width> <height>: a new /suggestions load at that size, waiting for the composer; 3 tries, then one FAIL and stop
   ab open about:blank >/dev/null 2>&1
   ab set viewport "$1" "$2" >/dev/null 2>&1
   ab set media light >/dev/null 2>&1
-  ab open "$BASE_URL/suggestions" >/dev/null 2>&1 || ab open "$BASE_URL/suggestions" >/dev/null 2>&1
-  ab wait --load load >/dev/null 2>&1
-  ab wait --fn "!!document.querySelector('$TA') && !!document.querySelector('$BTN')" >/dev/null 2>&1
+  local i
+  for i in 1 2 3; do # the first open from about:blank can abort (net::ERR_ABORTED)
+    ab open "$BASE_URL/suggestions" >/dev/null 2>>"$EVERR" || continue
+    ab wait --load load >/dev/null 2>&1
+    AGENT_BROWSER_DEFAULT_TIMEOUT=30000 ab wait --fn "!!document.querySelector('$TA') && !!document.querySelector('$BTN')" >/dev/null 2>&1 && return 0
+  done
+  echo "FAIL could not open $BASE_URL/suggestions after 3 tries, the composer never appeared (stderr in $EVERR: $(tail -n 1 "$EVERR" 2>/dev/null))"
+  exit 1
 }
 
 # In-page helpers. `wrap()` installs the fetch wrapper once: it records every POST to /api/suggestions (time, text, image
