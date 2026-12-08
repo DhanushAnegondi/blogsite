@@ -12,7 +12,7 @@
 #     must move the page, so step 6 takes the one after MORE.)
 #   AC-2 (mouse): a nonsense query shows the zoom sticker, the exact line and the Actions group.
 # Needs a PRODUCTION server on the real content:
-#   npm run build && npx next start -p 3102
+#   npm run build && npx next start -p 3103
 # Env: BASE_URL (default http://localhost:3103), SHOTS_DIR (default results/e08/shots; on Windows an absolute one is a drive
 # path, D:/...: ab() turns off Git Bash path conversion), ARTICLE, WORD, ANCHOR (heading id), ANCHOR_TEXT (its title),
 # CONCEPT, MORE (heading id), MODES (default "touch mouse keyboard reduced"). The viewport is the dialog's client width: a classic
