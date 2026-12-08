@@ -67,7 +67,8 @@ const wrap = () => {
     const f = window.__force; window.__force = null;
     if (f === "500") return Promise.resolve(new Response(JSON.stringify({ ok: false, reason: "the disk is full" }), { status: 500 }));
     if (f === "404") return Promise.resolve(new Response(null, { status: 404 }));
-    return real(url, init);
+    const d = window.__delay; window.__delay = 0;
+    return real(url, init).then(async (r) => { if (d) await new Promise((res) => setTimeout(res, d)); return r; });
   };
 };
 const send = async (text, withPng) => {
@@ -126,6 +127,7 @@ curl -s -o /dev/null -X POST "$BASE_URL/api/suggestions"
 fresh 1440 900
 got="$(evl <<'JS'
 wrap();
+window.__delay = 600;
 const first = await send("hello there friend", true);
 const ok = await until(() => newest().dataset.status === "saved");
 const cap = capOf(newest());
