@@ -80,7 +80,7 @@ export default function TopBar({ items }: { items: NavItem[] }) {
 
   return (
     <header ref={header} data-top-bar className="flex h-14 items-center justify-between px-5 md:hidden">
-      <Link href="/" data-wordmark aria-label="Dhanush Anegondi, home" className="-ml-1.5 inline-flex size-11 items-center justify-center rounded-sm">
+      <Link href="/" data-wordmark aria-label="Dhanush Anegondi, home" className="-ml-1.5 inline-flex size-11 items-center justify-center rounded-sm [&>img]:translate-y-1.5">
         <Mark />
       </Link>
       <div className="flex items-center gap-1">

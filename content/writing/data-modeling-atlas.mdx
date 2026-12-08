@@ -454,7 +454,7 @@ with first_booking as (
         min(f.confirmed_at) as first_booked_at,
 ```
 
-Staging turns events into one row per reservation and keeps the time each step happened. The Staging step is the end of `stg_reservation_milestones`, which groups the event rows by `reservation_id` and reads no event after `as_of`. The fact reads those milestones, and the Fact step is the top of its final select, with `reservation_id` first and then the milestone times. Its guest, host, listing, market and policy keys point at the dimension versions in force when the reservation was booked.
+Staging turns events into one row per reservation and keeps the time each step happened. The Staging step is the end of `stg_reservation_milestones`, which groups the event rows by `reservation_id` and reads no event after `as_of`. The fact reads those milestones, and the Fact step is the top of its final select, with `reservation_id` first, then the booking columns, then the milestone times. Its guest, host, listing, market and policy keys point at the dimension versions in force when the reservation was booked.
 
 The mart has one row per guest. The Mart step is the head of `agg_guest`, which takes the first booking from the earliest `confirmed_at` and still counts a confirmed booking that was canceled later, because it was a booking.
 
@@ -468,7 +468,7 @@ I declare the grain before I pick a column.
 
 The <Concept id="grain">grain</Concept> says exactly what one fact row means. The repo's rules say to declare it first and choose dimensions and facts after, and every dimension and fact must match it.
 
-The Stripe spec says every table file opens with header comments for grain, type, module, label and a plain-English grain. The user dimension of the Instagram case, `dim_user`, has one too, and it reads "one row per user and per time their country, account type or verified status changed".
+The Stripe spec says every table file opens with header comments for grain, type, module, label and a plain-English grain. The user dimension of the Instagram case, `dim_user`, has a plain-English grain too, and it reads "one row per user and per time their country, account type or verified status changed".
 
 One check backs the rule. `grain_unique` reports repeated grain rows and a NULL in a grain column, and a NULL there marks a coarser row, such as a subtotal. The same check guards the metric rule: a metric computed over a table at mixed grain double counts.
 

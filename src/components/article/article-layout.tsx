@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { Article, Series } from '../../content';
 import { PROSE } from '../prose';
+import { MARK_SRC } from '../shell/identity';
 import { formatDate } from '../shell/index-row';
 import Dock from './dock';
 import EndCard from './end-card';
@@ -8,6 +9,7 @@ import ProgressBar from './progress-bar';
 import SourceList from './source-list';
 import Title from './title';
 import Toc from './toc';
+import TocDetails from './toc-details';
 
 export interface ArticleLayoutProps {
   article: Article;
@@ -57,24 +59,30 @@ export default function ArticleLayout({ article, articles, series, children }: A
     <main id="main" className="relative w-full">
       <ProgressBar target={ARTICLE_BODY} />
       <article className="min-w-0">
-        <header className="mt-7 mb-[35px]">
+        {/* sourcetms.md 7: the 24px author mark tops the column from 768 (below it the top bar holds the mark); the 15.5px under it puts the h1 at the reference's 39.5px below the column top. */}
+        <img data-column-mark src={MARK_SRC} width={24} height={24} alt="" decoding="async" draggable={false} className="mb-[15.5px] hidden size-6 max-w-none select-none md:block" />
+        <header className="mt-2 mb-[35px] md:mt-0">
           <Title title={article.title} />
           <p className="mt-[10.5px] flex flex-wrap items-center gap-x-[8.75px] gap-y-[3.5px] text-ui text-gray-11 lg:gap-x-[10.5px]">
             <time className={KEEP} dateTime={article.date}>{`${formatDate(article.date)}, ${article.date.slice(0, 4)}`}</time>
             <Dot />
             <span className={KEEP}>{`${article.readMinutes} min read`}</span>
-            <Dot />
-            <span>
-              {own?.title ?? article.series}
-              {position && (
-                <>
-                  {' · '}
-                  <span className={KEEP}>{position}</span>
-                </>
-              )}
+            {/* The dot rides inside the series token, so a wrapped title takes it to row 2 and no row ends on a dot (issue 310). */}
+            <span className="inline-flex gap-x-[8.75px] lg:gap-x-[10.5px]">
+              <Dot />
+              <span>
+                {own?.title ?? article.series}
+                {position && (
+                  <>
+                    {' · '}
+                    <span className={KEEP}>{position}</span>
+                  </>
+                )}
+              </span>
             </span>
           </p>
         </header>
+        <TocDetails headings={article.headings} />
         <div data-article-body className={`${PROSE} [overflow-wrap:anywhere] [&>p:first-of-type]:text-lead [&>p:first-of-type]:text-gray-12`}>
           {children}
         </div>

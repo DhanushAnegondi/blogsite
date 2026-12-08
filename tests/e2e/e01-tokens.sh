@@ -71,6 +71,27 @@ for theme in light dark; do
   check "contrast >= 4.5 ($theme)" "got $got" awk -v c="${got:-0}" 'BEGIN{exit !(c>=4.5)}'
 done
 
+# Issue 340: below 768 the muted text steps one lightness step darker in light (sourcetms.md 3, gray-11 at 375 is
+# oklch 0.415 against 0.465 from 768); dark keeps one value (measured 2026-12-08). 768 sits on the desktop side.
+muted_js='(()=>{const e=document.createElement("i");e.style.color="var(--text-secondary)";document.body.append(e);const c=getComputedStyle(e).color.match(/[0-9]+/g)[0];e.remove();return c})()'
+for theme in light dark; do
+  ab storage local set theme "$theme" >/dev/null 2>&1
+  ab reload >/dev/null 2>&1
+  ab wait --load load >/dev/null 2>&1
+  vals=""
+  for w in 375 767 768 1440; do
+    ab set viewport "$w" 800 >/dev/null 2>&1
+    vals="$vals $(ev "$muted_js")"
+  done
+  set -- $vals
+  if [ "$theme" = light ]; then
+    check "issue 340 light --text-secondary: darker at 375 and 767 than at 768 and 1440" "red at 375/767/768/1440: $vals" awk -v a="$1" -v b="$2" -v c="$3" -v d="$4" 'BEGIN{exit !(a>0 && a<d && b==a && c==d)}'
+  else
+    check "issue 340 dark --text-secondary: one value at 375, 767, 768 and 1440" "red at 375/767/768/1440: $vals" awk -v a="$1" -v b="$2" -v c="$3" -v d="$4" 'BEGIN{exit !(a>0 && a==b && a==c && a==d)}'
+  fi
+done
+ab set viewport 1280 800 >/dev/null 2>&1
+
 # AC-4: marker selection.
 ab storage local set theme light >/dev/null 2>&1
 ab reload >/dev/null 2>&1

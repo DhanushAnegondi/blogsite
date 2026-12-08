@@ -19,7 +19,7 @@ export default function Design() {
         <h1 className="text-h1-phone text-balance text-gray-12 md:text-h1">
           Body and heading sizes here sit between 14 and 18px on a laptop. Only this page moves.
         </h1>
-        <div className="mt-[10.5px] flex items-center gap-[7px] text-ui text-gray-10 tabular-nums">
+        <div className="mt-[10.5px] flex items-center gap-[7px] text-ui text-gray-11 tabular-nums">
           <time dateTime="2026-12-06">Dec 6, 2026</time>
           <span aria-hidden="true">·</span>
           <span>2 min read</span>
@@ -81,10 +81,10 @@ export default function Design() {
         <p>If you read this on a phone, does the index feel too tall?</p>
 
         <h2>Sources</h2>
-        <ul className="mt-[21px] flex list-none flex-col p-0 text-[15px] leading-[20.6px]">
+        <ul className="mt-[21px] flex list-none flex-col gap-[8.75px] p-0 text-[15px] leading-[20.6px]">
           {SOURCES.map((s) => (
-            <li key={s.href} className="flex min-h-11 flex-wrap items-center gap-x-2">
-              <a href={s.href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center">
+            <li key={s.href} className="mt-0! flex flex-wrap items-center gap-x-2">
+              <a href={s.href} target="_blank" rel="noopener noreferrer" className="relative -my-[11.71px] inline-flex min-w-11 items-center py-[11.71px]">
                 {s.title}
               </a>
               <span className="text-text-secondary tabular-nums">

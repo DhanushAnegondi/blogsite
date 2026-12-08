@@ -100,6 +100,11 @@ for w in 375 320; do
   key End >/dev/null
   got="$(ev "const t = document.activeElement, l = t.closest('[role=tablist]'), cs = getComputedStyle(t), g = parseFloat(cs.outlineOffset) + parseFloat(cs.outlineWidth), a = t.getBoundingClientRect(), c = l.getBoundingClientRect(); return getComputedStyle(l).overflowX === 'visible' || (a.left - g >= c.left - 0.5 && a.right + g <= c.right + 0.5 && a.top - g >= c.top - 0.5 && a.bottom + g <= c.bottom + 0.5)")"
   check "#200 at $w: the focus ring of the last tab is not clipped by the scrolling row (0.5px for text widths)" "got $got" eq "$got" true
+  # #275: ArrowRight from the first tab scrolls the row until the second tab and its 4px ring clear the 24px fade
+  key Home >/dev/null
+  key ArrowRight >/dev/null
+  CLEAR="(() => { const t = document.activeElement, r = t.closest('[role=tablist]').getBoundingClientRect(); return t.getBoundingClientRect().right + 4 <= r.right - 24 + 0.5; })()"
+  check "#275 at $w: ArrowRight from tab 1: the focused tab's right edge + 4px (ring) is <= the row's right - 24px (fade)" "got $(ev "const t = document.activeElement, l = t.closest('[role=tablist]'); return Math.round(t.getBoundingClientRect().right) + '|' + Math.round(l.getBoundingClientRect().right) + '|' + l.scrollLeft")" eq "$(until_true "$CLEAR")" true
 done
 
 # --- AC-2: arrows/Home/End move and select (wrapping), Enter selects, focus ring in both themes; Doherty -------------

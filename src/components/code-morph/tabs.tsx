@@ -75,7 +75,9 @@ export default function Tabs({ id, labels }: IslandProps) {
     if (next === undefined) return;
     e.preventDefault();
     select(next);
-    ref.current!.querySelectorAll<HTMLElement>('[role=tab]')[next].focus();
+    const tab = ref.current!.querySelectorAll<HTMLElement>('[role=tab]')[next];
+    tab.focus();
+    tab.scrollIntoView({ block: 'nearest', inline: 'nearest' }); // issue 275: focus() leaves a part-visible tab under the fade; this honours scroll-pr
   }
 
   return (

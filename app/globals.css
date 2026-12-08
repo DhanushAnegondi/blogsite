@@ -65,6 +65,14 @@
   }
 }
 
+/* Phone muted text (issue 340, sourcetms.md 3): gray-11 steps one lightness step darker in light below 768 (oklch 0.50 -> 0.45,
+   neutral hue kept; measured on the reference 0.465 -> 0.415). Dark does not step. */
+@media (max-width: 767.98px) {
+  :root {
+    --g11: light-dark(#565656, #b4b4b4);
+  }
+}
+
 :root[data-theme='light'] {
   color-scheme: light;
 }
@@ -193,6 +201,7 @@
   --radius-dock-item: 12px;
   --radius-palette: 14px;
   --radius-tray: 16px;
+  --radius-img: 8px; /* an image in prose (sourcetms.md 7: radius 8px) */
 
   /* The two floating surfaces carry the only shadows (DESIGN.md#elevation--depth). */
   --shadow-palette: 0 24px 60px rgb(0 0 0 / 0.18);
@@ -237,6 +246,11 @@
   :focus-visible {
     outline: 2px solid var(--focus-ring);
     outline-offset: 2px;
+  }
+
+  /* A heading a jump hands focus to (Read more, anchor clicks) is a landing point, not a control: no ring (issue 343). */
+  :where(h1, h2, h3, h4, h5, h6)[tabindex='-1']:focus-visible {
+    outline: none;
   }
 }
 

@@ -7,7 +7,7 @@
 #   (2) the line starts "Nothing at /writing/atlas.",
 #   (3) mouse and reduced motion: 10 pointer steps across the card add no img[src*="/stickers/"] outside it and mount
 #       no trail (the trail lives on /design only); touch has no pointer,
-#   (4) Ctrl+K (touch: the top-bar search button), QUERY, Enter (mouse: click the first option, touch: tap it) opens
+#   (4) Ctrl+K (touch: the top-bar search button), QUERY, Enter (touch: tap the first option) opens
 #       /writing/data-modeling-atlas with its h1.
 # Keyboard also checks the failure path: first Tab is the skip link, Enter moves focus to main, the next Tab stops on the
 # first "Elsewhere" link, href="/".
