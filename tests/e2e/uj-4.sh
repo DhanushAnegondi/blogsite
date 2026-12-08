@@ -110,6 +110,8 @@ if want flow; then
   AGENT_BROWSER_DEFAULT_TIMEOUT=60000 ab open "$BASE_URL/" >/dev/null 2>&1
   AGENT_BROWSER_DEFAULT_TIMEOUT=60000 ab click '[data-rail] [data-nav-link][href="/suggestions"]' >/dev/null 2>&1
   AGENT_BROWSER_DEFAULT_TIMEOUT=60000 ab wait --fn "location.pathname === '/suggestions' && !!document.querySelector('$TA')" >/dev/null 2>&1
+  wp="$(ev "return location.pathname")" # a renamed rail selector leaves the page here and warms nothing (issue 354)
+  [ "$wp" = /suggestions ] || check "warm-up: the rail click reached /suggestions" "location.pathname is '$wp' after the wait" false
   h0="$(headings)"
   for m in mouse keyboard touch reduced-motion; do n0[$m]="$(mentions "uj4 $m note")"; done
   out="$(BASE_URL="$BASE_URL" SUGGESTIONS_DIR="$SUGGESTIONS_DIR" bash tests/e2e/e06-uj4-partial.sh 2>&1)"
