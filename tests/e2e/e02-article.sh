@@ -186,6 +186,7 @@ return [
   'h1toP1=' + (p1.getBoundingClientRect().top - h1.getBoundingClientRect().top).toFixed(1),
   'p1FromArt=' + (p1.getBoundingClientRect().top - art.getBoundingClientRect().top).toFixed(1),
   'meta=' + ms.fontSize + '/' + ms.lineHeight, 'repeats=' + repeats,
+  'gap=' + ms.rowGap + ' ' + ms.columnGap, 'digits=' + ms.fontVariantNumeric,
   'headerKids=' + [...document.querySelector('main header').children].map((c) => c.tagName).join(','),
 ].join(';');
 JS
@@ -197,6 +198,10 @@ for w in 375 1280 1440; do
   check "#251 ${w}px the header holds the h1 and one meta line only" "got $(kv headerKids)" eq "$(kv headerKids)" "H1,P"
   check "#251 ${w}px the meta line is 14px/21px" "got $(kv meta)" eq "$(kv meta)" "14px/21px"
   check "#251 ${w}px no visible element in main repeats the title but the h1" "got $(kv repeats)" eq "$(kv repeats)" 0
+  # the reference meta line: gap 3.5px 8.75px (10.5px from 1024), normal digits (#309)
+  if [ "$w" -ge 1024 ]; then wantgap="3.5px 10.5px"; else wantgap="3.5px 8.75px"; fi
+  check "#251 ${w}px the meta line gap is the reference's $wantgap" "got $(kv gap)" eq "$(kv gap)" "$wantgap"
+  check "#251 ${w}px the meta line digits are normal, not tabular" "got $(kv digits)" eq "$(kv digits)" normal
   if [ "$w" = 375 ]; then
     check "#251 375px the h1 is as wide as the text column" "h1 $(kv h1w) column $(kv colw)" near "$(kv h1w)" "$(kv colw)" 1
     check "#251 375px the first paragraph starts within 320px of the article top" "got $(kv p1FromArt)" ge 320 "$(kv p1FromArt)"
