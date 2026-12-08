@@ -40,7 +40,7 @@ type FigureProps = { caption?: ReactNode; children: ReactNode };
 
 function Figure({ caption, children }: FigureProps) {
   return (
-    <figure className="my-7">
+    <figure className="my-8 [&_img]:rounded-img">
       {children}
       {caption ? <figcaption className="mt-[10.5px] text-small leading-[16.5px] text-gray-11">{caption}</figcaption> : null}
     </figure>
