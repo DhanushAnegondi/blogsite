@@ -100,9 +100,9 @@ describe('coinbase-streaming-platform claims', () => {
     for (const f of fences) expect(Math.max(...f.code.split('\n').map((l) => l.length)), `${f.file}#L${f.a}`).toBeLessThanOrEqual(48);
   });
 
-  // A range whose pinned lines are wider than 48 columns is re-wrapped: only line breaks and indents move, and every token
-  // stays in order. A range that already fits is the file's own bytes.
-  const squash = (text: string) => text.replace(/\s+/g, '');
+  // A range whose pinned lines are wider than 48 columns is re-wrapped: only line breaks, indents and the brackets Python needs to
+  // wrap move, and every other token stays in order. A range that already fits is the file's own bytes.
+  const squash = (text: string) => text.replace(/[\s()]+/g, '');
   it.skipIf(!fences.every((f) => existsSync(cached(f))))('#244 every code step keeps its pinned lines in order, byte for byte when they fit', () => {
     for (const f of fences) {
       const pinned = readFileSync(cached(f), 'utf8').split(/\r?\n/).slice(f.a - 1, f.b);

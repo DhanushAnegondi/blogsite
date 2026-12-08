@@ -441,11 +441,16 @@ The repo is private, so I quote it and do not link it. The numbers below come fr
 
 Kafka is the system of record for raw data, so anything downstream can be rebuilt by replaying the topic.
 
-The producer forwards every exchange frame unchanged inside an envelope that carries the source, a connection id, a frame counter and the receive time. Bronze is exactly what Coinbase sent. The wrapping is one function in `src/contract/wire.py`, which the producer, the verifier and the simulator all import, so what a Coinbase match looks like has one definition. The producer calls it before it runs any of its own checks, so what reaches the topic does not depend on them. Beside it, `envelope_key` picks the Kafka key. In `src/producer/coinbase_producer.py`, `emit` sends each envelope under that key and registers `on_ack` and `on_error` on the send. `on_ack` adds one to the acked count under a lock, because `+=` is not atomic and the callbacks run on the sender thread, or the caller's if the future is done. A frame that cannot be written is refused before the send, so only a failure of `send()` itself counts as a sink failure.
+The producer forwards every exchange frame unchanged inside an envelope that carries the source, a connection id, a frame counter and the receive time. Bronze is exactly what Coinbase sent. The wrapping is one function in `src/contract/wire.py`, which the producer, the verifier and the simulator all import, so what a Coinbase match looks like has one definition. The producer calls it before it runs any of its own checks, so what reaches the topic does not depend on them. Beside it, `envelope_key` picks the Kafka key. In `src/producer/coinbase_producer.py`, `emit` sends each envelope under that key and registers `on_ack` and `on_error` on the send. `on_ack` adds one to the acked count under a lock, because `+=` is not atomic and the callbacks run on the sender thread, or the caller's if the future is done. A frame that cannot be written is refused before the send, so only a failure of `send()` itself counts as a sink failure. The two `wire.py` excerpts below are re-wrapped to fit the column: only line breaks, indents and wrapping brackets differ from the file.
 
 ```python step title="Envelope" source="platform:src/contract/wire.py#L155-L166"
-def make_envelope(payload, source, conn_id, conn_seq, received_at):
-    """Wrap one received frame. Adds provenance, changes nothing inside `payload`."""
+def make_envelope(
+    payload, source, conn_id,
+    conn_seq, received_at
+):
+    """Wrap one received frame.
+    Adds provenance, changes nothing
+    inside `payload`."""
     return {
         "schema": RAW_SCHEMA,
         "source": source,
@@ -460,14 +465,24 @@ def make_envelope(payload, source, conn_id, conn_seq, received_at):
 
 ```python step title="Key" source="platform:src/contract/wire.py#L184-L192"
 def envelope_key(envelope):
-    """Kafka key: product_id keeps one product's matches AND heartbeats in one ordered partition."""
+    """Kafka key: product_id keeps one
+    product's matches AND heartbeats in
+    one ordered partition."""
     payload = envelope.get("payload")
     pid = (
-        payload.get("product_id") if isinstance(payload, dict) else None
+        payload.get("product_id")
+        if isinstance(payload, dict)
+        else None
     )  # non-object frames are control
     if not (isinstance(pid, str) and pid):
-        pid = envelope.get("product_id")  # REST fills carry it on the envelope
-    return pid if isinstance(pid, str) and pid else CONTROL_KEY
+        pid = envelope.get(
+            "product_id"
+        )  # REST fills carry it on the envelope
+    return (
+        pid
+        if isinstance(pid, str) and pid
+        else CONTROL_KEY
+    )
 ```
 
 ```python step title="Ack" source="platform:src/producer/coinbase_producer.py#L295-L297"
