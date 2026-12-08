@@ -1,0 +1,470 @@
+---
+title: 10,835 live trades, 0 lost. Then I started breaking things.
+date: 2026-12-07
+summary: A real-time platform on one laptop, from live Coinbase trades through Kafka, Spark, Delta and Airflow to an analyst that stops at a human gate. L0 to L4 are built, the AWS layer is planned.
+series: streaming-platform
+status: published
+humanized: 2026-12-07
+sticker: click-go
+cover: sticker
+sources:
+  - id: platform
+    repo: DhanushAnegondi/streaming-platform
+    visibility: private
+    ref: 16795529219e8d3da68e1bfd770def1a853a925b
+facts:
+  - id: no-loss
+    text: "10,835 trades in a 10-minute live run, 0 lost, 0 duplicate, from 15,636 frames, and the replay was identical"
+    quote: "10-minute live run: 15,636 frames, 10,835 trades, 0 lost, 0 duplicate; replay identical"
+    source: platform
+    path: README.md
+    lines: "43"
+  - id: overview
+    text: "A real-time data platform built from the broker up that runs on one laptop in Docker with no managed cloud services"
+    quote: "A real-time data platform built from the broker up."
+    source: platform
+    path: README.md
+    lines: "5"
+  - id: one-laptop
+    text: "Everything runs on one laptop in Docker, with no managed cloud services"
+    quote: "Everything runs on one laptop in Docker. There are no managed cloud services and nothing to pay for."
+    source: platform
+    path: README.md
+    lines: "11"
+  - id: status
+    text: "L0 to L4 are built and proven; L5, the AWS layer, is planned"
+    quote: "layers L0 to L4 are built and proven"
+    source: platform
+    path: README.md
+    lines: "16"
+  - id: ticket-pages
+    text: "Each number links to a ticket page with the commands and outputs"
+    quote: "Each row links to the ticket page that has the commands, full outputs and screenshots."
+    source: platform
+    path: README.md
+    lines: "39"
+  - id: envelope
+    text: "The producer forwards every exchange frame unchanged in an envelope, so replaying the topic rebuilds anything downstream"
+    quote: "unchanged inside an envelope (source, connection id, frame counter, receive time). Bronze is exactly what Coinbase sent, so anything downstream can be rebuilt by replaying the topic."
+    source: platform
+    path: README.md
+    lines: "67-68"
+  - id: wire-module
+    text: "The wire module is imported by the producer, the verifier and the simulator, so what a Coinbase match looks like has one definition"
+    quote: "One module, imported by the producer, the verifier and the simulator, so \"what a Coinbase match looks like\" has exactly one definition in this repo."
+    source: platform
+    path: src/contract/wire.py
+    lines: "4-5"
+  - id: forward-first
+    text: "The producer forwards first and judges second, so what reaches the topic does not depend on its checks"
+    quote: "Forward first, judge second: what reaches the topic does not depend on the"
+    source: platform
+    path: src/producer/coinbase_producer.py
+    lines: "441-442"
+  - id: key-fn
+    text: "The Kafka key is the product id, which keeps one product's matches and heartbeats in one ordered partition"
+    quote: "Kafka key: product_id keeps one product's matches AND heartbeats in one ordered partition."
+    source: platform
+    path: src/contract/wire.py
+    lines: "185"
+  - id: control-key
+    text: "A frame with no product id goes under the key _control"
+    quote: "CONTROL_KEY = \"_control\"  # Kafka key for frames with no product_id"
+    source: platform
+    path: src/contract/wire.py
+    lines: "27"
+  - id: same-key
+    text: "The same key always goes to the same partition, so each product stays in order, never across the topic"
+    quote: "The same key always goes to the same partition, so each product stays in order. Ordering holds within a partition, never across the topic."
+    source: platform
+    path: learnings/tickets/SP-055.md
+    lines: "14-15"
+  - id: verifier-checks
+    text: "The verifier checks 15 things: schema, missed trades, duplicates, ordering, lag, sweeps and more"
+    quote: "and checks 15 things: schema, missed trades, duplicates, ordering, lag, sweeps and more."
+    source: platform
+    path: learnings/tickets/SP-055.md
+    lines: "17"
+  - id: producer-killed
+    text: "A producer was hard-killed with no clean flush"
+    quote: "A producer is hard-killed (`taskkill /F`, no clean flush)"
+    source: platform
+    path: learnings/tickets/SP-056.md
+    lines: "16"
+  - id: producer-crash
+    text: "A 30 s outage left 302 missed trades; REST gap fill closed 302/302; a re-run wrote 0"
+    quote: "30 s outage left 302 missed trades; REST gap fill closed 302/302; a re-run wrote 0"
+    source: platform
+    path: README.md
+    lines: "44"
+  - id: measured-watermark
+    text: "silver_to_gold closes each minute on event time with a measured watermark"
+    quote: "closes each minute on event time with a measured watermark"
+    source: platform
+    path: learnings/tickets/SP-060.md
+    lines: "4-5"
+  - id: wm-config
+    text: "silver_to_gold uses a 10 s watermark"
+    quote: "a 10 s watermark, 1-minute windows, one batch written to three sinks"
+    source: platform
+    path: README.md
+    lines: "92-93"
+  - id: append-once
+    text: "A window is final once the watermark passes its end, and the bar is written once and never revised"
+    quote: "A window is final once the watermark passes its end; in **append mode** the bar is written then, once, and never revised."
+    source: platform
+    path: learnings/tickets/SP-060.md
+    lines: "24-25"
+  - id: lag
+    text: "Lag from trade time to receive time is about 0.63 s"
+    quote: "Lag (received - trade time) is ~0.63 s."
+    source: platform
+    path: learnings/tickets/SP-060.md
+    lines: "28"
+  - id: disorder
+    text: "On the live feed a trade arrived behind trades already seen by at most 0.103 s"
+    quote: "on the live feed that was at most 0.103 s"
+    source: platform
+    path: learnings/tickets/SP-060.md
+    lines: "29"
+  - id: headroom
+    text: "A 10 s watermark loses nothing live; it is headroom"
+    quote: "So 10 s loses nothing live; it is headroom."
+    source: platform
+    path: learnings/tickets/SP-060.md
+    lines: "30"
+  - id: not-counted
+    text: "Spark does not say which trades the watermark dropped, so the job counts them from the lake"
+    quote: "Spark does not tell you which ones -- so this job counts them itself"
+    source: platform
+    path: learnings/tickets/SP-060.md
+    lines: "26"
+  - id: kill-bars
+    text: "816 live bars from 68,438 trades, 0 lost, after kill -9 and a forced replay"
+    quote: "816 live bars from 68,438 trades, 0 lost, after `kill -9` and a forced replay"
+    source: platform
+    path: README.md
+    lines: "45"
+  - id: mutant-survived
+    text: "The Parquet append mutant survived the random kill, so a forced replay was added"
+    quote: "Parquet append **survived** the random kill (13, E11) -> forced replay added (14)"
+    source: platform
+    path: learnings/tickets/SP-060.md
+    lines: "47"
+  - id: parquet-overwrite
+    text: "Parquet gets a folder per batch, overwritten, so a replayed batch cannot duplicate"
+    quote: "folder per batch, *overwritten*, so a replayed batch cannot duplicate"
+    source: platform
+    path: learnings/tickets/SP-060.md
+    lines: "32"
+  - id: candles
+    text: "703 minutes: 537 match, 160 explained by the exchange's bucketing rule, 6 cut at range end, 0 unexplained"
+    quote: "703 minutes: 537 match, 160 explained by the exchange's bucketing rule, 6 cut at range end, 0 unexplained"
+    source: platform
+    path: README.md
+    lines: "46"
+  - id: small-files-live
+    text: "A 10 s trigger on a live feed wrote 464 files into one partition in about 10 minutes"
+    quote: "A 10 s trigger on a live feed wrote 464 files into one `event_hour` partition in about 10 minutes."
+    source: platform
+    path: learnings/tickets/SP-062.md
+    lines: "24-25"
+  - id: old-lake
+    text: "On the old Parquet lake, silver held 960 files, avg 13.9 KiB"
+    quote: "silver **960 files, avg 13.9 KiB**"
+    source: platform
+    path: learnings/tickets/SP-062.md
+    lines: "49"
+  - id: after-compaction
+    text: "After compaction silver held 5 active files, avg 1.7 MiB, and 552 files on disk (retired, no VACUUM)"
+    quote: "silver **5 active files, avg 1.7 MiB**; 552 files on disk (retired, no VACUUM)"
+    source: platform
+    path: learnings/tickets/SP-062.md
+    lines: "62"
+  - id: rows-unchanged
+    text: "Compaction ran while the stream kept writing and the row count was unchanged"
+    quote: "while the stream kept writing; row count unchanged"
+    source: platform
+    path: README.md
+    lines: "47"
+  - id: optimize-what
+    text: "OPTIMIZE reads a partition's small files and writes a few large ones, and a stream reading the table skips that commit"
+    quote: "It reads a partition's small files, writes a few large ones"
+    source: platform
+    path: learnings/tickets/SP-062.md
+    lines: "26-27"
+  - id: optimize-skipped
+    text: "A stream reading the table skips the OPTIMIZE commit, because nothing new arrived"
+    quote: "A stream reading the table skips that commit, because nothing new arrived."
+    source: platform
+    path: learnings/tickets/SP-062.md
+    lines: "27-28"
+  - id: optimize-during
+    text: "OPTIMIZE took silver from active 480 -> 55 while silver appended"
+    quote: "active **480 -> 55**"
+    source: platform
+    path: learnings/tickets/SP-062.md
+    lines: "58"
+  - id: optimize-no-conflict
+    text: "Silver kept committing while OPTIMIZE ran, and OPTIMIZE committed last with no conflict"
+    quote: "Silver kept committing while OPTIMIZE ran; OPTIMIZE committed last, with no conflict"
+    source: platform
+    path: learnings/tickets/SP-062.md
+    lines: "85"
+  - id: no-vacuum
+    text: "The job never vacuums, so 552 files sit on disk for 5 active ones"
+    quote: "so this job never vacuums. The price is disk: 552 files on disk for 5 active ones."
+    source: platform
+    path: learnings/tickets/SP-062.md
+    lines: "35-36"
+  - id: merge-conflict
+    text: "A MERGE can conflict with an OPTIMIZE of the same partition, so gold is compacted only when its stream is stopped"
+    quote: "A MERGE rewrites files and can conflict with an OPTIMIZE of the same partition, which is why gold is compacted only when its stream is stopped."
+    source: platform
+    path: learnings/tickets/SP-062.md
+    lines: "31-33"
+  - id: capped-replay
+    text: "A backlog replayed with a cap of 2,000 records per batch lost 4.2% of its trades"
+    quote: "replayed with a cap of 2,000 records per batch, lost 4.2% of its trades"
+    source: platform
+    path: learnings/tickets/SP-062.md
+    lines: "91-92"
+  - id: capped-archived
+    text: "Silver's own check caught the capped replay and the lossy table was archived, not used"
+    quote: "Silver's own check caught it (FAIL, exit 1); the lossy table was archived, not used."
+    source: platform
+    path: learnings/tickets/SP-062.md
+    lines: "96-97"
+  - id: silver-hourly
+    text: "silver_hourly runs each task in a fresh Spark container, a drain then a 5-check gate that fails the run on bad data"
+    quote: "`silver_hourly` runs each task in a fresh Spark container: drain, then a 5-check gate that fails the run on bad data"
+    source: platform
+    path: README.md
+    lines: "109-110"
+  - id: rerun-safe
+    text: "Silver is an append, so the partition key alone cannot make a re-run safe; the Kafka offsets in the checkpoint do"
+    quote: "Silver is an append, so the partition key alone cannot make it safe. The Kafka offsets in the checkpoint do: a re-run starts where the last run stopped and finds nothing new. Lose the checkpoint and the same lake gets every row again"
+    source: platform
+    path: learnings/tickets/SP-065.md
+    lines: "22-25"
+  - id: partition-key
+    text: "Date and hour come from the trade's own time, so a backfill on any day writes the same rows into the same partitions"
+    quote: "come from the trade's own time, so a backfill run on any day writes the same rows into the same partitions."
+    source: platform
+    path: learnings/tickets/SP-065.md
+    lines: "27-28"
+  - id: partitions-73
+    text: "73 partitions identical across two 3-day backfills and a re-run"
+    quote: "73 partitions identical across two 3-day backfills and a re-run"
+    source: platform
+    path: README.md
+    lines: "48"
+  - id: rows-compared
+    text: "73 partitions, 2,632,316 rows on each side, the same trades in each, 0 duplicate keys"
+    quote: "73 partitions, 2,632,316 rows on each side, the same trades in each (a fingerprint of the keys per partition), 0 duplicate keys."
+    source: platform
+    path: learnings/tickets/SP-065.md
+    lines: "6-8"
+  - id: fingerprint
+    text: "Each partition also gets an order-free fingerprint of its keys, so two tables with equal counts of different trades fail"
+    quote: "each partition also gets an order-free fingerprint of its `(product_id, trade_id)` keys (XOR of their hashes), so two tables with equal counts of different trades fail."
+    source: platform
+    path: learnings/tickets/SP-065.md
+    lines: "30-32"
+  - id: analyst-overview
+    text: "An AI analyst reads the pipeline's own metadata, names the root cause with cited evidence, and then stops at a human approval gate"
+    quote: "An AI analyst reads the pipeline's own metadata, names the root cause of a failure with cited evidence, and then **stops** at a human approval gate."
+    source: platform
+    path: README.md
+    lines: "7-9"
+  - id: analyst-look
+    text: "The analyst reads through a read-only Postgres role, writes only its own state, can reach only one API host, and never runs a fix"
+    quote: "It reads through a read-only Postgres role, writes only its own state, can reach only one API host, and never runs a fix. A person approves or rejects."
+    source: platform
+    path: README.md
+    lines: "76-77"
+  - id: analyst-resume
+    text: "Each step commits in one transaction with its output, so a killed container resumes where it stopped and never repeats a step"
+    quote: "Each step commits in one transaction with its output, so a killed container resumes where it stopped and never repeats a step"
+    source: platform
+    path: README.md
+    lines: "179-180"
+  - id: analyst-halts
+    text: "A container killed mid-investigation resumes at its stored state"
+    quote: "container killed mid-investigation resumes at its stored state; writes from inside are refused"
+    source: platform
+    path: README.md
+    lines: "49"
+  - id: analyst-score
+    text: "32 seeded incidents: alert text only 0/32, rules 32/32, full evidence 16/21 recorded, 21/21 valid citations"
+    quote: "32 seeded incidents: alert text only 0/32, rules 32/32, full evidence 16/21 recorded, 21/21 valid citations"
+    source: platform
+    path: README.md
+    lines: "50"
+  - id: analyst-proxy
+    text: "Calls leave only through an allowlist proxy, and recorded responses let the 32-incident eval replay offline"
+    quote: "Calls leave only through an allowlist proxy; recorded responses let the 32-incident eval replay offline"
+    source: platform
+    path: README.md
+    lines: "126-127"
+  - id: analyst-model
+    text: "The analyst uses Mistral Large via the NVIDIA API behind a tinyproxy allowlist"
+    quote: "Mistral Large via NVIDIA API, tinyproxy allowlist"
+    source: platform
+    path: README.md
+    lines: "208"
+  - id: l5-planned
+    text: "L5 is the AWS layer, planned: S3, free-tier EC2, IAM and Terraform"
+    quote: "AWS: S3, free-tier EC2, IAM, Terraform"
+    source: platform
+    path: README.md
+    lines: "499"
+  - id: diagram-dashed
+    text: "In the architecture diagram, built layers are solid and L5 (AWS) is dashed and planned"
+    quote: "Solid: built and proven by a live run. Dashed: L5 (AWS), planned."
+    source: platform
+    path: README.md
+    lines: "61"
+  - id: not-used
+    text: "MSK, Kinesis and Glue are deliberately not used because they bill by the hour for little learning gain"
+    quote: "Deliberately not used: MSK, Kinesis and Glue. They bill by the hour for little learning gain."
+    source: platform
+    path: README.md
+    lines: "501"
+  - id: watermark-drops
+    text: "The score lists watermark drops as not claimed: truth counts 188 trades > 10 s behind, gold lost 34"
+    quote: "Watermark drops listed as not claimed (truth counts 188 trades > 10 s behind; gold lost 34)"
+    source: platform
+    path: learnings/tickets/SP-061.md
+    lines: "45"
+headline_fact:
+  id: no-loss
+  value: "10,835"
+  unit: "trades, 0 lost"
+---
+
+In a 10-minute live run, my streaming platform took 10,835 Coinbase trades into Kafka and lost 0 of them. Every layer after that was proven by a live run, and several of the proofs involve killing something on purpose.
+
+It is a real-time pipeline built from the broker up: Kafka, PySpark Structured Streaming, a Delta Lake, hourly Airflow runs with data-quality gates, and an AI analyst that stops at a human approval gate. Everything runs on one laptop in Docker, with no managed cloud services. L0 to L4 are built and proven, and L5, the AWS layer, is planned.
+
+The repo is private, so I quote it and do not link it. The numbers below come from its README and ticket pages, which hold the commands and outputs.
+
+<Figure source="platform:learnings/img/diagrams/platform.png" caption="The platform as the repo's README draws it: Coinbase and a simulator feed Kafka, PySpark writes the Delta lake, Airflow gates it hourly, and Postgres holds the metadata the AI analyst reads. Solid boxes are built and proven by a live run; the dashed AWS box, L5, is planned. The image comes from the diagrams folder under learnings in the repo.">
+  <img src="/writing/coinbase-streaming-platform/platform.webp" alt="Platform overview: Coinbase and the simulator feed Kafka, PySpark writes a Delta lake, an Airflow hourly gate and Postgres sit behind it, the AI analyst reads Postgres, and a dashed AWS box is marked planned" width="1200" height="574" />
+</Figure>
+
+## Kafka keeps the raw frames, so downstream can be rebuilt
+
+Kafka is the system of record for raw data, so anything downstream can be rebuilt by replaying the topic.
+
+The producer forwards every exchange frame unchanged inside an envelope that carries the source, a connection id, a frame counter and the receive time. Bronze is exactly what Coinbase sent. The wrapping is one function in `src/contract/wire.py`, which the producer, the verifier and the simulator all import, so what a Coinbase match looks like has one definition. The producer calls it before it runs any of its own checks, so what reaches the topic does not depend on them.
+
+```python step title="Envelope" source="platform:src/contract/wire.py#L155-L166"
+def make_envelope(payload, source, conn_id, conn_seq, received_at):
+    """Wrap one received frame. Adds provenance, changes nothing inside `payload`."""
+    return {
+        "schema": RAW_SCHEMA,
+        "source": source,
+        "conn_id": conn_id,
+        "conn_seq": conn_seq,
+        "received_at": iso_us(received_at)
+        if isinstance(received_at, datetime)
+        else received_at,
+        "payload": payload,
+    }
+```
+
+```python step title="Key" source="platform:src/contract/wire.py#L184-L192"
+def envelope_key(envelope):
+    """Kafka key: product_id keeps one product's matches AND heartbeats in one ordered partition."""
+    payload = envelope.get("payload")
+    pid = (
+        payload.get("product_id") if isinstance(payload, dict) else None
+    )  # non-object frames are control
+    if not (isinstance(pid, str) and pid):
+        pid = envelope.get("product_id")  # REST fills carry it on the envelope
+    return pid if isinstance(pid, str) and pid else CONTROL_KEY
+```
+
+```python step title="Forward first" source="platform:src/producer/coinbase_producer.py#L441-L452"
+                    # Forward first, judge second: what reaches the topic does not depend on the
+                    # checks below (docs/DATA_MODEL.md rule 1).
+                    env = wire.make_envelope(
+                        msg, wire.SOURCE_LIVE, conn_id, conn_seq, received_at
+                    )
+                    try:
+                        emit(env)
+                    except Unserialisable:
+                        counts["unserialisable_frames"] += (
+                            1  # not forwarded: no conn_seq used
+                        )
+                        continue
+```
+
+Each message is keyed by product, so one product always lands in the same partition and stays in order, and a frame with no product goes under `_control`. Ordering holds within a partition, never across the topic. A verifier reads the topic back and checks 15 things, including missed trades and duplicates.
+
+That headline run lasted 10 minutes on the live feed and saw 15,636 frames, 10,835 trades, 0 lost and 0 duplicate. Replaying the topic gave an identical result.
+
+Then I broke it: I hard-killed the producer, and a 30 s outage left 302 missed trades. A REST gap fill closed 302 of 302, and running it again wrote 0.
+
+## A bar closes when the data says its minute is over
+
+A one-minute bar is final when the watermark passes its end, and the watermark is a measured number.
+
+The job `silver_to_gold` cuts trades into one-minute windows on <Concept id="event-time">event time</Concept>, the moment the trade happened, with a 10 s <Concept id="watermark">watermark</Concept>. Each bar is written once, when the watermark passes the end of its window, and never revised.
+
+Lag, the gap between a trade's own time and its arrival, is about 0.63 s. What drops a row is arriving behind trades already seen, not lag, and on the live feed that was at most 0.103 s. So 10 s is headroom.
+
+Spark does not tell you which trades the watermark dropped. The job counts them itself from the lake, as silver trades in closed minutes minus trades counted in bars.
+
+The kill test came next. After `kill -9` and a forced replay, the count was 816 live bars from 68,438 trades, with 0 lost. One mutant that appended Parquet files instead of overwriting them survived my random kill, which is why the test now includes a forced replay.
+
+A second check uses the exchange as the source of truth. I joined the bars to its own one-minute candles: 703 minutes, 537 matching, 160 explained by the exchange's bucketing rule, 6 cut at the range end, and 0 unexplained.
+
+## Compaction made the small-file problem measurable
+
+Streaming writes many small files, and on Delta I could compact them while the stream kept running.
+
+A 10 s trigger on the live feed wrote 464 files into one hour's partition in about 10 minutes. On the old Parquet lake, silver held 960 files averaging 13.9 KiB. After the move to Delta and a compaction, silver held 5 active files averaging 1.7 MiB, and the row count was unchanged.
+
+<Concept id="compaction">Compaction</Concept> here is Delta's `OPTIMIZE`. It reads a partition's small files, writes a few large ones, and commits a remove-and-add that changes no data, so a stream reading the table skips it.
+
+I ran it on silver while silver was still appending. Active files went from 480 to 55, silver kept committing during the rewrite, and the `OPTIMIZE` commit landed last with no conflict.
+
+It has two costs. Retired files stay on disk because the job never vacuums, so 552 files sit there for 5 active ones. And a `MERGE` can conflict with an `OPTIMIZE` of the same partition, so gold is compacted only when its stream is stopped.
+
+The same layer lost trades once: a backlog replayed with a cap of 2,000 records per batch lost 4.2% of them. Silver's own check failed it, and I archived the lossy table instead of building on it.
+
+## The hourly gate fails the run on bad data
+
+An hourly Airflow job drains silver and checks it, and bad data fails the run.
+
+`silver_hourly` runs each task in a fresh Spark container, first a drain and then a 5-check gate.
+
+The L3 question was what makes a re-run safe when the source is a stream. Silver is an append, so the partition key alone cannot do it. The Kafka offsets in the checkpoint can: a re-run starts where the last run stopped and finds nothing new. Lose the checkpoint and the same lake gets every row again.
+
+What the partition key does decide is where a backfill lands. Date and hour come from the trade's own time, so a backfill run on any day writes the same rows into the same partitions.
+
+To check, I ran two 3-day backfills and a re-run and compared them partition by partition. 73 partitions were identical, with 2,632,316 rows on each side and 0 duplicate keys. Counts alone are not enough, so each partition also gets an order-free fingerprint of its keys, and two tables with equal counts of different trades fail.
+
+## The analyst can look but not touch
+
+The analyst reads the pipeline's own metadata, names a root cause with cited evidence, and then stops.
+
+It reads through a read-only Postgres role, writes only its own state, can reach only one API host, and never runs a fix. A person approves or rejects.
+
+Each step of its investigation commits in one transaction with its output, so a killed container resumes where it stopped and never repeats a step. I killed one mid-investigation, and it resumed at its stored state.
+
+I scored it before I trusted it, on 32 seeded incidents. The model given only the alert text got 0/32. Given the full evidence it got 16/21 on the incidents with a recorded answer, and 21/21 citations were valid.
+
+Calls leave only through an allowlist proxy, and recorded responses let the 32-incident eval replay offline. The model is Mistral Large via NVIDIA's API.
+
+## What is still planned, and what the score does not claim
+
+L5, the AWS layer, is planned and comes next.
+
+It is S3, free-tier EC2, IAM and Terraform. I deliberately left out MSK, Kinesis and Glue, which bill by the hour for little learning gain.
+
+The one I am not sure about yet is the watermark's cost on a hostile feed. In the simulator's hostile profile the truth counts 188 trades more than 10 s behind, and gold lost 34. The score lists watermark drops as not claimed, so I am not calling it a result.
+
+If your stream has a watermark, how do you know how many trades it dropped?

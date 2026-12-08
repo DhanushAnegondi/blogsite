@@ -9,7 +9,9 @@
 !/tsconfig.json
 !/postcss.config.*
 !/eslint.config.*
-!/next-env.d.ts
+# The Next 16 request proxy sits next to app/ (issue 74, AD-15 suggestions gate)
+!/proxy.ts
+!/.gitattributes
 !/app/
 !/src/
 !/content/
@@ -22,6 +24,8 @@
 # Never tracked, even inside allowed folders
 node_modules/
 .next/
+# Next rewrites it on every dev/build run; `npm run typecheck` regenerates it (next typegen)
+next-env.d.ts
 out/
 .env*
 *.log

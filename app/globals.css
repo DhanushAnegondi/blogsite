@@ -1,0 +1,280 @@
+@import 'tailwindcss';
+
+/*
+ * Design tokens (DESIGN.md, INV-1/3/4/7/13). Raw values live once, here.
+ * Every theme-aware colour is a light-dark() pair; the theme script in layout.tsx sets data-theme, which sets
+ * color-scheme, which picks the side. With no script, color-scheme follows the OS.
+ */
+:root {
+  color-scheme: light dark;
+
+  /* Radix gray, 12 steps: light, dark. */
+  --g1: light-dark(#fcfcfc, #111111);
+  --g2: light-dark(#f9f9f9, #191919);
+  --g3: light-dark(#f0f0f0, #222222);
+  --g4: light-dark(#e8e8e8, #2a2a2a);
+  --g5: light-dark(#e0e0e0, #313131);
+  --g6: light-dark(#d9d9d9, #3a3a3a);
+  --g7: light-dark(#cecece, #484848);
+  --g8: light-dark(#bbbbbb, #606060);
+  --g9: light-dark(#8d8d8d, #6e6e6e);
+  --g10: light-dark(#838383, #7b7b7b);
+  --g11: light-dark(#646464, #b4b4b4);
+  --g12: light-dark(#202020, #eeeeee);
+  --tile: light-dark(#ffffff, #222222);
+
+  /* Semantic roles. */
+  --background: var(--g1);
+  --text: var(--g12);
+  --text-secondary: var(--g11);
+  --hairline: var(--g4);
+  --prose: color-mix(in oklch, var(--g12) 82%, var(--g11)); /* article paragraphs (sourcetms.md 3) */
+  --focus-ring: var(--g12);
+  --selection: #ffe52f; /* marker: text selection only */
+  --on-selection: #202020;
+  --in-progress: #e07a12; /* status: in-progress shapes only, always with a word */
+  --dock: light-dark(#191919, #222222);
+  --dock-line: light-dark(#2a2a2a, #3a3a3a);
+  --dock-ink: #b4b4b4;
+  --dock-ink-hover: #eeeeee;
+  /* The hover plate (sourcetms.md 5): a 6px dot grid with an inset hairline. */
+  --plate-dot: light-dark(rgb(0 0 0 / 0.09), rgb(255 255 255 / 0.07));
+  --plate-line: light-dark(rgb(0 0 0 / 0.06), rgb(255 255 255 / 0.06));
+  /* The palette's keyboard-selected row: a clear fill and an outline at 3:1 against the panel (WCAG 1.4.11, issue 210). */
+  --plate-selected-fill: light-dark(rgb(0 0 0 / 0.06), rgb(255 255 255 / 0.1));
+  --plate-selected-line: var(--g9);
+
+  /* Motion (INV-3): same values as src/motion/tokens.ts. */
+  --ease: cubic-bezier(0.23, 1, 0.32, 1);
+  --dur-colour: 150ms;
+  --dur-plate: 180ms;
+  --dur-reflow: 400ms;
+
+  /* Shell columns (sourcetms.md 4): the rail grows with the window, the aside matches it from 1280px. */
+  --sidebar-w: clamp(216px, 30vw - 48px, 384px);
+  --rail-pad: clamp(32px, 30vw - 264px, 168px);
+  --aside-w: 32px;
+
+  /* Where anchors land (AD-19). The top bar scrolls away, so this is breathing room, not a bar's height. */
+  --anchor-offset: 24px;
+}
+
+@media (min-width: 1280px) {
+  :root {
+    --aside-w: var(--sidebar-w);
+  }
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-colour: 0ms;
+    --dur-plate: 0ms;
+    --dur-reflow: 0ms;
+  }
+}
+
+/* Utilities. Default Tailwind palette is removed: chrome is gray, objects use object-*. */
+@theme static inline {
+  --color-*: initial;
+  --ease-*: initial; /* one curve: --ease, via --default-transition-timing-function */
+  --color-gray-1: var(--g1);
+  --color-gray-2: var(--g2);
+  --color-gray-3: var(--g3);
+  --color-gray-4: var(--g4);
+  --color-gray-5: var(--g5);
+  --color-gray-6: var(--g6);
+  --color-gray-7: var(--g7);
+  --color-gray-8: var(--g8);
+  --color-gray-9: var(--g9);
+  --color-gray-10: var(--g10);
+  --color-gray-11: var(--g11);
+  --color-gray-12: var(--g12);
+  --color-tile: var(--tile);
+  --color-background: var(--background);
+  --color-text: var(--text);
+  --color-text-secondary: var(--text-secondary);
+  --color-hairline: var(--hairline);
+  --color-prose: var(--prose);
+  --color-focus-ring: var(--focus-ring);
+  --color-in-progress: var(--in-progress);
+  --color-dock: var(--dock);
+  --color-dock-line: var(--dock-line);
+  --color-dock-ink: var(--dock-ink);
+  --color-dock-ink-hover: var(--dock-ink-hover);
+
+  /* Object tier (INV-2): stickers, covers, dither art and QSL cards only. */
+  --color-object-ink: #2b2b2b;
+  --color-object-pen: #00008f; /* ballpoint blue: the card's second ink, 5.5:1 or more on every stock (#170) */
+  --color-object-cream: #f3e6c4;
+  --color-object-orange: #ff7a1a;
+  --color-object-lime: #b4d353;
+  --color-object-cyan: #6fe6ea;
+  --color-object-mustard: #f0c232;
+  --color-object-pink: #ff6f9a;
+  --color-object-lilac: #c3a6e8;
+  --color-object-butter: #f1e7a8;
+  --color-object-red: #ef4b4b;
+  --color-object-violet: #7a5ea0;
+
+  /* Type (issue 177, docs/references/sourcetms.md, overrides design.md's scale): Inter only, weight carries the hierarchy.
+     The root is 14px; --spacing stays 4px so every existing utility (h-11 = 44px targets) keeps its pixels. */
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+  --spacing: 4px;
+
+  --text-ui: 14px;
+  --text-ui--line-height: 21px;
+  --text-ui--letter-spacing: -0.006em;
+  --text-label: 14px; /* page heads, section labels, the 404 line */
+  --text-label--line-height: 22.4px;
+  --text-label--letter-spacing: -0.006em;
+  --text-label-phone: 16px; /* the sub-line under a list page's title under 768px (measured on sourcetms.com/notes at 375) */
+  --text-label-phone--line-height: 25.6px;
+  --text-label-phone--letter-spacing: -0.006em;
+  --text-field-phone: 16px; /* text inputs under 768px: iOS Safari zooms the page on focus under 16px (the rem is 14px, so text-base is not 16px) */
+  --text-field-phone--line-height: 24px;
+  --text-field-phone--letter-spacing: -0.006em;
+  --text-ident: 14px; /* the rail's name and muted line */
+  --text-ident--line-height: 20.3px;
+  --text-ident--letter-spacing: -0.006em;
+  --text-meta: 13px;
+  --text-meta--line-height: 19.5px;
+  --text-meta--letter-spacing: -0.006em;
+  --text-small: 12px; /* tooltips, captions, table cells */
+  --text-small--line-height: 18px;
+  --text-small--letter-spacing: 0.01px;
+  --text-body: 17px;
+  --text-body--line-height: 28.05px;
+  --text-body--letter-spacing: -0.011em;
+  --text-lead: 18px; /* the first paragraph of an article */
+  --text-lead--line-height: 28.8px;
+  --text-lead--letter-spacing: -0.011em;
+  --text-h1: 18px;
+  --text-h1--line-height: 24.3px;
+  --text-h1--letter-spacing: -0.012em;
+  --text-h1--font-weight: 500;
+  --text-h1-phone: 27px;
+  --text-h1-phone--line-height: 31.86px;
+  --text-h1-phone--letter-spacing: -0.024em;
+  --text-h1-phone--font-weight: 600;
+  --text-h2: 16px;
+  --text-h2--line-height: 20.8px;
+  --text-h2--letter-spacing: -0.02em;
+  --text-h2--font-weight: 600;
+  --text-h2-phone: 20px;
+  --text-h2-phone--line-height: 26px;
+  --text-h2-phone--letter-spacing: -0.02em;
+  --text-h2-phone--font-weight: 600;
+  --text-h3: 15px;
+  --text-h3--line-height: 20.25px;
+  --text-h3--letter-spacing: -0.02em;
+  --text-h3--font-weight: 600;
+  --text-h3-phone: 18px;
+  --text-h3-phone--line-height: 24.3px;
+  --text-h3-phone--letter-spacing: -0.02em;
+  --text-h3-phone--font-weight: 600;
+  --text-row-phone: 16px; /* list rows under 768px */
+  --text-row-phone--line-height: 24px;
+  --text-row-phone--letter-spacing: -0.006em;
+  --text-code: 0.875em;
+
+  --radius-cover: 4px;
+  --radius-sm: 5px;
+  --radius-row: 6px;
+  --radius-tile: 11px;
+  --radius-dock-item: 12px;
+  --radius-palette: 14px;
+  --radius-tray: 16px;
+
+  /* The two floating surfaces carry the only shadows (DESIGN.md#elevation--depth). */
+  --shadow-palette: 0 24px 60px rgb(0 0 0 / 0.18);
+  --shadow-dock: 0 8px 24px rgb(0 0 0 / 0.18);
+
+  --breakpoint-md: 768px;
+  --breakpoint-lg: 1024px;
+  --breakpoint-xl: 1200px;
+
+  /* One curve, one colour duration for every transition utility (INV-3). */
+  --default-transition-timing-function: var(--ease);
+  --default-transition-duration: var(--dur-colour);
+}
+
+/* In @layer base so a component utility (outline-*, bg-*) can still override these on purpose. */
+@layer base {
+  html {
+    font-size: 14px; /* sourcetms.md 3: the rem unit is 14px */
+    background-color: var(--background);
+    color: var(--text);
+    /* A scroll lock (src/motion/scroll.ts) removes the scrollbar; the reserved gutter keeps the page from shifting. */
+    scrollbar-gutter: stable;
+    scrollbar-width: thin; /* sourcetms.md 3: a 10px bar, not 15px, so the text column is as wide as the reference's (issue 197) */
+  }
+
+  body {
+    @apply font-sans text-ui bg-background text-text;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  ::selection {
+    background-color: var(--selection);
+    color: var(--on-selection);
+  }
+
+  /* Native hash loads, scrollIntoView and Lenis all honour scroll-margin, so anchors land in one place. */
+  :where(h1, h2, h3, h4, h5, h6, [id]) {
+    scroll-margin-top: var(--anchor-offset);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+/* The hover plate: rows and rail links fade it in on hover or focus. Nothing moves; it is a texture. */
+@utility dot-plate {
+  background: radial-gradient(circle, var(--plate-dot) 0.35px, transparent 0.4px) 0 0 / 6px 6px;
+  box-shadow: inset 0 0 0 1px var(--plate-line);
+  border-radius: var(--radius-row);
+}
+
+/* The palette's selected row: the same dot texture over a fill, with an outline that reads as the current item. */
+@utility selected-plate {
+  background:
+    radial-gradient(circle, var(--plate-dot) 0.35px, transparent 0.4px) 0 0 / 6px 6px,
+    var(--plate-selected-fill);
+  box-shadow: inset 0 0 0 1px var(--plate-selected-line);
+  border-radius: var(--radius-row);
+}
+
+/* Print and "Save as PDF" never scroll, so index rows the rise left hidden below the fold print at their end state. */
+@media print {
+  [data-index-row] {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
+/* The QSL receipt's pen values fade in over 150ms when the server confirms (E05-REQ-11); the card has no other motion. */
+@keyframes qsl-fade {
+  from {
+    opacity: 0;
+  }
+}
+.qsl-fade {
+  animation: qsl-fade 150ms var(--ease) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .qsl-fade {
+    animation: none;
+  }
+}

@@ -1,0 +1,16 @@
+# Literals the numeral scan lets through in plain prose. One per line; # starts a comment line.
+# Identifiers anywhere else go in inline code.
+L0-L4
+L0
+L1
+L2
+L3
+L4
+L5
+X01
+X02
+GTX 1650
+S3
+EC2
+# the article column, a design token, not a claim
+620px

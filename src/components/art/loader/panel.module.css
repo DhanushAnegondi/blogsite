@@ -1,0 +1,117 @@
+/*
+ * Route loader panel (#38, EXPERIENCE.md "Route loading" and #4 Loader). Transform and opacity only, the one curve,
+ * the --dur-* tokens (zero under reduced motion). The clip box sits on the content area, so the rail stays visible.
+ */
+.clip {
+  position: fixed;
+  z-index: 20;
+  overflow: hidden;
+}
+
+/* The sheet hides the old page; its curved bottom edge (skiper8's wipe, measured in docs/components/loader.md) is a
+   child below it that flattens while the sheet rises. */
+.sheet {
+  position: absolute;
+  inset: 0;
+  background: var(--color-gray-3);
+}
+
+.curve {
+  position: absolute;
+  inset-inline: 0;
+  top: 100%;
+  height: 96px;
+  background: var(--color-gray-3);
+  border-radius: 0 0 50% 50% / 0 0 100% 100%;
+  transform-origin: top;
+}
+
+.clip[data-route-loader='exiting'] .sheet {
+  animation: wipe var(--dur-colour) var(--ease) forwards;
+}
+
+.clip[data-route-loader='exiting'] .curve {
+  animation: flatten var(--dur-colour) var(--ease) forwards;
+}
+
+@keyframes wipe {
+  to {
+    translate: 0 calc(-100% - 96px);
+  }
+}
+
+@keyframes flatten {
+  to {
+    scale: 1 0;
+  }
+}
+
+/* A small pile, a little above the middle of the content column (--column, set by the panel). Each card adds a fixed turn to the sticker's own
+   64px tilt (-7deg): -7, 5 and -3 degrees, all inside the -10..10 rule. */
+.pile {
+  position: absolute;
+  left: calc(var(--column) / 2);
+  top: 40%;
+  width: 64px;
+  height: 64px;
+  translate: -50% -50%;
+}
+
+.card {
+  position: absolute;
+  inset: 0;
+  animation: deal var(--dur-plate) var(--ease) both;
+  animation-delay: calc(var(--card) * var(--dur-reflow));
+}
+
+.card:nth-child(2) {
+  transform: translate(22px, -10px) rotate(12deg);
+}
+
+.card:nth-child(3) {
+  transform: translate(-20px, -18px) rotate(4deg);
+}
+
+@keyframes deal {
+  from {
+    opacity: 0;
+    translate: 0 -24px;
+    scale: 1.08;
+  }
+}
+
+/* Screen readers always get the line; it shows on screen only under reduced motion. */
+.label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    animation: none;
+  }
+
+  .card:not(:first-child) {
+    display: none;
+  }
+
+  .label {
+    left: 16px;
+    width: calc(var(--column) - 32px);
+    top: calc(40% + 48px);
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+    text-align: center;
+  }
+
+  .clip[data-route-loader='exiting'] .sheet,
+  .clip[data-route-loader='exiting'] .curve {
+    animation: none;
+  }
+}
