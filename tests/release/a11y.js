@@ -84,14 +84,17 @@
 
   // A concept term (data-concept, issue 246 and lead ruling L10) is a button whose 44px hit band is a pseudo-element around
   // a smaller box: it passes when elementFromPoint across a 44px band centred on each line box returns the button.
-  function band(e, r) {
+  function band(e, r, half = 21) {
     const cx = r.left + r.width / 2;
     const cy = r.top + r.height / 2;
     const hit = (x, y) => {
       const h = document.elementFromPoint(x, y);
       return h && e.contains(h);
     };
-    for (let d = -21; d <= 21; d += 3) if (!hit(cx, cy + d) || !hit(cx + d, cy)) return false;
+    for (let i = -8; i <= 8; i++) {
+      const d = (i / 8) * half;
+      if (!hit(cx, cy + d) || !hit(cx + d, cy)) return false;
+    }
     return true;
   }
 
@@ -121,6 +124,13 @@
         e.scrollIntoView({ block: 'center' }); // elementFromPoint only sees the viewport
         const missed = [...e.getClientRects()].filter((q) => q.width > 0 && q.height > 0 && !band(e, q));
         if (missed.length) bad.push(`${sel(e)}|band ${Math.round(missed[0].width)}x${Math.round(missed[0].height)} not a 44px hit band`);
+        continue;
+      }
+      // Footer links from 768 up are the reference's 21px rows at pitch 24.5 (lead decision, issue 317 round 3): the hit area is a
+      // 24px band centred on the row (WCAG 2.5.8 AA), not the 44px phone rule; the pitch keeps neighbouring bands from touching.
+      if (width >= 768 && e.matches('footer a')) {
+        e.scrollIntoView({ block: 'center' });
+        if (!band(e, e.getBoundingClientRect(), 11.5)) bad.push(`${sel(e)}|footer link has no 24px hit band`);
         continue;
       }
       const min = small && e.matches(small) ? 24 : 44;

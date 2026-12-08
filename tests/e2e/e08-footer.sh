@@ -3,7 +3,9 @@
 # against docs/references/sourcetms.md (footer row, measured again on sourcetms.com at 1440 and 375, both themes).
 # Reference footer: no background of its own (computed rgba(0,0,0,0) in both themes), `pt 84 pb 35` from 640 up and `pt 49
 # pb 28` under it, a 1px top border, three columns (identity | Pages | Elsewhere) from 768 up, 14px/21px text, copyright
-# 13px/19.5px; under 768 one row: name left, "(c) 2026" right, 14px/21px. Our links are 44px tall (plan row 314).
+# 13px/19.5px; under 768 one row: name left, "(c) 2026" right, 14px/21px. Link rows are the reference's 21px at pitch 24.5
+# from 768 up, each with a 24px hit band (lead decision, polish4 round 3: WCAG 2.5.8 AA; 44px is the phone rule and the
+# columns are hidden on phones).
 # Needs the dev server: npm run dev -- -p 3103   Env: BASE_URL (default http://localhost:3103), SHOTS_DIR.
 # No -e: every check prints PASS/FAIL. Each eval is an IIFE so top-level consts never clash between evals.
 set -uo pipefail
@@ -51,8 +53,13 @@ got="$(ev "const q=(s)=>document.querySelector(s),f=q('footer'),id=q('footer [da
 check "#314 1440 identity sits on the rail name's left edge; Pages starts 251px after it, Elsewhere 292.5px after Pages (264.5px columns, 28px gap)" "got $got" eq "$got" "0,251,293,265"
 got="$(ev "const t=(s)=>{const e=document.querySelector(s);if(!e)return 'none';const c=getComputedStyle(e);return c.fontSize+'/'+c.lineHeight+'/'+c.fontWeight};return [t('footer [data-footer-pages] a'),t('footer [data-footer-pages] [data-footer-label]'),t('footer [data-footer-name]'),t('footer [data-footer-copy]')].join(' ')")"
 check "#314 1440 text: links and labels 14px/21px, name 14px/20.3px 500, copyright 13px/19.5px" "got $got" eq "$got" "14px/21px/400 14px/21px/400 14px/20.3px/500 13px/19.5px/400"
-got="$(ev "const l=[...document.querySelectorAll('footer a')];return l.length+'|'+l.every((a)=>a.getBoundingClientRect().height>=44-0.5&&a.getBoundingClientRect().width>=44-0.5)")"
-check "#314 1440 every footer link is at least 44px tall and wide (and there are some)" "got $got" test "${got#*|}" = true -a "${got%%|*}" -ge 3
+ROWS="const col=(s)=>[...document.querySelectorAll(s+' a')];const cols=[col('footer [data-footer-pages]'),col('footer [data-footer-elsewhere]')];const rows=cols.flat();const h=rows.every((a)=>Math.round(a.getBoundingClientRect().height*10)/10===21);const pitch=cols.flatMap((c)=>c.slice(1).map((a,i)=>Math.round((a.getBoundingClientRect().top-c[i].getBoundingClientRect().top)*10)/10));let hit=0,n=0;for(const a of rows){a.scrollIntoView({block:'center'});const r=a.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;for(const dy of [-11.5,-6,0,6,11.5])for(const dx of [-11.5,0,11.5]){n++;const e=document.elementFromPoint(cx+dx,cy+dy);if(e&&a.contains(e))hit++}}return rows.length+'|'+h+'|'+(pitch.length>0&&pitch.every((p)=>p===24.5))+'|'+(hit===n)"
+for w in 768 1023 1440; do
+  fresh / "$w" 900 light
+  got="$(ev "$ROWS")"
+  check "#314 $w footer link rows are the reference's 21px at pitch 24.5, and each link's 24px hit band answers its own taps (and there are some)" "got $got" test "${got#*|}" = 'true|true|true' -a "${got%%|*}" -ge 3
+done
+fresh / 1440 900 light
 got="$(ev "const rail=[...document.querySelectorAll('[data-rail] [data-nav-link]')].map((a)=>a.getAttribute('href')).join(' ');const pages=[...document.querySelectorAll('footer [data-footer-pages] a')].map((a)=>a.getAttribute('href')).join(' ');return rail===pages&&rail.length>0?'same':rail+' != '+pages")"
 check "#314 1440 the Pages column is the rail's nav items, in order" "got $got" eq "$got" same
 got="$(ev "const a=[...document.querySelectorAll('footer [data-footer-elsewhere] a')];const ok=['https://github.com/DhanushAnegondi/System-Design-DE','https://github.com/DhanushAnegondi/design_rules'];return a.length+'|'+a.every((x)=>ok.includes(x.href)&&x.target==='_blank'&&/noopener/.test(x.rel))")"
@@ -103,16 +110,26 @@ fresh /design 1440 900 light
 got="$(ev "const l=[...document.querySelectorAll('main ul li')].map((e)=>Math.round(e.getBoundingClientRect().height*10)/10);const y=[...document.querySelectorAll('main ul li')].map((e)=>e.getBoundingClientRect().top);const pitch=y.slice(1).map((v,i)=>Math.round((v-y[i])*10)/10);return l.length+'|'+l.every((h)=>h<=21)+'|'+pitch.every((p)=>p>=29.3&&p<=29.5)+'|'+l.join(',')+'|'+pitch.join(',')")"
 check "#317 1440 /design Sources rows are 20.6px with pitch 29.4px (reference), links keep a 44px box" "got $got" test "$(echo "$got" | cut -d'|' -f2,3)" = 'true|true' -a "${got%%|*}" -ge 2
 
-# --- #314 round 2: breakpoints measured on sourcetms.com at 640, 700, 768, 900, 1023: pt 84 pb 35 from 640, columns from 768 ---
-for w in 640 700; do
+# --- #314 round 3: breakpoints measured on sourcetms.com (640, 700, 767: pt 84, pb 28, 28px gutter; 768 up: pb 35, columns) ---
+for w in 640 700 767; do
   fresh / "$w" 900 light
-  got="$(ev "const s=getComputedStyle(document.querySelector('footer'));return s.paddingTop+'|'+s.paddingBottom+'|'+(document.querySelector('footer [data-footer-pages]').offsetParent===null?'hidden':'shown')")"
-  check "#314 $w footer is pt 84, pb 35 and still one row (columns hidden)" "got $got" eq "$got" "84px|35px|hidden"
+  got="$(ev "const f=document.querySelector('footer'),s=getComputedStyle(f);const r=document.querySelector('footer [data-footer-copy-row]').parentElement.getBoundingClientRect();return s.paddingTop+'|'+s.paddingBottom+'|'+(document.querySelector('footer [data-footer-pages]').offsetParent===null?'hidden':'shown')+'|'+r.left+'|'+(Math.round(r.width)===document.documentElement.clientWidth-56)")"
+  check "#314 $w footer is pt 84, pb 28, columns hidden, a 28px gutter (rule at x 28, clientWidth minus 56 wide)" "got $got" eq "$got" "84px|28px|hidden|28|true"
 done
-for w in 768 900 1023; do
+# Elsewhere label x measured on the reference: 768 -> 467.5, 1023 -> 616.4, 1100 -> 666.5 (two equal columns filling the area)
+for pair in 768:467.5 1023:616.4 1100:666.5 1440:711.5; do
+  w="${pair%%:*}"; want="${pair##*:}"
   fresh / "$w" 900 light
-  got="$(ev "const s=getComputedStyle(document.querySelector('footer'));const p=document.querySelector('footer [data-footer-pages]'),e=document.querySelector('footer [data-footer-elsewhere]');const pr=p.getBoundingClientRect(),er=e.getBoundingClientRect();return s.paddingTop+'|'+s.paddingBottom+'|'+(p.offsetParent===null?'hidden':'shown')+'|'+(pr.right<=er.left&&er.right<=innerWidth)+'|'+(document.documentElement.scrollWidth<=innerWidth)+'|'+(pr.height>100)")"
-  check "#314 $w footer is pt 84, pb 35 with the Pages and Elsewhere columns inside the viewport, no sideways scroll" "got $got" eq "$got" "84px|35px|shown|true|true|true"
+  got="$(ev "const s=getComputedStyle(document.querySelector('footer'));const p=document.querySelector('footer [data-footer-pages]'),e=document.querySelector('footer [data-footer-elsewhere]');const pr=p.getBoundingClientRect(),er=e.getBoundingClientRect();return s.paddingTop+'|'+s.paddingBottom+'|'+(pr.right<=er.left&&er.right<=innerWidth)+'|'+(document.documentElement.scrollWidth<=innerWidth)+'|'+Math.round(er.left*10)/10")"
+  check "#314 $w footer is pt 84, pb 35, columns inside the viewport, Elsewhere at x $want (reference)" "got $got" eq "$got" "84px|35px|true|true|$want"
 done
+
+# --- #314 round 3: the phone article dock must not cover the footer's last row (dock is fixed, 78px from the window bottom) ---
+fresh /writing/system-design-for-data-engineers 375 812 light
+ab scroll down 99999 >/dev/null 2>&1
+ab wait 400 >/dev/null 2>&1
+got="$(ev "const c=document.querySelector('footer [data-footer-copy-row]').getBoundingClientRect(),d=document.querySelector('[data-dock]').getBoundingClientRect();return Math.round(c.bottom)+'|'+Math.round(d.top)+'|'+(c.bottom<=d.top)")"
+check "#314 375 article, scrolled to the end: the footer's copyright row ends above the dock" "got $got" test "${got##*|}" = true
+ab screenshot "$SHOTS_DIR/footer-375-article-dock.png" >/dev/null 2>&1
 
 [ "$failed" = 0 ] && echo "ALL PASS" || { echo "SOME FAILED"; exit 1; }
