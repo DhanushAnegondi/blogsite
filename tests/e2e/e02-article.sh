@@ -119,7 +119,7 @@ check "AC-6 public source links its frontmatter url" "href $(kv pubHref)" eq "$(
 check "AC-6 source list sits after the body" "" eq "$(kv last)" after-body
 check "sourcetms 7 Sources h2 is the article h2 (16/20.8/600)" "got $(kv h2)" eq "$(kv h2)" "16px/20.8px/600"
 check "sourcetms 7 Sources list my 21px, items 15/20.6, 8.75px apart" "$(kv listMy) $(kv li) gap $(kv gap)" eq "$(kv listMy) $(kv li) $(kv gap)" "21px/21px 15px/20.6px 8.75"
-# Hit rows: 44px under 768 only; from 768 the row pitch follows the reference (#184 lead decision, WCAG 2.5.8 spacing).
+# Source links are 44px tall at every width (issue 317: list items, not inline text); e08-footer.sh measures 1440 too.
 fresh "$ARTICLE" 375 812
 got="$(printf '%s' "$SOURCES" | ev)"
 h="$(kv pubBox)"; h="${h#*x}"

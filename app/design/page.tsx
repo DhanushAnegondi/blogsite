@@ -84,7 +84,7 @@ export default function Design() {
         <ul className="mt-[21px] flex list-none flex-col p-0 text-[15px] leading-[20.6px]">
           {SOURCES.map((s) => (
             <li key={s.href} className="flex min-h-11 flex-wrap items-center gap-x-2">
-              <a href={s.href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center">
+              <a href={s.href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 min-w-11 items-center">
                 {s.title}
               </a>
               <span className="text-text-secondary tabular-nums">
