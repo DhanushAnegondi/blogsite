@@ -79,3 +79,15 @@ describe('uj-4.sh browser warm-up (issues 329, 354)', () => {
     expect(afterWait).toMatch(/check "warm-up|FAIL warm-up/);
   });
 });
+
+describe('e06-response.sh retried text is unique per run (issue 355)', () => {
+  const sh = read('tests/e2e/e06-response.sh');
+  const bare = /retry me please(?! (\$RUN|" \+ RUN))/g;
+
+  it('every use of the retried text carries the run token, so a second run in one folder counts its own line once', () => {
+    expect(sh.match(/retry me please/g)?.length).toBeGreaterThanOrEqual(3);
+    expect(sh.match(bare)).toBeNull();
+    expect(sh).toMatch(/^RUN="\$\$-\$\(date \+%s\)"/m);
+    expect(sh).toContain("const RUN = '$RUN';");
+  });
+});
