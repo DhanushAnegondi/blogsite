@@ -105,7 +105,11 @@ fresh() { # fresh <width> <height> [touch|reduced-motion]: a new /suggestions lo
 
 # --- flow: UJ-4 steps 1-5, four modes --------------------------------------------------------------------------------------------
 if want flow; then
-  curl -s -m 60 -o /dev/null "$BASE_URL/suggestions" # warm-up: the dev server compiles the page before anything is timed
+  # warm-up by browser: curl compiles the page but not the client chunks the first rail click loads (issue 329), so step 1 read "/"
+  ab close >/dev/null 2>&1; ab open about:blank >/dev/null 2>&1; ab set viewport 1440 900 >/dev/null 2>&1
+  AGENT_BROWSER_DEFAULT_TIMEOUT=60000 ab open "$BASE_URL/" >/dev/null 2>&1
+  AGENT_BROWSER_DEFAULT_TIMEOUT=60000 ab click '[data-rail] [data-nav-link][href="/suggestions"]' >/dev/null 2>&1
+  AGENT_BROWSER_DEFAULT_TIMEOUT=60000 ab wait --fn "location.pathname === '/suggestions' && !!document.querySelector('$TA')" >/dev/null 2>&1
   h0="$(headings)"
   for m in mouse keyboard touch reduced-motion; do n0[$m]="$(mentions "uj4 $m note")"; done
   out="$(BASE_URL="$BASE_URL" SUGGESTIONS_DIR="$SUGGESTIONS_DIR" bash tests/e2e/e06-uj4-partial.sh 2>&1)"

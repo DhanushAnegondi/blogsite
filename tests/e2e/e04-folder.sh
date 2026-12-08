@@ -8,7 +8,7 @@
 #   CONTENT_DIR=scratch/e04-series-content npm run dev -- -p 3101
 #   BASE_URL=http://localhost:3101 bash tests/e2e/e04-folder.sh
 # Env: BASE_URL (default http://localhost:3101), SERIES (default /series/pipelines; the checks adapt to its member count),
-# SHOTS_DIR (default results/e04/shots), STOCK_RGB (the series' stock colour, default orange). Any other SERIES (a real one,
+# SHOTS_DIR (default results/e04/shots). Every series so far has stock orange. Any other SERIES (a real one,
 # e.g. /series/system-design-de) fans min(members, 3) covers; the fixture's one-member /series/solo is then skipped.
 # No -e: every check prints PASS/FAIL; exit 1 when one fails. Every wait is on a condition, never a fixed delay.
 set -uo pipefail
@@ -27,7 +27,6 @@ SESSION="$(agent-browser session id --scope worktree --prefix e04-folder-$$)"
 TOUCH_SESSION="$SESSION-touch"
 SERIES="${SERIES:-/series/pipelines}"
 FLAP="[data-folder] button"
-STOCK_RGB="${STOCK_RGB:-rgb(255, 122, 26)}"
 FIXTURE=0; [ "$SERIES" = /series/pipelines ] && FIXTURE=1
 # The member rows the server renders; the folder fans the first three of them.
 N="$(curl -s "$BASE_URL$SERIES" 2>/dev/null | grep -o '<[a-z]* data-series-member="true"' | wc -l)"
@@ -250,7 +249,7 @@ for theme in light dark; do
   fresh "$SERIES" 1440 900 "$([ "$theme" = dark ] && echo dark)"
   got="$(printf '%s%s' "$HELPERS" "$STOCK" | ev)"
   echo "info  stock $theme: $got"
-  check "AC-4 $theme: the folder back and flap are the series' stock token" "got $got" eq "$(kv back)|$(kv flap)" "$STOCK_RGB|$STOCK_RGB"
+  check "AC-4 $theme: the folder back and flap are the series' stock token" "got $got" eq "$(kv back)|$(kv flap)" "rgb(255, 122, 26)|rgb(255, 122, 26)"
   check "AC-4 $theme: every element outside the folder and the status marks is gray" "got $got" eq "$(kv bad)" ""
 done
 
