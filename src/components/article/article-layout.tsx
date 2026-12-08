@@ -67,15 +67,18 @@ export default function ArticleLayout({ article, articles, series, children }: A
             <time className={KEEP} dateTime={article.date}>{`${formatDate(article.date)}, ${article.date.slice(0, 4)}`}</time>
             <Dot />
             <span className={KEEP}>{`${article.readMinutes} min read`}</span>
-            <Dot />
-            <span>
-              {own?.title ?? article.series}
-              {position && (
-                <>
-                  {' · '}
-                  <span className={KEEP}>{position}</span>
-                </>
-              )}
+            {/* The dot rides inside the series token, so a wrapped title takes it to row 2 and no row ends on a dot (issue 310). */}
+            <span className="inline-flex gap-x-[8.75px] lg:gap-x-[10.5px]">
+              <Dot />
+              <span>
+                {own?.title ?? article.series}
+                {position && (
+                  <>
+                    {' · '}
+                    <span className={KEEP}>{position}</span>
+                  </>
+                )}
+              </span>
             </span>
           </p>
         </header>
