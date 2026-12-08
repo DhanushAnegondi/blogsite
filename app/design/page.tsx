@@ -19,7 +19,7 @@ export default function Design() {
         <h1 className="text-h1-phone text-balance text-gray-12 md:text-h1">
           Body and heading sizes here sit between 14 and 18px on a laptop. Only this page moves.
         </h1>
-        <div className="mt-[10.5px] flex items-center gap-[7px] text-ui text-gray-10 tabular-nums">
+        <div className="mt-[10.5px] flex items-center gap-[7px] text-ui text-gray-11 tabular-nums">
           <time dateTime="2026-12-06">Dec 6, 2026</time>
           <span aria-hidden="true">·</span>
           <span>2 min read</span>
