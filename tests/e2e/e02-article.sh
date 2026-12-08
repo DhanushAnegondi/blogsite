@@ -268,6 +268,38 @@ check "#297 375px the top-bar mark is 32x32 at (20,18) +-2" "got $(kv bar)" eq "
 check "#297 375px the top bar stays 56px and the home link 44x44" "" eq "$(ev "const b=document.querySelector('[data-top-bar]').getBoundingClientRect(),l=document.querySelector('[data-top-bar] [data-wordmark]').getBoundingClientRect();return b.height+'|'+l.width+'x'+l.height")" "56|44x44"
 check "#297 375px no column mark takes space" "got $(kv col)" eq "$(part col 3)" 0.0
 
+# --- polish4 #298: a native "In this post" details between the meta line and the body below 1280 (sourcetms.md:166) -----------
+# Reference at 375: 325x48 at x 20, summary min-h 48, title 14px/500, count 13px/500, links 44px tall 14px; the first paragraph
+# follows the block. From 1280 the aside holds the list and the details is not rendered. The dock keeps its own button (D1).
+read -r -d '' DETAILS <<'JS'
+const d = document.querySelector('main [data-article-toc]');
+if (!d) return 'rect=missing';
+const s = d.querySelector('summary'), b = d.getBoundingClientRect();
+const meta = document.querySelector('main header p').getBoundingClientRect(), p1 = document.querySelector('[data-article-body] p').getBoundingClientRect();
+const t = s && s.children[0] && getComputedStyle(s.children[0]), c = s && s.children[1] && getComputedStyle(s.children[1]);
+const out = ['rect=' + [b.width, b.height].map((n) => n.toFixed(1)).join(','), 'order=' + (meta.bottom <= b.top && b.bottom <= p1.top), 'minh=' + getComputedStyle(s).minHeight,
+  'title=' + (t ? t.fontSize + '/' + t.fontWeight : 'none'), 'count=' + (c ? c.fontSize + '/' + c.fontWeight : 'none'), 'text=' + s.textContent.replace(/\s+/g, ' ').trim(),
+  'dockBtns=' + document.querySelectorAll('[data-dock] button[aria-label="In this post"]').length];
+d.open = true;
+const a = [...d.querySelectorAll('a')];
+return out.concat(['links=' + a.length, 'minLink=' + Math.min(...a.map((e) => e.getBoundingClientRect().height)).toFixed(1), 'linkFont=' + [...new Set(a.map((e) => getComputedStyle(e).fontSize))].join('+'),
+  'hrefs=' + (a.length === document.querySelectorAll('[data-article-body] h2[id], [data-article-body] h3[id]').length)]).join(';');
+JS
+fresh "$ARTICLE" 375 812
+ab wait "[data-article-body] p" >/dev/null 2>&1
+got="$(printf '%s' "$DETAILS" | ev)"
+echo "info  375px details: $got"
+check "#298 375px the details is 325x48 +-2, between the meta line and the first paragraph" "got $(kv rect) order $(kv order)" eq "$(near "$(kv rect | cut -d, -f1)" 325 2 && near "$(kv rect | cut -d, -f2)" 48 2 && [ "$(kv order)" = true ] && echo ok)" ok
+check "#298 375px summary min-h 48px, title 14px/500, count 13px/500, reads \"In this post 6 sections\"" "got $(kv minh) $(kv title) $(kv count) $(kv text)" eq "$(kv minh)|$(kv title)|$(kv count)|$(kv text)" "48px|14px/500|13px/500|In this post 6 sections"
+check "#298 375px opened: one 44px+ 14px link per heading (6)" "got $(kv links) links, min $(kv minLink), font $(kv linkFont)" eq "$(kv links)|$(kv linkFont)|$(kv hrefs)|$(ge "$(kv minLink)" 44 && echo ok)" "6|14px|true|ok"
+check "#298 375px the dock still has exactly one In this post button" "got $(kv dockBtns)" eq "$(kv dockBtns)" 1
+html="$(curl -s "$BASE_URL$ARTICLE")"
+check "#298 the details is in the server HTML, before the article body" "" eq "$(grep -o '<details[^>]*data-article-toc\|data-article-body' <<<"$html" | head -2 | tr '
+' ' ' | sed 's/<details[^>]*data-article-toc/details/')" "details data-article-body "
+fresh "$ARTICLE" 1280 800
+ab wait "[data-article-body] p" >/dev/null 2>&1
+check "#298 1280px the details is not rendered" "" eq "$(ev "const d=document.querySelector('main [data-article-toc]');return d?String(d.getBoundingClientRect().width):'absent'")" 0
+
 # --- evidence ---------------------------------------------------------------------------------------------------------
 fresh "$ARTICLE" 1280 800
 ab wait "[data-article-body] p" >/dev/null 2>&1
