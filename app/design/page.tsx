@@ -81,10 +81,11 @@ export default function Design() {
         <p>If you read this on a phone, does the index feel too tall?</p>
 
         <h2>Sources</h2>
+        {/* Under 768 a short title (Inter) is under 44px wide, so the link keeps min-w-11 here; article repo names never need it. */}
         <ul className="mt-[21px] flex list-none flex-col gap-[8.75px] p-0 text-[15px] leading-[20.6px]">
           {SOURCES.map((s) => (
-            <li key={s.href} className="mt-0! flex flex-wrap items-center gap-x-2">
-              <a href={s.href} target="_blank" rel="noopener noreferrer" className="relative -my-[11.71px] inline-flex min-w-11 items-center py-[11.71px]">
+            <li key={s.href} className="mt-0! flex flex-wrap items-center gap-x-2 max-md:min-h-11">
+              <a href={s.href} target="_blank" rel="noopener noreferrer" data-source-link className="relative -my-[4.375px] inline-flex items-center py-[4.375px] max-md:my-0 max-md:min-h-11 max-md:min-w-11 max-md:py-0">
                 {s.title}
               </a>
               <span className="text-text-secondary tabular-nums">
