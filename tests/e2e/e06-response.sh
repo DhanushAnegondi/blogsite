@@ -84,8 +84,31 @@ const send = async (text, withPng) => {
 const until = async (fn, ms = 3000) => { const t0 = performance.now(); while (performance.now() - t0 < ms && !fn()) await frame(); return fn(); };
 const newest = () => entries().pop();
 const capOf = (e) => (e.querySelector("figcaption") || {}).textContent || "";
-const slotOf = (e) => slot(e) || document.createElement("div");'
+const slotOf = (e) => slot(e) || document.createElement("div");
+const inside = (el) => { // the focus ring box (border box grown by outline width + offset) lies inside every clipping ancestor
+  const s = getComputedStyle(el), r = el.getBoundingClientRect(), g = parseFloat(s.outlineOffset) + parseFloat(s.outlineWidth);
+  const c = { l: -Infinity, t: -Infinity, r: Infinity, b: Infinity };
+  for (let p = el.parentElement; p; p = p.parentElement) { const ps = getComputedStyle(p); if (ps.overflowX === "visible" && ps.overflowY === "visible") continue; const q = p.getBoundingClientRect(); c.l = Math.max(c.l, q.left + p.clientLeft); c.t = Math.max(c.t, q.top + p.clientTop); c.r = Math.min(c.r, q.left + p.clientLeft + p.clientWidth); c.b = Math.min(c.b, q.top + p.clientTop + p.clientHeight); }
+  return `l=${r.left - g >= c.l};r=${r.right + g <= c.r};t=${r.top - g >= c.t};b=${r.bottom + g <= c.b}`;
+};'
 evl() { { printf '%s\n' "$LIB"; cat; } | ev; }
+
+# Try again by keyboard on the newest failed entry (focus the button, Enter), then the slot that takes focus must show its
+# whole focus ring: on all four sides it lies inside every clipping ancestor, not cut at the thread column's edge (#231).
+ring_check() { # ring_check <label>
+  evl <<'JS' >/dev/null
+newest().querySelector("[role=status] button").focus(); return "focused"
+JS
+  ab press Enter >/dev/null 2>&1
+  got="$(evl <<'JS'
+await until(() => newest().dataset.status === "saved");
+const s = slot(newest()), cs = getComputedStyle(s);
+return `focus=${document.activeElement === s};vis=${s.matches(":focus-visible")};width=${cs.outlineWidth};${inside(s)}`
+JS
+)"
+  check "$1 the slot holds focus with a visible 2px ring" "got $got" eq "$(kv focus)|$(kv vis)|$(kv width)" "true|true|2px"
+  check "$1 the focus ring is inside the column on all four sides" "got $got" eq "$(kv l)|$(kv r)|$(kv t)|$(kv b)" "true|true|true|true"
+}
 
 # Warm-up: one throwaway empty POST (400) so next dev compiles /api/suggestions and the proxy before the timed run.
 curl -s -o /dev/null -X POST "$BASE_URL/api/suggestions"
@@ -161,6 +184,7 @@ return `status=${newest().dataset.status};text=${slotOf(newest()).textContent}`
 JS
 )"
 check "AC-3 an empty 404 reads Not saved: the server answered 404." "got $got" eq "$(kv text | grep -c 'Not saved: the server answered 404\.')" 1
+ring_check "#231 1440"
 
 # --- 375: both states, for the shots and the tall layout -----------------------------------------------------------------
 fresh 375 812
@@ -183,6 +207,7 @@ return `h=${Math.round(r.height)};w=${Math.round(r.width)};hscroll=${document.do
 JS
 )"
 check "375 failed slot: Try again >= 44px, no horizontal scroll" "got $got" awk -v w="$(kv w)" -v h="$(kv h)" -v s="$(kv hscroll)" 'BEGIN{exit !(w>=44 && h>=44 && s=="false")}'
+ring_check "#231 375"
 ab screenshot "$SHOTS_DIR/response-failed-375.png" >/dev/null 2>&1
 
 exit "$failed"
