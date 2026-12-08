@@ -278,7 +278,7 @@ const s = d.querySelector('summary'), b = d.getBoundingClientRect();
 const meta = document.querySelector('main header p').getBoundingClientRect(), p1 = document.querySelector('[data-article-body] p').getBoundingClientRect();
 const t = s && s.children[0] && getComputedStyle(s.children[0]), c = s && s.children[1] && getComputedStyle(s.children[1]);
 const out = ['rect=' + [b.width, b.height].map((n) => n.toFixed(1)).join(','), 'order=' + (meta.bottom <= b.top && b.bottom <= p1.top), 'minh=' + getComputedStyle(s).minHeight,
-  'title=' + (t ? t.fontSize + '/' + t.fontWeight : 'none'), 'count=' + (c ? c.fontSize + '/' + c.fontWeight : 'none'), 'text=' + s.textContent.replace(/\s+/g, ' ').trim(),
+  'title=' + (t ? t.fontSize + '/' + t.fontWeight : 'none'), 'count=' + (c ? c.fontSize + '/' + c.fontWeight : 'none'), 'text=' + s.innerText.replace(/\s+/g, ' ').trim(),
   'dockBtns=' + document.querySelectorAll('[data-dock] button[aria-label="In this post"]').length];
 d.open = true;
 const a = [...d.querySelectorAll('a')];
@@ -287,6 +287,7 @@ return out.concat(['links=' + a.length, 'minLink=' + Math.min(...a.map((e) => e.
 JS
 fresh "$ARTICLE" 375 812
 ab wait "[data-article-body] p" >/dev/null 2>&1
+ab wait '[data-dock] button[aria-label="In this post"]' >/dev/null 2>&1 # the dock mounts after load
 got="$(printf '%s' "$DETAILS" | ev)"
 echo "info  375px details: $got"
 check "#298 375px the details is 325x48 +-2, between the meta line and the first paragraph" "got $(kv rect) order $(kv order)" eq "$(near "$(kv rect | cut -d, -f1)" 325 2 && near "$(kv rect | cut -d, -f2)" 48 2 && [ "$(kv order)" = true ] && echo ok)" ok
