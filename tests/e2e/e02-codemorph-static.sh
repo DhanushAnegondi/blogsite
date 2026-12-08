@@ -80,6 +80,7 @@ done
 fresh "$ARTICLE" 1280 800 light
 got="$(ev "const t = $B[0].querySelector('[role=tab]'); t.firstElementChild.textContent = 'A'; return Math.round(t.getBoundingClientRect().width)")"
 check "#198 a one-letter step title: the tab is still >= 44px wide (${got}px)" "" ge "${got:-0}" 44
+check "#227 at 1280 the tabs all fit and no fade is drawn" "" eq "$(ev "const l = $B[0].querySelector('[role=tablist]'); return l.scrollWidth <= l.clientWidth && getComputedStyle(l).maskImage === 'none'")" true
 for w in 375 320; do
   fresh "$ARTICLE" "$w" 812 light
   got="$(ev "const l = $B[0].querySelector('[role=tablist]'); const r = [...l.querySelectorAll('[role=tab]')].map((t) => t.getBoundingClientRect()); return new Set(r.map((x) => Math.round(x.top))).size + '|' + (l.scrollWidth > l.clientWidth) + '|' + Math.round(Math.min(...r.map((x) => Math.min(x.width, x.height)))) + '|' + Math.round(l.getBoundingClientRect().height)")"
@@ -87,6 +88,13 @@ for w in 375 320; do
   check "#200 at $w: the 3 tabs share one row (rows $rows)" "got $got" eq "$rows" 1
   check "#200 at $w: the tab row scrolls sideways (overflows $over)" "got $got" eq "$over" true
   check "#200 at $w: every tab is >= 44px both ways, the bar is under 60px tall (min $min, bar ${bar}px)" "got $got" eq "$(ge "${min:-0}" 44 && lt "${bar:-999}" 60 && echo ok)" ok
+  # #227: while the row can still scroll right a fade at its right edge says so; at the end it is gone
+  LIST="$B[0].querySelector('[role=tablist]')"
+  CUE="const l = $LIST, m = getComputedStyle(l).maskImage; return m.includes('gradient') + '|' + (l.scrollLeft + l.clientWidth < l.scrollWidth)"
+  check "#227 at $w: a right-edge fade shows while the row can scroll right (cue|more)" "got $(ev "$CUE")" eq "$(until_true "getComputedStyle($LIST).maskImage.includes('gradient')")|$(ev "return $LIST.scrollLeft + $LIST.clientWidth < $LIST.scrollWidth")" "true|true"
+  ev "$LIST.scrollLeft = $LIST.scrollWidth; return 1" >/dev/null
+  check "#227 at $w: scrolled to the end the fade is gone (cue|more)" "got $(ev "$CUE")" eq "$(until_true "getComputedStyle($LIST).maskImage === 'none'")|$(ev "return $LIST.scrollLeft + $LIST.clientWidth < $LIST.scrollWidth")" "true|false"
+  ev "$LIST.scrollLeft = 0; return 1" >/dev/null
   ab press Tab >/dev/null 2>&1
   ev "$B[0].querySelector('[role=tab][aria-selected=true]').focus(); return 1" >/dev/null
   key End >/dev/null

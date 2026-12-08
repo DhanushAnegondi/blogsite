@@ -3,7 +3,8 @@
 // The palette's result list (#62, E03-REQ-09..16, EXPERIENCE.md#5): grouped Articles, Headings, Series, Actions; the box
 // shows 8 rows in full and scrolls natively under the page's scroll lock (`data-lenis-prevent`, AD-19). Contract with
 // palette.tsx (not edited here): `id` is the listbox the input's `aria-controls` names; `query` is the input's text;
-// `input` is the combobox, for key handling and `aria-activedescendant`; `onClose` closes the palette.
+// `input` is the combobox, for key handling and `aria-activedescendant`; `onClose` closes the palette; `session` changes
+// each time the palette has closed, so a reopen starts on row 1 even when the query is the same (issue 221).
 import { useRouter } from 'next/navigation';
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { scrollToId } from '../../motion/scroll';
@@ -18,6 +19,7 @@ import ResultRow from './result-row';
 export type ResultsProps = {
   id: string;
   query: string;
+  session: number;
   input: RefObject<HTMLInputElement | null>;
   onClose: () => void;
 };
@@ -37,19 +39,19 @@ function fetchIndex(): Promise<SearchIndex> {
 // This chunk is imported when the browser is idle (AD-6, AD-11), so the index is on its way before the first open.
 if (typeof window !== 'undefined') void fetchIndex().catch(() => {});
 
-export default function Results({ id, query, input, onClose }: ResultsProps) {
+export default function Results({ id, query, session, input, onClose }: ResultsProps) {
   const router = useRouter();
   const box = useRef<HTMLDivElement>(null);
   const plate = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState<SearchIndex | null>(null);
   // The query a load failed on: typing anything else is a retry, so the state is loading again until it settles.
   const [failedOn, setFailedOn] = useState<string | null>(null);
-  const [picked, setPicked] = useState({ query, at: 0 });
+  const [picked, setPicked] = useState({ query, session, at: 0 });
 
   const status = index ? 'ready' : failedOn === query ? 'failed' : 'loading';
   const gs = groups(index ?? EMPTY, query);
   const rows = gs.flatMap((g) => g.items);
-  const active = picked.query === query ? Math.min(picked.at, rows.length - 1) : 0; // a new query starts at row 1
+  const active = picked.query === query && picked.session === session ? Math.min(picked.at, rows.length - 1) : 0; // a new query or a reopen starts at row 1
   const optionId = (i: number) => `${id}-o${i}`;
   const titleOf = (slug: string) => index?.records.find((r) => r.kind === 'article' && r.slug === slug)?.title;
 
@@ -82,13 +84,13 @@ export default function Results({ id, query, input, onClose }: ResultsProps) {
       if (e.isComposing || e.keyCode === 229) return;
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
-        setPicked({ query, at: Math.max(0, Math.min(rows.length - 1, active + (e.key === 'ArrowDown' ? 1 : -1))) });
+        setPicked({ query, session, at: Math.max(0, Math.min(rows.length - 1, active + (e.key === 'ArrowDown' ? 1 : -1))) });
       } else if ((e.key === 'Home' || e.key === 'End') && !e.shiftKey) {
         // Only at the caret's edge: elsewhere Home/End move the caret, as in any text field.
         const edge = e.key === 'Home' ? 0 : el.value.length;
         if (el.selectionStart !== edge || el.selectionEnd !== edge) return;
         e.preventDefault();
-        setPicked({ query, at: e.key === 'Home' ? 0 : Math.max(0, rows.length - 1) });
+        setPicked({ query, session, at: e.key === 'Home' ? 0 : Math.max(0, rows.length - 1) });
       } else if (e.key === 'Enter') {
         e.preventDefault();
         run(rows[active]);
@@ -149,7 +151,7 @@ export default function Results({ id, query, input, onClose }: ResultsProps) {
                     hint={hint}
                     selected={i === active}
                     onRun={() => run(row)}
-                    onSelect={() => i !== active && setPicked({ query, at: i })}
+                    onSelect={() => i !== active && setPicked({ query, session, at: i })}
                   />
                 );
               })}
