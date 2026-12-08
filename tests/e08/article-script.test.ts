@@ -5,7 +5,9 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFil
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.setConfig({ testTimeout: 30_000 }); // each case starts bash (slow on Windows under load), and one copies content/ four times
 
 const root = fileURLToPath(new URL('../../', import.meta.url)).replace(/\\/g, '/');
 const script = `${root}tests/e2e/article.sh`;
