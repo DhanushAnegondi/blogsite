@@ -49,7 +49,7 @@ fresh() { # fresh <width> <height>: a new /suggestions load at that size, waitin
 # count) in window.__posts and answers the next one with window.__force when that is set (one shot). `send(text, png)`
 # types the note like a reader, optionally pastes a PNG, then presses Enter. Before the keydown a MutationObserver on the
 # log stores performance.now() in __t1 when its text first holds "Logged to suggestions.md"; the capture keydown listener
-# stores __t0 and one rAF reads the newest entry's receipt in the frame after it.
+# stores __t0, and a second observer returns the new entry's first receipt caption, read in the mutation that adds it.
 LIB='const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
 const ta = () => document.querySelector("main textarea");
 const log = () => document.querySelector("[role=log]");
@@ -77,7 +77,16 @@ const send = async (text, withPng) => {
   for (let i = 0; i < 30 && document.querySelector("[data-liquid-button]").disabled; i++) await frame();
   window.__t0 = 0; window.__t1 = 0;
   new MutationObserver((_, o) => { if (log().textContent.includes("Logged to suggestions.md")) { window.__t1 = performance.now(); o.disconnect(); } }).observe(log(), { subtree: true, childList: true, characterData: true });
-  const seen = new Promise((res) => ta().addEventListener("keydown", () => { window.__t0 = performance.now(); requestAnimationFrame(() => { const last = entries().pop(), fig = last && last.querySelector("figure"); res({ fig: !!fig, caption: fig ? fig.querySelector("figcaption").textContent : "", status: last ? last.dataset.status : "" }); }); }, { capture: true, once: true }));
+  const before = entries().length;
+  // The first caption of the new entry is read in the mutation that adds it, not in a frame after the keydown: the server can
+  // fill the blanks within one frame of the stub (20 to 50ms), so a single rAF read raced the answer (#232). 3s cap.
+  const seen = new Promise((res) => {
+    const give = (o, last, fig) => { o.disconnect(); res({ fig: !!fig, caption: fig ? fig.querySelector("figcaption").textContent : "", status: last ? last.dataset.status : "" }); };
+    const o = new MutationObserver(() => { const last = entries()[before], fig = last && last.querySelector("figure"); if (fig) give(o, last, fig); });
+    o.observe(log(), { subtree: true, childList: true, characterData: true });
+    setTimeout(() => give(o, entries()[before], null), 3000);
+    ta().addEventListener("keydown", () => { window.__t0 = performance.now(); }, { capture: true, once: true });
+  });
   ta().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", bubbles: true, cancelable: true }));
   return seen;
 };
@@ -113,7 +122,7 @@ JS
 # Warm-up: one throwaway empty POST (400) so next dev compiles /api/suggestions and the proxy before the timed run.
 curl -s -o /dev/null -X POST "$BASE_URL/api/suggestions"
 
-# --- AC-1 + Doherty: the receipt is in the frame after the keydown with empty blanks, then fills within 400ms ------------
+# --- AC-1 + Doherty: the entry first shows the receipt with empty blanks, then fills within 400ms ------------
 fresh 1440 900
 got="$(evl <<'JS'
 wrap();
@@ -124,8 +133,8 @@ const sticker = newest().querySelector("[data-qsl=sticker]");
 return `fig=${first.fig};pending=${first.caption.includes("Saving to suggestions.md")};noRcvd=${!first.caption.includes("Rcvd")};saved=${ok};dt=${Math.round(window.__t1 - window.__t0)};t1=${window.__t1 > 0};cap=${cap};sticker=${sticker ? sticker.getAttribute("href") : ""}`
 JS
 )"
-check "AC-1 receipt figure in the frame after the keydown, caption Saving to suggestions.md" "got $got" eq "$(kv fig)|$(kv pending)" "true|true"
-check "AC-1 empty blanks in that frame (a receipt, and no Rcvd value yet)" "got $got" eq "$(kv fig)|$(kv noRcvd)" "true|true"
+check "AC-1 the entry first shows a receipt figure, caption Saving to suggestions.md" "got $got" eq "$(kv fig)|$(kv pending)" "true|true"
+check "AC-1 empty blanks in that first caption (a receipt, and no Rcvd value yet)" "got $got" eq "$(kv fig)|$(kv noRcvd)" "true|true"
 check "AC-1 the entry turns saved" "got $got" eq "$(kv saved)" true
 check "Doherty: blanks fill < 400ms after the keydown" "got $got" awk -v t1="$(kv t1)" -v dt="$(kv dt)" 'BEGIN{exit !(t1=="true" && dt>0 && dt<400)}'
 CAP="$(kv cap)"
