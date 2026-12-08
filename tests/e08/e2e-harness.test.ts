@@ -67,3 +67,15 @@ describe('e06-response.sh empty-got diagnostics (issue 353)', () => {
     expect(freshFn).not.toMatch(/\$EVERR[^.]/);
   });
 });
+
+describe('uj-4.sh browser warm-up (issues 329, 354)', () => {
+  const sh = read('tests/e2e/uj-4.sh');
+  const warm = /# warm-up by browser[\s\S]*?\n\s*h0=/.exec(sh)?.[0] ?? '';
+
+  it('prints one FAIL warm-up line when the rail click did not reach /suggestions', () => {
+    const afterWait = warm.slice(warm.indexOf('\n', warm.lastIndexOf('ab wait'))); // the lines after the last wait
+    expect(warm).not.toBe('');
+    expect(afterWait).toContain('location.pathname');
+    expect(afterWait).toMatch(/check "warm-up|FAIL warm-up/);
+  });
+});
