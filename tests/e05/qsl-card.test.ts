@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import QslCard, { endCaption, endLabel } from '../../src/components/art/qsl/qsl-card';
 import { endCardLayout } from '../../src/components/art/qsl/end-card-art';
+import { generatedCss } from '../e02/tailwind-css';
 import { DIE_CUT_FILL, PEN_STROKE, PRINT_FILL, RULE_STROKE, STOCKS } from '../../src/components/art/qsl/stock';
 
 const END = { callLetters: 'SDE', member: 1, of: 3, date: '2026-12-05', minutes: 6, sticker: '/stickers/hello-280@2x.webp' } as const;
@@ -24,6 +25,11 @@ describe('qsl', () => {
     }
     expect(endLabel(END)).toBe(label);
     expect(endCaption(END)).toBe(text(caption).trim());
+  });
+
+  it('caption sits 10.5px under the card, the reference figcaption margin (sourcetms.md:194, issue 236)', async () => {
+    const classes = html().match(/<figcaption class="([^"]*)"/)?.[1] ?? '';
+    expect(await generatedCss(classes)).toMatch(/margin-top:\s*10\.5px/);
   });
 
   it('colour set is ink pen cream stock', () => {
