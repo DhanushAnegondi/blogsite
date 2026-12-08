@@ -20,7 +20,6 @@ describe('figure larger view', () => {
     expect(attr(button, 'popovertarget')).toBeTruthy();
     expect(attr(button, 'popovertarget')).toBe(attr(panel, 'id'));
     expect(attr(panel, 'popover')).toBe('auto');
-    expect(attr(panel, 'tabindex')).toBe('-1'); // a click on the backdrop must leave focus in the panel, or it does not return
   });
 
   it('keeps the inline image lazy with its own width and height, and puts a second copy in the panel', () => {
@@ -41,12 +40,15 @@ describe('figure larger view', () => {
     expect(Number(attr(big, 'height')) / Number(attr(big, 'width'))).toBeCloseTo(557 / 717, 2);
   });
 
-  it('has a close button that targets the panel and takes focus when it opens', () => {
+  it('has a Close button and a full-size scrim button that hide the panel; Close takes focus when it opens', () => {
     const m = figure();
-    const close = tags(m, 'button')[1];
-    expect(attr(close, 'popovertarget')).toBe(attr(tags(m, 'button')[0], 'popovertarget'));
-    expect(attr(close, 'popovertargetaction')).toBe('hide');
+    const [opener, scrim, close] = tags(m, 'button');
+    for (const hide of [scrim, close]) {
+      expect(attr(hide, 'popovertarget')).toBe(attr(opener, 'popovertarget'));
+      expect(attr(hide, 'popovertargetaction')).toBe('hide');
+    }
     expect(close).toMatch(/\sautofocus/);
+    expect(attr(scrim, 'tabindex')).toBe('-1'); // a click on the scrim is a click on a button, so focus stays in the panel and goes back
   });
 
   it('leaves a figure with no image as a plain figure', () => {
