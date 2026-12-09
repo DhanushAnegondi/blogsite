@@ -3,11 +3,15 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearContentCache, getArticles, contentRoot } from '../../src/content/index';
-import { INDEX_LIMIT_BYTES, buildSearchIndex, indexBytes, serializeIndex } from '../../src/search/build-index';
+import { buildSearchIndex } from '../../src/search/build-index';
 import type { SearchRecord } from '../../src/search/types';
 import { GET, dynamic } from '../../app/search-index.json/route';
 
 const fixtures = path.resolve(__dirname, '../fixtures/index-content');
+/** E03-REQ-15: 200 KB raw. Read as 200,000 bytes, the stricter of the two readings of "KB". */
+const INDEX_LIMIT_BYTES = 200_000;
+/** The raw size of the serialized index in UTF-8 bytes (not characters: CJK text is 3 bytes a character). */
+const indexBytes = (json: string): number => Buffer.byteLength(json, 'utf8');
 const tmpRoots: string[] = [];
 beforeEach(() => clearContentCache());
 afterEach(() => vi.unstubAllEnvs());
@@ -135,7 +139,7 @@ describe('search index', () => {
       { slug: 'hush-draft', title: 'Zebra-draft-title', status: 'draft', body: '## Zebra-draft-heading\n\nZebra-draft-body.' },
       { slug: 'not-humanized', title: 'Zebra-unhumanized-title', humanized: false, body: 'Zebra-unhumanized-body.' },
     ]);
-    const json = serializeIndex(buildSearchIndex(root));
+    const json = JSON.stringify(buildSearchIndex(root));
     expect(of(JSON.parse(json).records, 'article').map((r: SearchRecord) => r.slug)).toEqual(['live-one']);
     for (const leak of ['hush-draft', 'not-humanized', 'Zebra']) expect(json).not.toContain(leak);
     // Private source material never enters a record.
@@ -148,9 +152,9 @@ describe('search index', () => {
       { slug: 'two', body: BATCH, date: '2026-11-12' },
       { slug: 'three', body: 'No headings.', date: '2026-11-01' },
     ]);
-    const first = serializeIndex(buildSearchIndex(root));
+    const first = JSON.stringify(buildSearchIndex(root));
     clearContentCache();
-    expect(serializeIndex(buildSearchIndex(root))).toBe(first);
+    expect(JSON.stringify(buildSearchIndex(root))).toBe(first);
     expect(of(JSON.parse(first).records, 'article').map((r: SearchRecord) => r.slug)).toEqual(['one', 'two', 'three']); // same date: slug order
   });
 
@@ -173,7 +177,7 @@ describe('search index', () => {
     it('unicode survives, anchors still equal the loader ids', () => {
       const body = '## Café au lait\n\nCrème brûlée 日本語 テキスト.\n\n## 日本語の見出し\n\nÜber naïve — “quotes” and an emoji 🙂.';
       const root = site([{ slug: 'uni', title: 'Ünïcode ✓', body }]);
-      const index = JSON.parse(serializeIndex(buildSearchIndex(root))) as { records: SearchRecord[] };
+      const index = JSON.parse(JSON.stringify(buildSearchIndex(root))) as { records: SearchRecord[] };
       const headings = of(index.records, 'heading');
       expect(headings.map((h) => h.anchor)).toEqual(getArticles(root)[0].headings.map((h) => h.id));
       expect(headings.map((h) => [h.title, h.text])).toEqual([
@@ -203,7 +207,7 @@ describe('search index', () => {
     it('a very long body is kept whole and counted in bytes, not characters', () => {
       const body = `## Long\n\n${'日'.repeat(70_000)}`; // 70,000 characters, 210,000 UTF-8 bytes
       const index = buildSearchIndex(site([{ slug: 'long', body }]));
-      const json = serializeIndex(index);
+      const json = JSON.stringify(index);
       expect(of(index.records, 'article')[0].text.length).toBeGreaterThan(70_000);
       expect(json.length).toBeLessThan(INDEX_LIMIT_BYTES * 2);
       expect(indexBytes(json)).toBeGreaterThan(INDEX_LIMIT_BYTES);
@@ -214,12 +218,12 @@ describe('search index', () => {
   it('size limit', () => {
     // The real content/ once it holds an Article, the committed fixture until then (E03-REQ-15).
     const root = getArticles(contentRoot()).length > 0 ? contentRoot() : fixtures;
-    const bytes = indexBytes(serializeIndex(buildSearchIndex(root)));
+    const bytes = indexBytes(JSON.stringify(buildSearchIndex(root)));
     expect(bytes).toBeLessThanOrEqual(INDEX_LIMIT_BYTES);
     expect(INDEX_LIMIT_BYTES).toBeLessThanOrEqual(200 * 1024);
     // The check itself notices an index over the cap.
     const fat = site([{ slug: 'fat', body: `${'word '.repeat(45_000)}` }]);
-    expect(indexBytes(serializeIndex(buildSearchIndex(fat)))).toBeGreaterThan(INDEX_LIMIT_BYTES);
+    expect(indexBytes(JSON.stringify(buildSearchIndex(fat)))).toBeGreaterThan(INDEX_LIMIT_BYTES);
   });
 
   describe('route', () => {
@@ -228,7 +232,7 @@ describe('search index', () => {
       vi.stubEnv('CONTENT_DIR', fixtures);
       const res = await GET();
       expect(res.headers.get('content-type')).toMatch(/^application\/json/);
-      expect(await res.text()).toBe(serializeIndex(buildSearchIndex(fixtures)));
+      expect(await res.text()).toBe(JSON.stringify(buildSearchIndex(fixtures)));
     });
   });
 });

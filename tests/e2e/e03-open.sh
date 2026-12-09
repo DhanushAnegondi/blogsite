@@ -50,7 +50,7 @@ closed_state() { ev "const d=document.querySelector('[data-palette-dialog]');ret
 spacer() { ev "document.getElementById('fx-spacer')?.remove();const d=document.createElement('div');d.id='fx-spacer';d.style.height='4000px';document.querySelector('main').append(d);return 'ok'" >/dev/null; }
 
 # --- AC-1: Ctrl+K on every route, input focused, modal (Jakob, Fitts) ------------------------------------------------------
-for route in / /about /no-such-page /lab/qsl; do
+for route in / /about /no-such-page; do
   fresh "$route" 1280 800
   ab press Control+k >/dev/null 2>&1
   until_open >/dev/null

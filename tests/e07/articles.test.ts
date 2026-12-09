@@ -279,8 +279,8 @@ const slugs = existsSync(path.join(root, 'writing')) ? readdirSync(path.join(roo
 
 describe.skipIf(slugs.length === 0)('articles content', () => {
   const resultsDir = process.env.RESULTS_DIR ?? 'results';
-  // shortcut: results/ is local (allow-list), so CI checks the humanized date only; the fact-check step runs it locally with RESULTS_DIR
-  const humanizerDir = process.env.CI && !existsSync(resultsDir) ? null : resultsDir;
+  // shortcut: results/ is local (allow-list), so CI and fresh clones check the humanized date only; the fact-check step runs it locally with RESULTS_DIR
+  const humanizerDir = existsSync(resultsDir) ? resultsDir : null;
   for (const name of slugs) {
     const slug = name.replace(/\.mdx?$/, '');
     it(slug, () => {

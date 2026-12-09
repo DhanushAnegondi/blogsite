@@ -72,29 +72,10 @@ describe('#151 -> #177 rail current route and the dot plate fade (E01-REQ-31)', 
 });
 
 describe('#140 harness routes read ENABLE_E2E_ROUTES per request', () => {
-  const guarded = walk('app').filter((f) => f.endsWith('/page.tsx') && read(f).includes('ENABLE_E2E_ROUTES'));
-  it('finds the harness pages', () => {
-    expect(guarded.sort()).toEqual([
-      'app/e2e-tooltip/page.tsx',
-      'app/icons-lab/page.tsx',
-      'app/lab/art/page.tsx',
-      'app/lab/error/page.tsx',
-      'app/lab/loader/[ms]/page.tsx',
-      'app/lab/qsl/page.tsx',
-      'app/lab/rise/page.tsx',
-      'app/lab/theme/page.tsx',
-    ]);
-  });
-  it.each(guarded)('%s is force-dynamic, so a production start reads the env', (f) => {
-    expect(read(f)).toMatch(/export const dynamic = 'force-dynamic';/);
-  });
-  it('the shell renders every guarded route bare', () => {
-    const list = read('src/components/shell/shell.tsx').match(/const HARNESS = \[([^\]]+)\]/)![1];
-    const bare = [...list.matchAll(/'([^']+)'/g)].map((m) => m[1]);
-    for (const f of guarded) {
-      const route = '/' + f.replace(/^app\//, '').replace(/\/page\.tsx$/, '');
-      expect(bare.some((p) => route === p || route.startsWith(`${p}/`)), route).toBe(true);
-    }
+  it('app/lab/layout.tsx guards every /lab page and is force-dynamic, so a production start reads the env', () => {
+    const layout = read('app/lab/layout.tsx');
+    expect(layout).toContain("process.env.NODE_ENV === 'production' && process.env.ENABLE_E2E_ROUTES !== '1'");
+    expect(layout).toMatch(/export const dynamic = 'force-dynamic';/);
   });
 });
 
@@ -102,11 +83,5 @@ describe('#158 -> #177 the left column is the 64px year column', () => {
   const src = read('src/components/shell/index-row.tsx');
   it('is 64px, then a 14px glyph column', () => {
     expect(src).toMatch(/ grid-cols-\[64px_14px_/);
-  });
-});
-
-describe('#161 the "no horizontal scroll" e2e checks ignore the scrollbar gutter', () => {
-  it.each(['tests/e2e/e01-index.sh', 'tests/e2e/e01-plate.sh'])('%s never compares scrollWidth with clientWidth for equality', (f) => {
-    expect(read(f)).not.toMatch(/scrollWidth\s*===?\s*(document\.documentElement\.)?clientWidth/);
   });
 });

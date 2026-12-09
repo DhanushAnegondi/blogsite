@@ -1,8 +1,8 @@
 import QslCard from '../art/qsl/qsl-card';
-import AIResponse from '../vendor/smoothui/ai-response';
+import { stickerSrc, type StickerId } from '../art/sticker';
 import type { Entry } from './thread';
 
-const REACTIONS = ['nice', 'yay', 'sweet', 'wow'];
+const REACTIONS: StickerId[] = ['nice', 'yay', 'sweet', 'wow'];
 const pad = (n: number) => String(n).padStart(2, '0');
 
 // The slot under a message: the receipt stub shows at once with empty blanks, fills from the server's answer, and on a
@@ -17,10 +17,10 @@ export default function Response({ entry, onRetry }: { entry: Entry; onRetry: ()
   // An answer without a heading leaves the blanks empty rather than handing the receipt a value it would reject.
   const heading = entry.saved?.heading || undefined;
   const minute = Number(heading?.slice(14, 16));
-  const sticker = heading ? `/stickers/${REACTIONS[minute % 4]}-56@2x.webp` : undefined;
+  const sticker = heading ? stickerSrc(REACTIONS[minute % 4], 56, 2) : undefined;
 
   return (
-    <AIResponse className="mt-3 focus-visible:-outline-offset-2">
+    <div role="status" tabIndex={-1} className="mt-3 flex w-full max-w-[560px] flex-col focus-visible:-outline-offset-2">
       <QslCard
         variant="receipt"
         date={date}
@@ -46,6 +46,6 @@ export default function Response({ entry, onRetry }: { entry: Entry; onRetry: ()
           </button>
         </div>
       )}
-    </AIResponse>
+    </div>
   );
 }

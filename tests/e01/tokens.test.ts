@@ -1,7 +1,6 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { cn } from '../../src/lib/cn';
 import { prefersReducedMotion, REDUCED_MOTION_QUERY } from '../../src/motion/reduced';
 import { DUR, EASE, EASE_CSS } from '../../src/motion/tokens';
 
@@ -155,15 +154,6 @@ describe('reduced motion helper', () => {
     } finally {
       delete g.window;
     }
-  });
-});
-
-describe('cn', () => {
-  it('merges classes and keeps both a type-role size and a colour', () => {
-    expect(cn('px-2', false, 'px-4')).toBe('px-4');
-    expect(cn('text-ui', 'text-text-secondary')).toBe('text-ui text-text-secondary');
-    expect(cn('text-ui', 'text-meta')).toBe('text-meta');
-    expect(cn('rounded-tile', 'rounded-row')).toBe('rounded-row');
   });
 });
 

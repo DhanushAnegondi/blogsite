@@ -2,15 +2,10 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
 // Dev-only harness for tests/e2e/e05-loader.sh (#38): a page that answers after `ms` milliseconds, so the loader's
-// 300ms gate, 180ms hold and exit can be timed on the server's clock. Like every /lab route it renders bare (no rail);
-// the rail and top-bar checks run on the real routes. A production build answers 404 unless ENABLE_E2E_ROUTES=1,
-// read per request.
-export const dynamic = 'force-dynamic';
-
+// 300ms gate, 180ms hold and exit can be timed on the server's clock. The /lab layout guards it in production.
 const DELAYS = [0, 50, 300];
 
 export default async function LoaderLab({ params }: { params: Promise<{ ms: string }> }) {
-  if (process.env.NODE_ENV === 'production' && process.env.ENABLE_E2E_ROUTES !== '1') notFound();
   const ms = Number((await params).ms);
   if (!Number.isInteger(ms) || ms < 0 || ms > 5000) notFound();
   await new Promise((resolve) => setTimeout(resolve, ms));

@@ -18,5 +18,4 @@ export const seriesSchema = z
   .strict();
 
 export type SeriesFrontmatter = z.infer<typeof seriesSchema>;
-export type SeriesMember = SeriesFrontmatter['members'][number];
 export type Stock = (typeof STOCKS)[number];

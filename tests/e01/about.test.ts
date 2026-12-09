@@ -51,13 +51,13 @@ describe('about.mdx (E01-REQ-14)', () => {
 
 describe('render error fallback (E01-REQ-33)', () => {
 
-  it('error.tsx is a client boundary with the calm line, a reload control and an index link', () => {
-    const error = read('app/error.tsx');
-    expect(error.startsWith("'use client'")).toBe(true);
-    expect(error).toContain('This page broke while loading');
-    expect(error).toMatch(/Reload/);
-    expect(error).toMatch(/href="\/"/);
-    expect(error).toMatch(/Go to the index/);
+  it('error.tsx is a client boundary; the shared block has the calm line, a reload control and an index link', () => {
+    expect(read('app/error.tsx').startsWith("'use client'")).toBe(true);
+    const block = read('src/components/shell/render-error.tsx');
+    expect(block).toContain('This page broke while loading');
+    expect(block).toMatch(/Reload/);
+    expect(block).toMatch(/href="\/"/);
+    expect(block).toMatch(/Go to the index/);
   });
 
   it('global-error.tsx renders its own html and body (the root layout is gone when it shows)', () => {
@@ -65,23 +65,22 @@ describe('render error fallback (E01-REQ-33)', () => {
     expect(globalError.startsWith("'use client'")).toBe(true);
     expect(globalError).toMatch(/<html[\s>]/);
     expect(globalError).toMatch(/<body[\s>]/);
-    expect(globalError).toContain('This page broke while loading');
-    expect(globalError).toMatch(/href="\/"/);
+    expect(globalError).toContain('<RenderError />');
   });
 
   it('neither shows the error message or stack (no stack trace in production)', () => {
-    for (const src of [read('app/error.tsx'), read('app/global-error.tsx')]) {
+    for (const src of [read('app/error.tsx'), read('app/global-error.tsx'), read('src/components/shell/render-error.tsx')]) {
       expect(src).not.toMatch(/error\.(message|stack)/);
     }
   });
 
   it('uses no 600/700 weights (design.md: hierarchy by 400/500 and colour)', () => {
-    for (const src of [read('app/error.tsx'), read('app/global-error.tsx'), read('app/about/page.tsx')]) {
+    for (const src of [read('app/error.tsx'), read('app/global-error.tsx'), read('src/components/shell/render-error.tsx'), read('app/about/page.tsx')]) {
       expect(src).not.toMatch(/font-(semibold|bold|extrabold|black)/);
     }
   });
 
   it('the dev-only lab route is gated like the other labs', () => {
-    expect(read('app/lab/error/page.tsx')).toContain("process.env.NODE_ENV === 'production' && process.env.ENABLE_E2E_ROUTES !== '1'");
+    expect(read('app/lab/layout.tsx')).toContain("process.env.NODE_ENV === 'production' && process.env.ENABLE_E2E_ROUTES !== '1'");
   });
 });

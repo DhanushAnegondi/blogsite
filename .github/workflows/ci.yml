@@ -25,18 +25,16 @@ jobs:
         run: npm run lint
       - name: Typecheck
         run: npm run typecheck
-      - name: Test
-        run: npm test
       - name: Build
         run: npm run build
       - name: First-load JS budget (AD-11)
         run: |
           bash tests/firstload.sh . index
           bash tests/firstload.sh . about
-      - name: Raw-sticker guard on the build output
+      - name: Test
         env:
           GUARD_REQUIRE_BUILD: '1'
-        run: npm run test:guard
+        run: npm test
       - name: Audit runtime dependencies
         run: npm audit --omit=dev --audit-level=high
       - name: Smoke-test every public route

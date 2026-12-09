@@ -13,7 +13,7 @@ export type Row = SearchRecord | Action;
 export type Group = { label: 'Articles' | 'Headings' | 'Series' | 'Actions'; items: Row[] };
 export type Status = 'loading' | 'failed' | 'ready';
 
-export const SWITCH_THEME: Action = { kind: 'action', title: 'Switch theme' };
+const SWITCH_THEME: Action = { kind: 'action', title: 'Switch theme' };
 
 /** The trust boundary: anything but a v1 index with a records array throws, so a bad body never reaches render. */
 export function parseIndex(json: unknown): SearchIndex {

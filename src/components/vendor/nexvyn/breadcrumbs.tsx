@@ -1,7 +1,7 @@
 // Source: https://ui.nexvyn.dev/r/breadcrumbs.json | Licence: free for personal and commercial use, no attribution (nexvyn site terms) | Installed: 2026-12-06 | Local change: modified 2026-12-06 (restyled to site tokens: gray ramp, text-ui, 150ms colour on the site curve, global focus ring, 44px hit area; hover sound, accent colour, count-based collapse, sizes and JSON-LD removed; the last crumb is a link with aria-current; the last label truncates in the middle; imports cn relatively); modified 2026-12-07 (chevron gets 6px each side so a crumb's focus ring, which reaches 4px past its box, never covers it, issue 192).
 import Link from 'next/link';
 import type { HTMLAttributes } from 'react';
-import { cn } from '../../../lib/cn';
+import { clsx } from 'clsx';
 
 export interface BreadcrumbItem {
   label: string;
@@ -63,14 +63,14 @@ export function Breadcrumbs({ items, className, 'aria-label': ariaLabel = 'Bread
           return (
             <li
               key={`${i}-${item.href}`}
-              className={cn('flex items-center text-ui', i === 0 && 'shrink-0', last ? 'min-w-0 max-md:flex-1' : i > 0 && 'min-w-0 max-md:max-w-[40%]')}
+              className={clsx('flex items-center text-ui', i === 0 && 'shrink-0', last ? 'min-w-0 max-md:flex-1' : i > 0 && 'min-w-0 max-md:max-w-[40%]')}
             >
               <Link
                 href={item.href}
                 title={item.title ?? item.label}
                 aria-current={last ? 'page' : undefined}
                 data-press
-                className={cn(
+                className={clsx(
                   'flex min-h-11 min-w-11 items-center rounded-sm px-2 transition-colors',
                   last ? 'text-text' : 'text-text-secondary hover:text-text',
                 )}

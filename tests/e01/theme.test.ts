@@ -57,15 +57,13 @@ describe('error shells keep the stored theme (#145)', () => {
     expect(el.dataset.theme).toBe('light');
   });
 
-  it('both error shells call it before paint', () => {
-    for (const file of ['app/error.tsx', 'app/global-error.tsx']) {
-      const src = root(file);
-      expect(src, file).toContain("import { applyStoredTheme } from '../src/components/shell/theme-script'");
-      expect(src, file).toMatch(/useLayoutEffect\(\s*applyStoredTheme\s*,\s*\[\]\s*\)/);
-    }
+  it('the shared error block calls it before paint', () => {
+    const src = root('src/components/shell/render-error.tsx');
+    expect(src).toContain("import { applyStoredTheme } from './theme-script'");
+    expect(src).toMatch(/useLayoutEffect\(\s*applyStoredTheme\s*,\s*\[\]\s*\)/);
   });
 
   it('the theme script text lives in one module', () => {
-    for (const file of ['app/layout.tsx', 'app/error.tsx', 'app/global-error.tsx']) expect(root(file), file).not.toMatch(/localStorage\.getItem/);
+    for (const file of ['app/layout.tsx', 'app/error.tsx', 'app/global-error.tsx', 'src/components/shell/render-error.tsx']) expect(root(file), file).not.toMatch(/localStorage\.getItem/);
   });
 });

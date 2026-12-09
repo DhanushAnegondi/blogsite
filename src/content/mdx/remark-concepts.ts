@@ -6,7 +6,7 @@ import { toString } from 'mdast-util-to-string';
 import type { MdxJsxAttribute } from 'mdast-util-mdx-jsx';
 import { visit } from 'unist-util-visit';
 import type { VFile } from 'vfile';
-import { getConcepts, type Concept } from '../concepts';
+import { getConcepts, type Concept } from '../index';
 
 const CARRIED = ['term', 'summary', 'source', 'more'] as const;
 const LISTED_IDS = 8;

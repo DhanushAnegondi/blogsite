@@ -68,8 +68,8 @@ describe('stickers', () => {
     expect(rawReferences(join(root, 'public'))).toEqual([]);
   });
 
-  // `npm test` runs before Build on CI, so .next is only scanned when it exists. `npm run test:guard` runs after
-  // Build with GUARD_REQUIRE_BUILD=1, where a missing build fails instead of passing with nothing to scan.
+  // Locally .next is only scanned when it exists. CI runs `npm test` after Build with GUARD_REQUIRE_BUILD=1,
+  // where a missing build fails instead of passing with nothing to scan.
   // .next/cache is the build cache, never shipped; every other file under .next is scanned.
   const requireBuild = process.env.GUARD_REQUIRE_BUILD === '1';
   it.skipIf(!requireBuild && !existsSync(nextDir))('no raw sticker reference in the build output', () => {

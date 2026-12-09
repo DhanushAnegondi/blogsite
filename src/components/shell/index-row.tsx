@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import type { Article } from '../../content';
-import { useRiseOnEnter } from '../../motion/rise';
-import type { StickerId } from '../art/sticker';
+import { riseRef } from '../../motion/rise';
+import { stickerSrc, type StickerId } from '../art/sticker';
 
 /** One index row as plain data, so the server page builds it once and the client list only renders it. */
 export type IndexRowData = {
@@ -49,10 +49,9 @@ export function buildIndexRows(articles: Article[]): IndexRowData[] {
 export function IndexRow({ row }: { row: IndexRowData }) {
   // The rise transforms the link itself, never a wrapper: a transformed ancestor becomes its offsetParent, and the
   // highlight plate reads offsetTop.
-  const rise = useRiseOnEnter();
   return (
     <Link
-      ref={rise}
+      ref={riseRef}
       href={row.href}
       data-index-row={row.slug}
       data-route-title={row.title}
@@ -67,7 +66,7 @@ export function IndexRow({ row }: { row: IndexRowData }) {
       </span>
       <img
         data-index-glyph
-        src={`/stickers/${row.sticker}-56@1x.webp`}
+        src={stickerSrc(row.sticker, 56)}
         width={14}
         height={14}
         alt=""

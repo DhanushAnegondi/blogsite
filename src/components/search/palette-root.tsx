@@ -6,6 +6,7 @@
 // one overlay). The palette itself (palette.tsx) arrives by import() when the browser is idle or on the first open
 // (AD-11); until then this renders nothing. Once loaded it stays mounted and only `open` changes.
 import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react';
+import { whenIdle } from '../../motion/idle';
 import { onPaletteOpen, openPalette } from '../../lib/palette-bus';
 import { keyHint } from '../shell/key-hint';
 import type { PaletteProps } from './palette';
@@ -82,15 +83,8 @@ export default function PaletteRoot(props: PaletteRootProps) {
       void load();
     });
     document.addEventListener('keydown', onKey);
-    // Preload when idle, so the first open does not wait on the network. Safari has no requestIdleCallback.
-    let cancelIdle: () => void;
-    if ('requestIdleCallback' in window) {
-      const id = window.requestIdleCallback(() => void load(), { timeout: 3000 });
-      cancelIdle = () => window.cancelIdleCallback(id);
-    } else {
-      const id = setTimeout(() => void load(), 1500);
-      cancelIdle = () => clearTimeout(id);
-    }
+    // Preload when idle, so the first open does not wait on the network.
+    const cancelIdle = whenIdle(() => void load(), 3000, 1500);
     return () => {
       alive = false;
       offBus();

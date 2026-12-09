@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useRiseOnEnter } from '../../motion/rise';
-import type { StickerId } from '../art/sticker';
+import { riseRef } from '../../motion/rise';
+import { stickerSrc, type StickerId } from '../art/sticker';
 
 /** One series member as plain data, so the server page builds it once and the client list only renders it. */
 export type MemberRow = {
@@ -24,7 +24,6 @@ const ROW =
 
 // The rise transforms each row element itself, never its <li>: same rule as shell/index-row.tsx.
 export default function MemberList({ rows }: { rows: MemberRow[] }) {
-  const rise = useRiseOnEnter();
   if (rows.length === 0) return null;
   return (
     <ol>
@@ -43,9 +42,9 @@ export default function MemberList({ rows }: { rows: MemberRow[] }) {
         return (
           <li key={row.key}>
             {row.href ? (
-              <Link ref={rise} href={row.href} data-series-member data-press className={`${ROW} text-text`}>
+              <Link ref={riseRef} href={row.href} data-series-member data-press className={`${ROW} text-text`}>
                 <img
-                  src={`/stickers/${row.sticker}-56@1x.webp`}
+                  src={stickerSrc(row.sticker!, 56)}
                   width={14}
                   height={14}
                   alt=""
@@ -58,7 +57,7 @@ export default function MemberList({ rows }: { rows: MemberRow[] }) {
                 {of}
               </Link>
             ) : (
-              <div ref={rise} data-series-member data-planned className={`${ROW} text-gray-11`}>
+              <div ref={riseRef} data-series-member data-planned className={`${ROW} text-gray-11`}>
                 <span data-status aria-hidden="true" className="block size-[14px] rounded-[3px] border border-dashed border-in-progress" />
                 <span className="truncate">{row.title}</span>
                 {of}

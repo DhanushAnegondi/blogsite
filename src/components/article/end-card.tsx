@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { Article, Series } from '../../content';
 import QslCard from '../art/qsl/qsl-card';
+import { stickerSrc } from '../art/sticker';
 import { nextRead } from './next-read';
 
 export interface EndCardProps {
@@ -32,7 +33,7 @@ export default function EndCard({ article, articles, series }: EndCardProps) {
         of={of}
         date={article.date}
         minutes={article.readMinutes}
-        sticker={`/stickers/${article.sticker}-280@2x.webp`}
+        sticker={stickerSrc(article.sticker, 280, 2)}
         handle={own.title}
         remarks={endOfSeries ? 'END OF SERIES' : next?.title}
       />

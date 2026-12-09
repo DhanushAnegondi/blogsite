@@ -10,8 +10,7 @@
  */
 import { z } from 'zod';
 
-export const FILL_NAMES = ['lilac', 'orange', 'pink', 'lime', 'cyan', 'butter', 'violet', 'red', 'mustard'] as const;
-export type FillName = (typeof FILL_NAMES)[number];
+const FILL_NAMES = ['lilac', 'orange', 'pink', 'lime', 'cyan', 'butter', 'violet', 'red', 'mustard'] as const;
 
 const entrySchema = z
   .object({

@@ -13,13 +13,21 @@
  */
 import alfaJson from './glyphs/alfa-slab.json' with { type: 'json' };
 import emsJson from './glyphs/ems-casual-hand.json' with { type: 'json' };
-import type { GlyphTable } from './pipeline/glyphs.ts';
 
-export type { GlyphTable };
+export type Glyph = { adv: number; d: string };
+export type GlyphTable = {
+  face: string;
+  style: 'fill' | 'stroke';
+  source: string;
+  unitsPerEm: number;
+  ascent: number;
+  descent: number;
+  glyphs: Record<string, Glyph>;
+};
 export const alfa: GlyphTable = alfaJson as GlyphTable;
 export const ems: GlyphTable = emsJson as GlyphTable;
 
-export type Lettering = {
+type Lettering = {
   /** One SVG path string; empty for an empty text. */
   d: string;
   /** Sum of glyph advances, scaled to `size`. */

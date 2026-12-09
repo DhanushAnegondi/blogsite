@@ -14,7 +14,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type ComponentPropsWithoutRef,
   type FocusEvent,
   type PointerEvent,
   type ReactNode,
@@ -271,26 +270,3 @@ export function useTooltip({ label, shortcut }: { label: string; shortcut?: stri
     onBlur: () => release(id),
   };
 }
-
-/** A 44px icon-only button with a tooltip. The icon goes in as children and is decorative. */
-export function TooltipButton({
-  label,
-  shortcut,
-  className,
-  children,
-  ...rest
-}: { label: string; shortcut?: string; children: ReactNode } & Omit<ComponentPropsWithoutRef<'button'>, 'aria-label'>) {
-  const props = useTooltip({ label, shortcut });
-  return (
-    <button
-      type="button"
-      {...rest}
-      {...props}
-      data-tooltip-trigger={label}
-      className={`grid size-11 place-items-center rounded-dock-item text-dock-ink transition-colors hover:bg-dock-line hover:text-dock-ink-hover focus-visible:text-dock-ink-hover focus-visible:outline-dock-ink-hover ${className ?? ''}`}
-    >
-      {children}
-    </button>
-  );
-}
-

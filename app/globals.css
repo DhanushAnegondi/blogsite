@@ -209,7 +209,6 @@
 
   --breakpoint-md: 768px;
   --breakpoint-lg: 1024px;
-  --breakpoint-xl: 1200px;
 
   /* One curve, one colour duration for every transition utility (INV-3). */
   --default-transition-timing-function: var(--ease);

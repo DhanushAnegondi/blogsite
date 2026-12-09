@@ -2,10 +2,8 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:f
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { ContentError, clearContentCache, getArticles } from '../../src/content/index';
-import { deriveFromBody } from '../../src/content/headings';
-import { readMinutes } from '../../src/content/readtime';
-import { slugifyHeadings } from '../../src/content/slug';
+import { ContentError, clearContentCache, getArticles, readMinutes } from '../../src/content/index';
+import { deriveFromBody, slugifyHeadings } from '../../src/content/headings';
 
 const fixtures = path.resolve(__dirname, '../fixtures');
 const mdx = (name: string) => readFileSync(path.join(fixtures, 'mdx', name), 'utf8');

@@ -1,14 +1,13 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { ContentError, clearContentCache, getArticles } from '../../src/content/index';
+import { ContentError, clearContentCache, getArticles, getConcepts } from '../../src/content/index';
 
 // E02-REQ-14, #53. Modules are imported lazily so a missing file fails its own tests (RED), not the whole suite.
 const fixtures = path.resolve(__dirname, '../fixtures/content');
-const loadConcepts = () => import('../../src/content/concepts');
 const loadCompile = () => import('../../src/content/mdx/compile');
 
 const ARTICLE = 'content/writing/fixture.mdx';
@@ -141,18 +140,12 @@ describe('concepts', () => {
     expect(err.fields).toEqual(['summary', 'source']);
   });
 
-  it('reads through shared loader', async () => {
-    const src = readFileSync(path.resolve(__dirname, '../../src/content/concepts.ts'), 'utf8');
-    expect(src).toMatch(/import\s*\{[^}]*\breadCollection\b[^}]*\}\s*from\s*'\.\/index'/);
-    expect(src).not.toMatch(/from\s*'(node:)?fs(\/promises)?'/);
-    expect(src).not.toMatch(/\b(readFileSync|readdirSync|existsSync|readFile|readdir)\b/);
-    // and it behaves like the loader: a missing content root is the loader's error, not an empty list
-    const { getConcepts } = await loadConcepts();
+  it('reads through shared loader', () => {
+    // it behaves like the loader: a missing content root is the loader's error, not an empty list
     expect(() => getConcepts(path.join(tmpdir(), 'no-such-root-concepts'))).toThrow(/content root/);
   });
 
-  it('loads the fixture files with the file name as the id', async () => {
-    const { getConcepts } = await loadConcepts();
+  it('loads the fixture files with the file name as the id', () => {
     const all = getConcepts(fixtures);
     expect(all.map((c) => c.id)).toEqual(['backpressure', 'gate', 'watermark']);
     const watermark = all.find((c) => c.id === 'watermark');
@@ -160,8 +153,7 @@ describe('concepts', () => {
     expect(watermark?.file).toMatch(/concepts\/watermark\.md$/);
   });
 
-  it('summary length limit', async () => {
-    const { getConcepts } = await loadConcepts();
+  it('summary length limit', () => {
     expect(getConcepts(root({ 'ok.md': concept({ summary: sentence(280) }) }))[0].summary).toHaveLength(280);
     const bad = root({ 'long.md': concept({ summary: sentence(281) }) });
     const err = (() => { try { getConcepts(bad); } catch (e) { return e; } })() as ContentError;
@@ -171,8 +163,7 @@ describe('concepts', () => {
     expect(err.message).toMatch(/280/);
   });
 
-  it('summary counts characters, not UTF-16 units', async () => {
-    const { getConcepts } = await loadConcepts();
+  it('summary counts characters, not UTF-16 units', () => {
     // 280 emoji are 560 UTF-16 units but 280 characters.
     expect(getConcepts(root({ 'e.md': concept({ summary: '😀'.repeat(280) }) }))).toHaveLength(1);
   });
@@ -180,7 +171,6 @@ describe('concepts', () => {
 
 describe('concepts schema boundaries', () => {
   const fails = async (files: Record<string, string>, field: string, detail: RegExp, file = /\.md$/) => {
-    const { getConcepts } = await loadConcepts();
     const err = (() => { try { getConcepts(root(files)); } catch (e) { return e; } })() as ContentError;
     expect(err, JSON.stringify(files)).toBeInstanceOf(ContentError);
     expect(err.file).toMatch(file);
@@ -226,14 +216,12 @@ describe('concepts schema boundaries', () => {
     await fails({ 'Upper.md': concept() }, 'id', /lower-case/);
   });
 
-  it('a missing concepts folder is an empty list, a missing root is an error', async () => {
-    const { getConcepts } = await loadConcepts();
+  it('a missing concepts folder is an empty list, a missing root is an error', () => {
     expect(getConcepts(root(null))).toEqual([]);
     expect(getConcepts(root({}))).toEqual([]);
   });
 
-  it('ignores files that are not md or mdx', async () => {
-    const { getConcepts } = await loadConcepts();
+  it('ignores files that are not md or mdx', () => {
     expect(getConcepts(root({ 'notes.txt': 'x', 'a.md': concept() })).map((c) => c.id)).toEqual(['a']);
   });
 });

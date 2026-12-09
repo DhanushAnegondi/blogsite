@@ -1,15 +1,8 @@
 // Cleaned stickers from the sticker script (AD-9): public/stickers/<id>-<css>@1x|2x.webp, one file pair per display size.
-export type StickerId =
-  | 'bloom'
-  | 'click-go'
-  | 'gogo'
-  | 'hello'
-  | 'move-it'
-  | 'nice'
-  | 'sweet'
-  | 'wow'
-  | 'yay'
-  | 'zoom';
+// The ids live in the content schema (the cover script runs under plain node, which cannot load this .tsx); a type
+// import is erased, so zod stays out of the client bundle.
+import type { StickerId } from '../../content/schema/article';
+export type { StickerId };
 
 /** CSS widths the sticker script emits. */
 export type StickerSize = 56 | 64 | 72 | 96 | 120 | 160 | 280;
@@ -38,12 +31,15 @@ export const STICKER_TILT: Record<StickerSize, number> = {
   280: -4,
 };
 
+/** The file for one sticker at one display size and pixel density. */
+export const stickerSrc = (id: StickerId, size: number, density: 1 | 2 = 1) => `/stickers/${id}-${size}@${density}x.webp`;
+
 /**
  * A square, pre-sized, decorative image. No shadow: the cream die-cut border is the edge (taste.md). `max-w-none`:
  * preflight's `max-width: 100%` would shrink it inside a shrink-to-fit parent, breaking the size.
  */
 export default function Sticker({ id, size, alt = '', className }: StickerProps) {
-  const file = (density: 1 | 2) => `/stickers/${id}-${size}@${density}x.webp`;
+  const file = (density: 1 | 2) => stickerSrc(id, size, density);
   return (
     <img
       src={file(1)}

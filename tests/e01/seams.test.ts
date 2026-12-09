@@ -43,7 +43,7 @@ describe('seams', () => {
     expect(header).toContain('height:225px');
 
     expect(renderToStaticMarkup(createElement(Sticker, { id: 'zoom', size: 120, alt: 'zoom' }))).toContain('/stickers/zoom-120@1x.webp');
-    expect(renderToStaticMarkup(createElement(RouteLoader, { routeTitle: 'Writing' }))).toBe('');
+    expect(renderToStaticMarkup(createElement(RouteLoader))).toBe('');
     expect(ImageTrailMount.length).toBe(0);
     expect(renderToStaticMarkup(createElement(ImageTrailMount))).toBe('');
     expect(renderToStaticMarkup(createElement(PaletteRoot, {}))).toBe('');

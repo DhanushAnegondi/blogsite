@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 const root = path.resolve(__dirname, '../..');
 const read = (file: string) => readFileSync(path.join(root, file), 'utf8');
 const css = read('app/globals.css');
-const tooltip = read('src/components/ui/tooltip/tooltip.tsx');
+const dock = read('src/components/article/dock.tsx');
 
 const decl = (name: string): string => {
   const m = css.match(new RegExp(`${name}:\s*([^;]+);`));
@@ -38,9 +38,9 @@ const contrast = (a: string, b: string): number => {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 };
 
-/** The ring token a TooltipButton paints: its own `focus-visible:outline-<token>` class, else the global --focus-ring. */
+/** The ring token a dock control paints: its own `outline-<token>` class, else the global --focus-ring. */
 const dockRingToken = (): string => {
-  const cls = tooltip.match(/focus-visible:outline-([a-z-]+)/);
+  const cls = dock.match(/outline-(dock-[a-z-]+)/);
   return cls ? `--${cls[1]}` : '--focus-ring';
 };
 
@@ -51,7 +51,7 @@ describe('dock focus ring contrast (#135)', () => {
   });
 
   for (const theme of ['light', 'dark'] as const) {
-    it(`TooltipButton ring is >= 3:1 against the dock in the ${theme} theme`, () => {
+    it(`dock control ring is >= 3:1 against the dock in the ${theme} theme`, () => {
       const token = dockRingToken();
       const ring = resolve(decl(token), theme);
       const dock = resolve(decl('--dock'), theme);

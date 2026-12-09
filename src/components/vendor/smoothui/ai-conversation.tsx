@@ -1,7 +1,7 @@
-// Source: https://smoothui.dev/r/ai-conversation.json | Licence: MIT (educlopez/smoothui) | Installed: 2026-12-07 | Local change: imports cn from the project helper ../../../lib/cn (was @/lib/utils; no @ alias in vitest); SmoothButton (smooth-button, needs @base-ui/react) replaced by a native <button type="button"> with variant/size/shape props dropped (the restyle stories own the look); issue 77: the content follow is instant (a smooth follow leaves a new message under the fold and un-pins on its first scroll event), a pinKey change pins whatever isPinned says (a send means "I am at the end"), the scroller takes max-h-[inherit] (h-full under a max-height-only parent resolves to auto and never scrolls); the pill is gray-2 on gray-12 with a gray-6 hairline and no shadow, a 28px pill in a 44px hit area, enters in 180ms on the one curve, and its click focuses the newest entry (the pill unmounts once pinned)
+// Source: https://smoothui.dev/r/ai-conversation.json | Licence: MIT (educlopez/smoothui) | Installed: 2026-12-07 | Local change: imports clsx (the project cn helper is gone: no tailwind-merge) (was @/lib/utils; no @ alias in vitest); SmoothButton (smooth-button, needs @base-ui/react) replaced by a native <button type="button"> with variant/size/shape props dropped (the restyle stories own the look); issue 77: the content follow is instant (a smooth follow leaves a new message under the fold and un-pins on its first scroll event), a pinKey change pins whatever isPinned says (a send means "I am at the end"), the scroller takes max-h-[inherit] (h-full under a max-height-only parent resolves to auto and never scrolls); the pill is gray-2 on gray-12 with a gray-6 hairline and no shadow, a 28px pill in a 44px hit area, enters in 180ms on the one curve, and its click focuses the newest entry (the pill unmounts once pinned)
 "use client";
 
-import { cn } from "../../../lib/cn";
+import { clsx } from "clsx";
 import { EASE } from "../../../motion/tokens";
 import { ArrowDown } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
@@ -105,7 +105,7 @@ const AIConversation = ({
   }, [measure]);
 
   return (
-    <div className={cn("relative min-h-0 w-full", className)}>
+    <div className={clsx("relative min-h-0 w-full", className)}>
       <div
         className="max-h-[inherit] overflow-y-auto overscroll-contain"
         onScroll={measure}

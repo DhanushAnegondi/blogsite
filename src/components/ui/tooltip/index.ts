@@ -1,1 +1,1 @@
-export { TooltipGroup, TooltipButton, useTooltip } from './tooltip';
+export { TooltipGroup, useTooltip } from './tooltip';

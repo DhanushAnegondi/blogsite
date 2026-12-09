@@ -1,4 +1,4 @@
-// #19 animated icons: pose table, one-at-a-time registry, markup contract. DOM behaviour is in tests/e2e/e01-icons.sh.
+// #19 animated icons: pose table, one-at-a-time registry, markup contract.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { createElement } from 'react';
@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { DUR } from '../../src/motion/tokens';
 import { ICON_SPECS, ICON_NAMES, NUDGE_MS } from '../../src/components/ui/icons/poses';
-import { claimStage } from '../../src/components/ui/icons/registry';
+import { claimStage } from '../../src/components/ui/icons/icon-motion';
 import { ICONS } from '../../src/components/ui/icons/icons';
 
 const ALLOWED_MS = new Set<number>([DUR.colour, DUR.plate, DUR.reflow]);
@@ -97,7 +97,7 @@ describe('icon markup contract', () => {
 });
 
 describe('icon motion driver (#136)', () => {
-  it('animates through motion/mini so no motion value re-renders a stale pose after end() (see tests/e2e/e01-icons.sh)', () => {
+  it('animates through motion/mini so no motion value re-renders a stale pose after end()', () => {
     const src = readFileSync(path.join(__dirname, '../../src/components/ui/icons/icon-motion.ts'), 'utf8');
     expect(src).toMatch(/import \{ animate \} from 'motion\/mini';/);
     expect(src).not.toMatch(/from 'motion'/);

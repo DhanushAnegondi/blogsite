@@ -4,7 +4,7 @@ import type { Element, Root } from 'hast';
 import { visit } from 'unist-util-visit';
 import type { Heading } from '../headings';
 
-export type RehypeHeadingIdsOptions = { headings: readonly Heading[] };
+type RehypeHeadingIdsOptions = { headings: readonly Heading[] };
 
 const DEPTH: Record<string, 2 | 3 | undefined> = { h2: 2, h3: 3 };
 

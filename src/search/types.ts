@@ -1,7 +1,7 @@
 // The shape of `/search-index.json` (AD-6, format version 1). The palette (#60, #62) reads it, the build writes it.
 
 /** `article`: one per published Article; `heading`: one per h2/h3 of one; `series`: one per Series. */
-export type RecordKind = 'article' | 'heading' | 'series';
+type RecordKind = 'article' | 'heading' | 'series';
 
 export type SearchRecord = {
   kind: RecordKind;
