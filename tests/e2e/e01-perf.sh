@@ -3,8 +3,8 @@
 # Lighthouse desktop run, theme-control response time (Doherty), smooth scroll on real pages (AC-90) and a width x input
 # mode pass (320, 375, 1024, 1440 by mouse, keyboard, touch, reduced motion). It changes no site code: a bar that fails
 # is filed as a bug issue by hand, the script only reports.
-# Needs a production server, built with the lab routes on (AC-90 Back check uses /lab/rise):
-#   ENABLE_E2E_ROUTES=1 npm run build && npx next start -p 3101
+# Needs a production server:
+#   npm run build && npx next start -p 3101
 # Env: BASE_URL (default http://localhost:3101), OUT_DIR (default results/e01/perf), SHOTS_DIR (default results/e01/shots),
 #      RUNS (default 3), LIGHTHOUSE (1|0, default 1), CHROME_PATH (default: agent-browser's newest Chrome),
 #      SECTIONS (default "jsweight lighthouse vitals theme anchors matrix"; any subset, space separated),
@@ -103,7 +103,7 @@ nj() { node -e "$NODE_LIB" "$@"; }
 
 # --- preflight: the server must be up and a production build (a dev server's numbers are meaningless) -------------------
 headers="$(curl -s -D - -o /dev/null "$BASE_URL/" 2>/dev/null | tr -d '\r')"
-if ! grep -qi '^HTTP/.* 200' <<<"$headers"; then echo "FAIL preflight: $BASE_URL/ is not answering 200. Start: ENABLE_E2E_ROUTES=1 npm run build && npx next start -p 3101"; exit 1; fi
+if ! grep -qi '^HTTP/.* 200' <<<"$headers"; then echo "FAIL preflight: $BASE_URL/ is not answering 200. Start: npm run build && npx next start -p 3101"; exit 1; fi
 if ! grep -qi '^cache-control:.*s-maxage' <<<"$headers"; then echo "FAIL preflight: $BASE_URL/ is not a production build (dev server). Run next build, then next start."; exit 1; fi
 echo "PASS preflight: production build on $BASE_URL (RUNS=$RUNS)"
 
@@ -293,7 +293,7 @@ fi
 
 # --- AC-90: smooth scroll on real pages, Lenis on ----------------------------------------------------------------------------
 # /about is 800px tall (no scroll at 1280x800) and has no in-page link, so the click check adds a link and a 3000px spacer
-# by eval; the hash load check uses a 300px-tall window so the shipped page scrolls; the Back check uses /lab/rise (1576px at 37px rows).
+# by eval; the hash load check uses a 300px-tall window so the shipped page scrolls; the Back check uses the first published article.
 if want anchors; then
   top_of() { ev "return Math.round(document.getElementById('$1').getBoundingClientRect().top)"; }
   y() { ev "return Math.round(scrollY)"; }
@@ -321,8 +321,9 @@ if want anchors; then
   got="$(top_of where-the-projects-live)"
   check "AC-90 loading /about#where-the-projects-live lands at --anchor-offset (${off}px) +-2" "heading top $got, scrollY $(y), page $(ev "return document.documentElement.scrollHeight")px" near "$got" "$off" 2
   # Back: scroll 600 on a tall real route (800 viewport + 600 + 100 needs 1500), leave by a full navigation, come back
+  first="$(curl -s "$BASE_URL/search-index.json" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).records.find((r)=>r.kind==="article").slug))')"
   ab open about:blank >/dev/null 2>&1; ab set viewport 1280 800 >/dev/null 2>&1
-  ab open "$BASE_URL/lab/rise" >/dev/null 2>&1
+  ab open "$BASE_URL/writing/$first" >/dev/null 2>&1
   ab wait --load load >/dev/null 2>&1
   lenis_on
   tall="$(ev "return document.documentElement.scrollHeight")"
@@ -336,7 +337,7 @@ if want anchors; then
     got="$(y)"
     check "AC-90 scroll 600, open /about, Back: scrollY 600 +-2" "before $before, after $got" near "$got" 600 2
   else
-    check "AC-90 Back check page /lab/rise is tall (needs ENABLE_E2E_ROUTES=1 at build time)" "scrollHeight $tall" eq 1 0
+    check "AC-90 Back check page /writing/$first is tall" "scrollHeight $tall" eq 1 0
   fi
 fi
 

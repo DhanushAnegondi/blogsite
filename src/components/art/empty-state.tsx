@@ -1,4 +1,4 @@
-import { cn } from '../../lib/cn';
+import { clsx } from 'clsx';
 import Sticker, { type StickerId } from './sticker';
 
 export type EmptyKind = 'search' | 'series' | 'thread';
@@ -29,7 +29,7 @@ function line({ kind, query, planned }: EmptyStateProps): string {
 export default function EmptyState(props: EmptyStateProps) {
   const { kind, className } = props;
   return (
-    <div data-empty={kind} className={cn('flex items-center gap-2', className)}>
+    <div data-empty={kind} className={clsx('flex items-center gap-2', className)}>
       <Sticker id={STICKER[kind]} size={120} />
       <p className="text-ui text-gray-11">{line(props)}</p>
     </div>

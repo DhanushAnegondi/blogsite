@@ -2,8 +2,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { contentRoot, getArticles } from '../../src/content/index';
 import { buildSearchIndex } from '../../src/search/build-index';
-import { editDistance } from '../../src/search/distance';
-import { rank } from '../../src/search/rank';
+import { editDistance, rank } from '../../src/search/rank';
 import type { SearchIndex, SearchRecord } from '../../src/search/types';
 
 const fixtures = path.resolve(__dirname, '../fixtures/index-content');

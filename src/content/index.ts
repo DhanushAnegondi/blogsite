@@ -5,19 +5,19 @@ import path from 'node:path';
 import matter from 'gray-matter';
 import yaml from 'js-yaml';
 import type { z } from 'zod';
-import { getConcepts } from './concepts'; // a cycle: concepts.ts reads through this module, and each side only calls the other inside a function
 import { deriveFromBody, type Derived } from './headings';
-import { readMinutes } from './readtime';
 import { articleSchema, type ArticleFrontmatter } from './schema/article';
+import { conceptSchema, type ConceptFrontmatter } from './schema/concept';
 import { seriesSchema, type SeriesFrontmatter } from './schema/series';
 
 /** `headings`, `proseText` and `wordCount` come from one mdast parse of `body` (AD-4); `readMinutes` from the word count (AD-5). */
 export type Article = ArticleFrontmatter & { slug: string; file: string; body: string } & Derived & { readMinutes: number };
 export type Series = SeriesFrontmatter & { slug: string; file: string };
-export type CollectionEntry = { slug: string; file: string; data: Record<string, unknown>; body: string };
+export type Concept = ConceptFrontmatter & { id: string; file: string };
+type CollectionEntry = { slug: string; file: string; data: Record<string, unknown>; body: string };
 
 /** A problem in one frontmatter field: its key (dotted for nested) and what is wrong and how to fix it. */
-export type FieldProblem = { field: string; detail: string };
+type FieldProblem = { field: string; detail: string };
 
 /** A build-time content error. `file` is the path to the bad file, `field` the frontmatter key (dotted for nested).
  *  A file with several bad fields passes them all in `more`, so one build shows every fix; `field` stays the first. */
@@ -38,6 +38,9 @@ export class ContentError extends Error {
 // gray-matter's own YAML engine resolves `2026-11-01` to a Date and rolls `2026-02-30` over to March 2. The core schema
 // has no timestamp type, so dates stay strings and the schema judges them as written.
 const matterOptions = { engines: { yaml: (text: string) => yaml.load(text, { schema: yaml.CORE_SCHEMA }) as object } };
+
+// AD-5: the one read-time rule. 200 words a minute, rounded up, never less than a minute.
+export const readMinutes = (wordCount: number): number => Math.max(1, Math.ceil(wordCount / 200));
 
 const REQUIRED_FOLDERS = ['writing', 'series'];
 
@@ -102,6 +105,7 @@ function problemsOf(issue: z.core.$ZodIssue, data: unknown, schema: z.ZodType): 
   }
   // A blank string (`date: ''`, `summary: "   "`) fails as "too small", "invalid format" or a trim check: one message for all.
   if (typeof value === 'string' && value.trim() === '') return [blank()];
+  if (issue.code === 'invalid_type' && issue.expected === 'string') return [{ field, detail: 'must be text: write plain words, in quotes if it looks like a number or a date' }];
   return [{ field, detail: issue.message }];
 }
 
@@ -112,10 +116,35 @@ function validate<S extends z.ZodType>(schema: S, entry: CollectionEntry): z.out
   throw new ContentError(entry.file, first.field, first.detail, rest);
 }
 
+const CONCEPT_ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const conceptCache = new Map<string, Concept[]>();
+
+/** Concept cards (AD-3, E02-REQ-14): `content/concepts/<id>.md`, the file name is the id. Sorted by id. No concepts folder
+ *  is an empty list; a missing content root is readCollection's error. Cached per root with the rest of the content. */
+export function getConcepts(root: string = contentRoot()): Concept[] {
+  const hit = conceptCache.get(root);
+  if (hit) return hit;
+  const seen = new Map<string, string>();
+  const concepts = readCollection('concepts', root).map((entry) => {
+    if (!CONCEPT_ID.test(entry.slug)) {
+      throw new ContentError(entry.file, 'id', `"${entry.slug}" is not a usable id: name the file with lower-case words joined by hyphens, such as watermark.md`);
+    }
+    const other = seen.get(entry.slug);
+    if (other) throw new ContentError(entry.file, 'id', `"${entry.slug}" is already used by ${other}: keep one file per concept`);
+    seen.set(entry.slug, entry.file);
+    return { ...validate(conceptSchema, entry), id: entry.slug, file: entry.file };
+  });
+  conceptCache.set(root, concepts);
+  return concepts;
+}
+
 type Loaded = { articles: Article[]; series: Series[] };
 const cache = new Map<string, Loaded>();
 
-export const clearContentCache = (): void => cache.clear();
+export const clearContentCache = (): void => {
+  cache.clear();
+  conceptCache.clear();
+};
 
 /** A site needs `writing/` or `series/`: a root with neither is the wrong folder (CONTENT_DIR='' means the working
  *  directory, `src/`, the repo root), and it must not ship an empty site. An empty `writing/` is still a valid site. */

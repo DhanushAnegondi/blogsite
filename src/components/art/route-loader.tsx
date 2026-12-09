@@ -6,14 +6,11 @@
 // dynamic import (E05-REQ-21) and is fetched ahead on idle so it is there when needed.
 import { usePathname } from 'next/navigation';
 import { type ComponentType, useEffect, useReducer, useRef, useState } from 'react';
+import { whenIdle } from '../../motion/idle';
 import { prefersReducedMotion } from '../../motion/reduced';
 import type { LoaderPanelProps } from './loader/panel';
+import { stickerSrc } from './sticker';
 import { deadline, EXIT_MS, IDLE, type LoaderEvent, type LoaderState, linkTitle, navTarget, pileFor, routeTitle, step } from './loader/timing';
-
-export interface RouteLoaderProps {
-  /** Overrides the title in "Loading {routeTitle}"; by default it comes from the clicked link or the path. */
-  routeTitle?: string;
-}
 
 // A plain import(), not next/dynamic or React.lazy: a lazy component suspends on its first render, and React then
 // holds the reveal for up to 300ms (its Suspense throttle), which pushed the first showing to about 600ms.
@@ -42,21 +39,11 @@ const event = (type: LoaderEvent['type'], at = performance.now(), title?: string
 function warmStickers(showing: number) {
   for (const id of pileFor(showing)) {
     const img = new Image();
-    img.srcset = `/stickers/${id}-64@1x.webp 1x, /stickers/${id}-64@2x.webp 2x`;
+    img.srcset = `${stickerSrc(id, 64)} 1x, ${stickerSrc(id, 64, 2)} 2x`;
   }
 }
 
-/** Run once the page is idle; returns the cancel. */
-function whenIdle(run: () => void): () => void {
-  if (window.requestIdleCallback) {
-    const id = window.requestIdleCallback(run);
-    return () => window.cancelIdleCallback(id);
-  }
-  const id = window.setTimeout(run, 2000);
-  return () => window.clearTimeout(id);
-}
-
-export default function RouteLoader({ routeTitle: titleOverride }: RouteLoaderProps) {
+export default function RouteLoader() {
   const [state, dispatch] = useReducer(reduce, { loader: IDLE, title: '', showings: 0 });
   const { loader, title, showings } = state;
   const pathname = usePathname();
@@ -72,7 +59,7 @@ export default function RouteLoader({ routeTitle: titleOverride }: RouteLoaderPr
   useEffect(() => {
     // A failed chunk (offline, a new deploy) only means no loader this time; the next click tries again.
     const load = () => void loadPanel().then((C) => setPanel(() => C), () => {});
-    const begin = (path: string, title: string) => {
+    const begin = (title: string) => {
       load();
       dispatch(event('start', performance.now(), title));
     };
@@ -89,11 +76,11 @@ export default function RouteLoader({ routeTitle: titleOverride }: RouteLoaderPr
         origin: location.origin,
         pathname: location.pathname,
       });
-      if (path) begin(path, linkTitle(path, link));
+      if (path) begin(linkTitle(path, link));
     };
     // Back/Forward: the URL has already changed. If the route is already on screen there is nothing to wait for.
     const onPop = () => {
-      if (location.pathname !== committed.current) begin(location.pathname, routeTitle(location.pathname));
+      if (location.pathname !== committed.current) begin(routeTitle(location.pathname));
     };
     // A plain <a> does a full load; if Back restores this page from the back-forward cache, that navigation is over.
     const onShow = (e: PageTransitionEvent) => {
@@ -127,5 +114,5 @@ export default function RouteLoader({ routeTitle: titleOverride }: RouteLoaderPr
   }, [loader]);
 
   if (!Panel || (loader.phase !== 'shown' && loader.phase !== 'exiting')) return null;
-  return <Panel phase={loader.phase} title={titleOverride ?? title} pile={pileFor(showings - 1)} />;
+  return <Panel phase={loader.phase} title={title} pile={pileFor(showings - 1)} />;
 }

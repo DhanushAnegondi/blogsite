@@ -19,21 +19,11 @@
 import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { Glyph, GlyphTable } from '../letter.ts';
 // @ts-expect-error opentype.js 2.0.0 ships no type declarations (typed below)
 import opentypeJs from 'opentype.js';
 
 export const CHARSET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 :.-/_\u00b7';
-
-export type Glyph = { adv: number; d: string };
-export type GlyphTable = {
-  face: string;
-  style: 'fill' | 'stroke';
-  source: string;
-  unitsPerEm: number;
-  ascent: number;
-  descent: number;
-  glyphs: Record<string, Glyph>;
-};
 
 const root = fileURLToPath(new URL('../../..', import.meta.url));
 

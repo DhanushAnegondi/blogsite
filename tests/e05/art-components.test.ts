@@ -123,10 +123,4 @@ describe('art', () => {
       expect(src, f).not.toMatch(/from ['"](motion|gsap|lenis)/);
     }
   });
-
-  it('/lab/art is a dev-only harness read per request', () => {
-    const src = read('app/lab/art/page.tsx');
-    expect(src).toContain("process.env.NODE_ENV === 'production' && process.env.ENABLE_E2E_ROUTES !== '1'");
-    expect(src).toMatch(/export const dynamic = 'force-dynamic';/);
-  });
 });

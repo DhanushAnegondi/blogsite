@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const SUMMARY_MAX = 280;
+const SUMMARY_MAX = 280;
 const WEB_ADDRESS = /^https?:\/\//i;
 
 // One concept card per file: `content/concepts/<id>.md`, frontmatter only (AD-3). The id is the file name.

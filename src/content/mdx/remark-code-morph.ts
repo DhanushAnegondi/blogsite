@@ -10,7 +10,7 @@ import { visit } from 'unist-util-visit';
 import type { VFile } from 'vfile';
 import { grayscaleTheme, roleOf, type TokenRole } from './shiki-theme';
 
-export type CodeToken = { v: string; r: TokenRole };
+type CodeToken = { v: string; r: TokenRole };
 
 /** One step of a CodeMorph node. A lone fence is a node with one step. */
 export type CodeMorphStep = {
@@ -27,7 +27,7 @@ export type CodeMorphStep = {
   lines: CodeToken[][];
 };
 
-export const MAX_STEP_LINES = 25; // Miller's law, AD-4
+const MAX_STEP_LINES = 25; // Miller's law, AD-4
 const META_KEYS = ['source', 'step', 'title'] as const;
 const PLAIN_LANGS = new Set(['text', 'txt', 'plain', 'plaintext']);
 const UNIT = /\s+|[\p{L}\p{N}_$]+|[^\s\p{L}\p{N}_$]+/gu; // a run of space, a word, or a run of punctuation

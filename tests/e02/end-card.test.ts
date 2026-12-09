@@ -1,9 +1,8 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import type { Article, Series } from '../../src/content/index';
+import { readMinutes, type Article, type Series } from '../../src/content/index';
 import { deriveFromBody } from '../../src/content/headings';
-import { readMinutes } from '../../src/content/readtime';
 import { STOCKS } from '../../src/components/art/qsl/stock';
 
 // E02-REQ-20/23 (#55). Both modules are imported lazily so a missing file fails its own test (RED), not the suite.

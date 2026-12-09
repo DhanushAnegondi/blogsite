@@ -1,9 +1,5 @@
-'use client';
-
 // The site shell, mounted once in the root layout: skip link, rail (768px and up, the reference's switch) or top bar (under it), then the page and the footer.
-// One tooltip group serves every icon-only control, and the press lens is mounted once (AD-7). Dev harness routes
-// bring their own group and lens, so they render bare: a second mount would double every press.
-import { usePathname } from 'next/navigation';
+// One tooltip group serves every icon-only control, and the press lens is mounted once (AD-7).
 import type { ReactNode } from 'react';
 import { PressLens } from '../ui/press-lens';
 import { TooltipGroup } from '../ui/tooltip';
@@ -13,19 +9,7 @@ import Rail from './rail';
 import { SkipLink } from './skip-link';
 import TopBar from './top-bar';
 
-const HARNESS = ['/lab', '/e2e-tooltip', '/icons-lab'];
-const isHarness = (path: string) => HARNESS.some((p) => path === p || path.startsWith(`${p}/`));
-
 export default function Shell({ nav, children }: { nav: NavItem[]; children: ReactNode }) {
-  const bare = isHarness(usePathname());
-  if (bare) {
-    return (
-      <>
-        <SkipLink />
-        {children}
-      </>
-    );
-  }
   return (
     <TooltipGroup>
       <SkipLink />

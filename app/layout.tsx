@@ -32,6 +32,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body>
+        {/* shortcut: the nav reads ENABLE_SUGGESTIONS at build time; rebuild after flipping it */}
         <Shell nav={buildNavItems(getSeries(), suggestionsEnabled())}>{children}</Shell>
         <SmoothScroll />
         <RouteLoader />

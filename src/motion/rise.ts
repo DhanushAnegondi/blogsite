@@ -123,10 +123,5 @@ export function registerRise(el: HTMLElement): () => void {
   };
 }
 
-/** A ref callback (React 19 runs the returned remover on unmount); one stable function, so rows never re-register. */
-const riseRef = (el: HTMLElement | null) => (el ? registerRise(el) : undefined);
-
-/** `<div ref={useRiseOnEnter()}>`: the element rises into place when it first enters the viewport after first paint. */
-export function useRiseOnEnter(): typeof riseRef {
-  return riseRef;
-}
+/** `<div ref={riseRef}>`: a ref callback (React 19 runs the returned remover on unmount) so the element rises into place when it first enters the viewport after first paint. One stable function, so rows never re-register. */
+export const riseRef = (el: HTMLElement | null) => (el ? registerRise(el) : undefined);

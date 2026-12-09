@@ -5,8 +5,8 @@ import { readdirSync } from 'node:fs';
 import { sep } from 'node:path';
 import type { SearchIndex } from '../../src/search/types.ts';
 
-// Harness pages 404 in a production build, and /suggestions only exists with ENABLE_SUGGESTIONS=1 (probed below).
-const NOT_PUBLIC = /^\/(lab|icons-lab|e2e-tooltip|suggestions)(\/|$)/;
+// /lab harness pages 404 in a production build, and /suggestions only exists with ENABLE_SUGGESTIONS=1 (probed below).
+const NOT_PUBLIC = /^\/(lab|suggestions)(\/|$)/;
 const NOT_FOUND_PROBE = '/no-signal-probe';
 
 const base = process.argv[2]?.replace(/\/$/, '');

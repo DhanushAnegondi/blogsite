@@ -1,8 +1,8 @@
-// Source: https://smoothui.dev/r/folder-reveal.json | Licence: MIT (educlopez/smoothui) | Installed: 2026-12-06 | Local change: imports cn from the project helper ../../../lib/cn (was @/lib/utils; the vitest suite has no @ alias); #66 restyle: click/tap/Enter/Space only (hover trigger, hover media query, focus/blur open, the five oklch skins, gradients, contact shadow and flap tilt removed); one `stock` painted flat with the object tokens; the series title on the tab in `text-ui`; `m` + `LazyMotion` (AD-7); a 400ms tween on EASE replaces the spring, 35ms start offsets kept and every card ends at DUR.reflow; Esc closes; the flap is a real button with the global focus ring; cards are 160x200 covers and the fan headroom is reserved inside the box (closed height = open height); under reduced motion the open fan shows at its final transforms at once (the demo hid it behind the flap).
+// Source: https://smoothui.dev/r/folder-reveal.json | Licence: MIT (educlopez/smoothui) | Installed: 2026-12-06 | Local change: imports clsx (the project cn helper is gone: no tailwind-merge) (was @/lib/utils; the vitest suite has no @ alias); #66 restyle: click/tap/Enter/Space only (hover trigger, hover media query, focus/blur open, the five oklch skins, gradients, contact shadow and flap tilt removed); one `stock` painted flat with the object tokens; the series title on the tab in `text-ui`; `m` + `LazyMotion` (AD-7); a 400ms tween on EASE replaces the spring, 35ms start offsets kept and every card ends at DUR.reflow; Esc closes; the flap is a real button with the global focus ring; cards are 160x200 covers and the fan headroom is reserved inside the box (closed height = open height); under reduced motion the open fan shows at its final transforms at once (the demo hid it behind the flap).
 "use client";
 
 import type { Stock } from "../../../content/schema/series";
-import { cn } from "../../../lib/cn";
+import { clsx } from "clsx";
 import { DUR, EASE } from "../../../motion/tokens";
 import { domAnimation, LazyMotion, m, useReducedMotion } from "motion/react";
 import type { KeyboardEvent, ReactNode } from "react";
@@ -54,10 +54,10 @@ const FolderReveal = ({ className, items, label, stock }: FolderRevealProps) => 
 
   return (
     <LazyMotion features={domAnimation}>
-      <div className={cn("relative w-full max-w-[320px]", className)} style={{ height: BOX_H }}>
+      <div className={clsx("relative w-full max-w-[320px]", className)} style={{ height: BOX_H }}>
         <div
           aria-hidden="true"
-          className={cn("absolute inset-x-0 bottom-0 rounded-t-[4px] border-2 border-object-ink", FILL[stock])}
+          className={clsx("absolute inset-x-0 bottom-0 rounded-t-[4px] border-2 border-object-ink", FILL[stock])}
           data-folder-back
           style={{ height: FLAP_H + 16 }}
         />
@@ -94,7 +94,7 @@ const FolderReveal = ({ className, items, label, stock }: FolderRevealProps) => 
         <button
           aria-controls={regionId}
           aria-expanded={open}
-          className={cn(
+          className={clsx(
             "absolute inset-x-0 bottom-0 z-20 cursor-pointer rounded-b-[4px] border-2 border-object-ink",
             FILL[stock]
           )}
@@ -104,7 +104,7 @@ const FolderReveal = ({ className, items, label, stock }: FolderRevealProps) => 
           type="button"
         >
           <span
-            className={cn(
+            className={clsx(
               "absolute -top-[26px] -left-[2px] block h-6 max-w-[60%] truncate rounded-t-[4px] border-2 border-b-0 border-object-ink px-3 text-left text-ui text-object-ink leading-5",
               FILL[stock]
             )}

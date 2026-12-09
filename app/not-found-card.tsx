@@ -8,18 +8,13 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useSyncExternalStore } from 'react';
-import { keyHint } from '../src/components/shell/key-hint';
+import { useKeyHint } from '../src/components/shell/key-hint';
 
 // The root not-found ships inside every route's first load, so the QSL art (12 KB gzip) is its own chunk, fetched only when a
 // 404 renders it (issue 191). Still server-rendered: the card is in the 404's first HTML.
 const QslCard = dynamic(() => import('../src/components/art/qsl/qsl-card'));
 
 const noop = () => () => {};
-const platform = () => navigator.platform || navigator.userAgent;
-// The server cannot know the platform: it prints Ctrl K and a Mac reader's first client render swaps it in place.
-const onServer = () => '';
-const onLive = () => true;
-const notLive = () => false;
 
 // sourcetms.md 9: label left, where it goes right. The index is first: it is the way back.
 const ELSEWHERE = [
@@ -29,10 +24,9 @@ const ELSEWHERE = [
 ];
 
 export default function NotFoundCard() {
-  const hint = keyHint(useSyncExternalStore(noop, platform, onServer));
+  const hint = useKeyHint();
   const pathname = usePathname();
-  const live = useSyncExternalStore(noop, onLive, notLive);
-  const path = live ? pathname : '';
+  const path = useSyncExternalStore(noop, () => pathname, () => '');
   return (
     <>
       <QslCard variant="no-signal" path={path} sticker="/stickers/hello-160@2x.webp" />

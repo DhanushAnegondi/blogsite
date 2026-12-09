@@ -3,6 +3,7 @@
 // whichever comes first, so it is in hand before the first hover or press in practice. Callers that run before it
 // arrives pick their own fallback: the tooltip jumps (as under reduced motion), the press lens waits for the promise.
 import type { animate as Animate } from './animate';
+import { whenIdle } from './idle';
 
 export type AnimateFn = typeof Animate;
 
@@ -42,11 +43,5 @@ export function preloadMotion(): void {
     });
   };
   for (const type of TRIGGERS) document.addEventListener(type, start, { capture: true, passive: true });
-  if (window.requestIdleCallback) {
-    const id = window.requestIdleCallback(start, { timeout: 2000 });
-    cancelIdle = () => window.cancelIdleCallback(id);
-  } else {
-    const id = window.setTimeout(start, 200); // Safari has no requestIdleCallback
-    cancelIdle = () => window.clearTimeout(id);
-  }
+  cancelIdle = whenIdle(start, 2000, 200);
 }

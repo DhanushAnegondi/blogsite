@@ -1,10 +1,9 @@
-// Source: https://motion-primitives.com/c/toolbar-dynamic.json | Licence: MIT (ibelick/motion-primitives) | Installed: 2026-12-06 | Local change: imports the click-outside hook from ./useClickOutside (vendored beside it, registry file hooks/useClickOutside.tsx); the transition object is `as const` so it type-checks under TS 6. Local change: restyled as the article dock (#54).
+// Source: https://motion-primitives.com/c/toolbar-dynamic.json | Licence: MIT (ibelick/motion-primitives) | Installed: 2026-12-06 | Local change: the click-outside hook (registry file hooks/useClickOutside.tsx) is inlined as one pointerdown effect; the transition object is `as const` so it type-checks under TS 6. Local change: restyled as the article dock (#54).
 'use client';
-import { useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { motion, MotionConfig, useReducedMotion, type HTMLMotionProps } from 'motion/react';
 import { clsx } from 'clsx';
 import { DUR, EASE } from '../../../motion/tokens';
-import useClickOutside from './useClickOutside';
 
 /** 4 buttons of 44px + 3 gaps of 4px + 2 x 8px padding + 2px border: the width of a closed row of four. */
 const CLOSED_WIDTH = 206;
@@ -33,7 +32,13 @@ export default function ToolbarDynamic({
 }: ToolbarDynamicProps) {
   const ref = useRef<HTMLDivElement>(null);
   const reduced = useReducedMotion();
-  useClickOutside(ref, onClickOutside);
+  useEffect(() => {
+    const onPointerDown = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) onClickOutside();
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
+  }, [onClickOutside]);
 
   return (
     <MotionConfig

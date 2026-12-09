@@ -1,7 +1,7 @@
-// Source: https://smoothui.dev/r/ai-message.json | Licence: MIT (educlopez/smoothui) | Installed: 2026-12-07 | Local change: imports cn from the project helper ../../../lib/cn (was @/lib/utils; no @ alias in vitest); SmoothButton (smooth-button, needs @base-ui/react) replaced by a native <button type="button">; issue 230: the user bubble is the only variant (the `from` prop and the assistant classes are gone); issue 77: the user bubble takes the gray-3 fill, gray-12 text and text-ui; Copy is the only action (no model, so no Retry or votes; avatar and bubble-less turns dropped) with a 44px hit area, shown on hover, focus-within and always on touch; the stamp is a <time> from an ISO `at`; a new message rises 24px in 400ms on the one curve (transform only, none under reduced motion)
+// Source: https://smoothui.dev/r/ai-message.json | Licence: MIT (educlopez/smoothui) | Installed: 2026-12-07 | Local change: imports clsx (the project cn helper is gone: no tailwind-merge) (was @/lib/utils; no @ alias in vitest); SmoothButton (smooth-button, needs @base-ui/react) replaced by a native <button type="button">; issue 230: the user bubble is the only variant (the `from` prop and the assistant classes are gone); issue 77: the user bubble takes the gray-3 fill, gray-12 text and text-ui; Copy is the only action (no model, so no Retry or votes; avatar and bubble-less turns dropped) with a 44px hit area, shown on hover, focus-within and always on touch; the stamp is a <time> from an ISO `at`; a new message rises 24px in 400ms on the one curve (transform only, none under reduced motion)
 "use client";
 
-import { cn } from "../../../lib/cn";
+import { clsx } from "clsx";
 import { Check, Copy } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 
@@ -83,7 +83,7 @@ const AIMessage = ({ at, children, className, copyText }: AIMessageProps) => {
 
   return (
     <div
-      className={cn(
+      className={clsx(
         // The reveal is scoped to this class rather than Tailwind's `group`, so a
         // `group` ancestor elsewhere on the page cannot reveal every row at once.
         "ai-message-root ai-message-rise flex w-full flex-row-reverse",
@@ -112,7 +112,7 @@ const AIMessage = ({ at, children, className, copyText }: AIMessageProps) => {
             <button
               aria-label={hasCopied ? "Copied" : "Copy"}
               aria-pressed={hasCopied}
-              className={cn(
+              className={clsx(
                 "ai-message-action grid size-[44px] place-items-center rounded-row",
                 hasCopied ? "text-gray-12" : "text-text-secondary hover:text-gray-12"
               )}

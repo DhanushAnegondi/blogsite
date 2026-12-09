@@ -4,14 +4,6 @@
 import { getArticles, getSeries, type Article } from '../content';
 import type { SearchIndex, SearchRecord } from './types';
 
-/** E03-REQ-15: 200 KB raw. Read as 200,000 bytes, the stricter of the two readings of "KB". */
-export const INDEX_LIMIT_BYTES = 200_000;
-
-/** The raw size of the serialized index in UTF-8 bytes (not characters: CJK text is 3 bytes a character). */
-export const indexBytes = (json: string): number => Buffer.byteLength(json, 'utf8');
-
-export const serializeIndex = (index: SearchIndex): string => JSON.stringify(index);
-
 /** The prose under each h2/h3 heading, up to the next one. `proseText` holds one line per block, headings included, and
  *  each heading knows its own line, so a paragraph that repeats a heading's text is not taken for it. A heading with no
  *  text has no line and no record. */

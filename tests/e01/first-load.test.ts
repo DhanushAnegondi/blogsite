@@ -1,5 +1,5 @@
 // #160: the shell is on every page, so whatever it imports statically is first-load JS. Motion's `animate` (AD-7) loads
-// by import() through src/motion/load-animate.ts (AD-11); tailwind-merge stays out of client components.
+// by import() through src/motion/load-animate.ts (AD-11); tailwind-merge is gone from the source (clsx only).
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -13,21 +13,22 @@ const sourceFiles = (dir: string): string[] =>
   });
 const read = (file: string) => readFileSync(path.join(root, file), 'utf8');
 // #46 vendor files that still import `motion/react` statically; their restyle story must switch them to the lazy loader and drop the entry.
-const unrestyledVendor = ['src/components/vendor/motion-primitives/toolbar-dynamic.tsx'];
+const unrestyledVendor = [
+  'src/components/vendor/motion-primitives/toolbar-dynamic.tsx',
+  'src/components/vendor/smoothui/ai-conversation.tsx', // double-quoted import, newly seen by the quote-agnostic check; motion loading unchanged
+  'src/components/vendor/smoothui/folder-reveal.tsx', // LazyMotion + m (AD-7) on /series/[series]; motion loading unchanged
+  'src/components/vendor/vengenceui/cursor-card.tsx', // double-quoted import, newly seen by the quote-agnostic check; motion loading unchanged
+];
 const files = [...sourceFiles('src'), ...sourceFiles('app')];
 
 describe('first-load JS (#160)', () => {
   it('no source file imports `motion` or `motion/react` statically (type imports and motion/mini are fine)', () => {
-    const offenders = files.filter((f) => !unrestyledVendor.includes(f)).filter((f) => /^import\s+(?!type\b)[^;]*from\s+'motion(\/react)?';/m.test(read(f)));
+    const offenders = files.filter((f) => !unrestyledVendor.includes(f)).filter((f) => /^import\s+(?!type\b)[^;]*from\s+['"]motion(\/react)?['"];?/m.test(read(f)));
     expect(offenders).toEqual([]);
   });
 
-  it('no client component imports tailwind-merge through lib/cn', () => {
-    const offenders = files.filter((f) => {
-      const src = read(f);
-      return /^'use client'/m.test(src) && /from\s+'[./]*(src\/)?lib\/cn'/.test(src);
-    });
-    expect(offenders).toEqual([]);
+  it('no source file imports tailwind-merge', () => {
+    expect(files.filter((f) => /from\s+['"]tailwind-merge['"]/.test(read(f)))).toEqual([]);
   });
 
   it('the tooltip and the press lens take animate from the lazy loader', () => {
